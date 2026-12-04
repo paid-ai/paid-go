@@ -482,7 +482,7 @@ func (c *Client) UpdateCustomerByID(
 	return response, nil
 }
 
-// Delete a customer by Paid display ID. Use the value returned as `customer.id`, for example `cus_abc123`. If you have your own customer ID, use `DELETE /api/v2/customers/external/{externalId}`. A customer that still has orders, invoices, payments, contacts, child customers or other linked records is not deleted: the request returns 409 `CUSTOMER_HAS_ASSOCIATIONS` and `details` lists what is linked.
+// Delete a customer by Paid display ID. Use the value returned as `customer.id`, for example `cus_abc123`. If you have your own customer ID, use `DELETE /api/v2/customers/external/{externalId}`. A customer that still has orders, invoices, payments, contacts, child customers or other linked records is not deleted: the request returns 409 `CUSTOMER_HAS_ASSOCIATIONS` and `details` lists what is linked. While the organization's billing rules are being switched, the request returns 409 `BILLING_RULES_UPDATING`; retry it later.
 func (c *Client) DeleteCustomerByID(
 	ctx context.Context,
 	request *v2.DeleteCustomerByIDRequest,
@@ -935,7 +935,7 @@ func (c *Client) UpdateCustomerByExternalID(
 	return response, nil
 }
 
-// Delete a customer by external ID. A customer that still has orders, invoices, payments, contacts, child customers or other linked records is not deleted: the request returns 409 `CUSTOMER_HAS_ASSOCIATIONS` and `details` lists what is linked.
+// Delete a customer by external ID. A customer that still has orders, invoices, payments, contacts, child customers or other linked records is not deleted: the request returns 409 `CUSTOMER_HAS_ASSOCIATIONS` and `details` lists what is linked. While the organization's billing rules are being switched, the request returns 409 `BILLING_RULES_UPDATING`; retry it later.
 func (c *Client) DeleteCustomerByExternalID(
 	ctx context.Context,
 	request *v2.DeleteCustomerByExternalIDRequest,
