@@ -9,6 +9,15 @@ import (
 	time "time"
 )
 
+type CancelScheduledAmendmentRequest struct {
+	// Display id of the order (for example `ord_5rLZXDFSHNw`). Line and attribute ids in amendment bodies are UUIDs from the options response.
+	OrderID string `json:"-" url:"-"`
+	// UUID of the scheduled amendment.
+	AmendmentID string `json:"-" url:"-"`
+	// Must match the order's current version. Returns 409 if the order changed since.
+	OrderVersion int `json:"orderVersion" url:"-"`
+}
+
 type UnifiedAmendmentExecuteRequest struct {
 	// Display id of the order (for example `ord_5rLZXDFSHNw`). Line and attribute ids in amendment bodies are UUIDs from the options response.
 	OrderID string `json:"-" url:"-"`
@@ -18,11 +27,42 @@ type UnifiedAmendmentExecuteRequest struct {
 	Intents []*UnifiedAmendmentIntent `json:"intents,omitempty" url:"-"`
 	// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
 	DefaultTreatment *UnifiedAmendmentExecuteRequestDefaultTreatment `json:"defaultTreatment,omitempty" url:"-"`
+	// When the amendment takes effect, read as a UTC day. Omitted or today: now. A later day up to the order end schedules it for that day's UTC midnight (early access). An earlier day returns 400 `EFFECTIVE_DATE_IN_PAST`, and a day that has already begun in the organisation's billing timezone 400 `EFFECTIVE_DATE_ALREADY_STARTED`.
+	EffectiveDate *time.Time `json:"effectiveDate,omitempty" url:"-"`
 	// From preview. When set, execute recomputes the plan and returns 409 `PLAN_CONFLICT` if billing state has drifted. Omit only for one-shot execute.
 	PlanHash *string `json:"planHash,omitempty" url:"-"`
 }
 
+func (u *UnifiedAmendmentExecuteRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler UnifiedAmendmentExecuteRequest
+	var body unmarshaler
+	if err := json.Unmarshal(data, &body); err != nil {
+		return err
+	}
+	*u = UnifiedAmendmentExecuteRequest(body)
+	return nil
+}
+
+func (u *UnifiedAmendmentExecuteRequest) MarshalJSON() ([]byte, error) {
+	type embed UnifiedAmendmentExecuteRequest
+	var marshaler = struct {
+		embed
+		EffectiveDate *internal.DateTime `json:"effectiveDate,omitempty"`
+	}{
+		embed:         embed(*u),
+		EffectiveDate: internal.NewOptionalDateTime(u.EffectiveDate),
+	}
+	return json.Marshal(marshaler)
+}
+
 type GetOrderAmendmentOptionsRequest struct {
+	// Display id of the order (for example `ord_5rLZXDFSHNw`). Line and attribute ids in amendment bodies are UUIDs from the options response.
+	OrderID string `json:"-" url:"-"`
+	// Answer for an amendment dated this day (YYYY-MM-DD or RFC 3339, read as a UTC day): the order as of that date, after every amendment scheduled before it. Omitted or today: now.
+	EffectiveDate *string `json:"-" url:"effectiveDate,omitempty"`
+}
+
+type ListScheduledOrderAmendmentsRequest struct {
 	// Display id of the order (for example `ord_5rLZXDFSHNw`). Line and attribute ids in amendment bodies are UUIDs from the options response.
 	OrderID string `json:"-" url:"-"`
 }
@@ -36,6 +76,30 @@ type UnifiedAmendmentPreviewRequest struct {
 	Intents []*UnifiedAmendmentIntent `json:"intents,omitempty" url:"-"`
 	// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
 	DefaultTreatment *UnifiedAmendmentPreviewRequestDefaultTreatment `json:"defaultTreatment,omitempty" url:"-"`
+	// When the amendment takes effect, read as a UTC day. Omitted or today: now. A later day up to the order end schedules it for that day's UTC midnight (early access). An earlier day returns 400 `EFFECTIVE_DATE_IN_PAST`, and a day that has already begun in the organisation's billing timezone 400 `EFFECTIVE_DATE_ALREADY_STARTED`.
+	EffectiveDate *time.Time `json:"effectiveDate,omitempty" url:"-"`
+}
+
+func (u *UnifiedAmendmentPreviewRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler UnifiedAmendmentPreviewRequest
+	var body unmarshaler
+	if err := json.Unmarshal(data, &body); err != nil {
+		return err
+	}
+	*u = UnifiedAmendmentPreviewRequest(body)
+	return nil
+}
+
+func (u *UnifiedAmendmentPreviewRequest) MarshalJSON() ([]byte, error) {
+	type embed UnifiedAmendmentPreviewRequest
+	var marshaler = struct {
+		embed
+		EffectiveDate *internal.DateTime `json:"effectiveDate,omitempty"`
+	}{
+		embed:         embed(*u),
+		EffectiveDate: internal.NewOptionalDateTime(u.EffectiveDate),
+	}
+	return json.Marshal(marshaler)
 }
 
 // Advanced add with caller-authored pricing. Prefer `addFromCatalog` unless you need a raw pricing payload.
@@ -48,6 +112,8 @@ type AddAttributeIntent struct {
 	ProductAttributeID *string `json:"productAttributeId,omitempty" url:"productAttributeId,omitempty"`
 	// Name of the new line.
 	LineName string `json:"lineName" url:"lineName"`
+	// Source of the supplied price. Linked attributes default to `catalog`. Set `custom` for an intentional override, including a free `0` price.
+	PriceSource *AddAttributeIntentPriceSource `json:"priceSource,omitempty" url:"priceSource,omitempty"`
 	// Full pricing JSON. Prefer `addFromCatalog` or `newUnitPriceMinor` unless you are replacing the pricing shape.
 	Pricing  map[string]interface{} `json:"pricing" url:"pricing"`
 	Quantity int                    `json:"quantity" url:"quantity"`
@@ -89,6 +155,13 @@ func (a *AddAttributeIntent) GetLineName() string {
 		return ""
 	}
 	return a.LineName
+}
+
+func (a *AddAttributeIntent) GetPriceSource() *AddAttributeIntentPriceSource {
+	if a == nil {
+		return nil
+	}
+	return a.PriceSource
 }
 
 func (a *AddAttributeIntent) GetPricing() map[string]interface{} {
@@ -211,6 +284,29 @@ func (a AddAttributeIntentCreditGrant) Ptr() *AddAttributeIntentCreditGrant {
 	return &a
 }
 
+// Source of the supplied price. Linked attributes default to `catalog`. Set `custom` for an intentional override, including a free `0` price.
+type AddAttributeIntentPriceSource string
+
+const (
+	AddAttributeIntentPriceSourceCatalog AddAttributeIntentPriceSource = "catalog"
+	AddAttributeIntentPriceSourceCustom  AddAttributeIntentPriceSource = "custom"
+)
+
+func NewAddAttributeIntentPriceSourceFromString(s string) (AddAttributeIntentPriceSource, error) {
+	switch s {
+	case "catalog":
+		return AddAttributeIntentPriceSourceCatalog, nil
+	case "custom":
+		return AddAttributeIntentPriceSourceCustom, nil
+	}
+	var t AddAttributeIntentPriceSource
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (a AddAttributeIntentPriceSource) Ptr() *AddAttributeIntentPriceSource {
+	return &a
+}
+
 // Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
 type AddAttributeIntentTreatment string
 
@@ -248,6 +344,8 @@ type AddFromCatalogIntent struct {
 	Quantity *int `json:"quantity,omitempty" url:"quantity,omitempty"`
 	// Override unit price. Only for per-unit pricing. Amount in cents (minor currency units).
 	UnitPriceMinor *int `json:"unitPriceMinor,omitempty" url:"unitPriceMinor,omitempty"`
+	// A custom price per unit for this order, as exact decimal text in the currency's smallest unit (cents for USD): `"0.04"` is $0.0004. Works only on a fee with a single price per unit. A price below a cent works only for usage pricing, when sub-cent pricing is on for your organization; platform and one-time prices are whole cents, and seat-based fees can't be added from the catalog. Used instead of unitPriceMinor when both are sent. See [Sub-cent pricing](https://docs.paid.ai/documentation/billing/sub-cent-pricing).
+	UnitPriceDecimal *string `json:"unitPriceDecimal,omitempty" url:"unitPriceDecimal,omitempty"`
 	// How to charge the partial first period when adding an attribute mid-cycle.
 	ChargeStub *AddFromCatalogIntentChargeStub `json:"chargeStub,omitempty" url:"chargeStub,omitempty"`
 
@@ -274,6 +372,13 @@ func (a *AddFromCatalogIntent) GetUnitPriceMinor() *int {
 		return nil
 	}
 	return a.UnitPriceMinor
+}
+
+func (a *AddFromCatalogIntent) GetUnitPriceDecimal() *string {
+	if a == nil {
+		return nil
+	}
+	return a.UnitPriceDecimal
 }
 
 func (a *AddFromCatalogIntent) GetChargeStub() *AddFromCatalogIntentChargeStub {
@@ -344,6 +449,8 @@ func (a AddFromCatalogIntentChargeStub) Ptr() *AddFromCatalogIntentChargeStub {
 // Axes for adding an attribute mid-cycle.
 type AmendmentAddAttributeOptions struct {
 	Axes []*AmendmentAddAxisOptions `json:"axes" url:"axes"`
+	// In options for a later date: pricing a scheduled `addAttribute` is refused for, with the error code and reason it returns.
+	Refused []*AmendmentAddRefusal `json:"refused,omitempty" url:"refused,omitempty"`
 
 	ExtraProperties map[string]interface{} `json:"-" url:"-"`
 
@@ -355,6 +462,13 @@ func (a *AmendmentAddAttributeOptions) GetAxes() []*AmendmentAddAxisOptions {
 		return nil
 	}
 	return a.Axes
+}
+
+func (a *AmendmentAddAttributeOptions) GetRefused() []*AmendmentAddRefusal {
+	if a == nil {
+		return nil
+	}
+	return a.Refused
 }
 
 func (a *AmendmentAddAttributeOptions) GetExtraProperties() map[string]interface{} {
@@ -520,6 +634,107 @@ func (a *AmendmentAddAxisOptions) validate() error {
 	return nil
 }
 
+type AmendmentAddRefusal struct {
+	// `meteredUsage`: a usage fee not billed in credits. `creditContent`: prepaid credits, or credit benefits on a one-time, recurring or per-seat fee.
+	Pricing AmendmentAddRefusalPricing `json:"pricing" url:"pricing"`
+	Code    string                     `json:"code" url:"code"`
+	Reason  string                     `json:"reason" url:"reason"`
+
+	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+	rawJSON json.RawMessage
+}
+
+func (a *AmendmentAddRefusal) GetPricing() AmendmentAddRefusalPricing {
+	if a == nil {
+		return ""
+	}
+	return a.Pricing
+}
+
+func (a *AmendmentAddRefusal) GetCode() string {
+	if a == nil {
+		return ""
+	}
+	return a.Code
+}
+
+func (a *AmendmentAddRefusal) GetReason() string {
+	if a == nil {
+		return ""
+	}
+	return a.Reason
+}
+
+func (a *AmendmentAddRefusal) GetExtraProperties() map[string]interface{} {
+	return a.ExtraProperties
+}
+
+func (a *AmendmentAddRefusal) UnmarshalJSON(data []byte) error {
+	type embed AmendmentAddRefusal
+	var unmarshaler = struct {
+		embed
+	}{
+		embed: embed(*a),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*a = AmendmentAddRefusal(unmarshaler.embed)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.ExtraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentAddRefusal) MarshalJSON() ([]byte, error) {
+	type embed AmendmentAddRefusal
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*a),
+	}
+	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
+}
+
+func (a *AmendmentAddRefusal) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// `meteredUsage`: a usage fee not billed in credits. `creditContent`: prepaid credits, or credit benefits on a one-time, recurring or per-seat fee.
+type AmendmentAddRefusalPricing string
+
+const (
+	AmendmentAddRefusalPricingMeteredUsage  AmendmentAddRefusalPricing = "meteredUsage"
+	AmendmentAddRefusalPricingCreditContent AmendmentAddRefusalPricing = "creditContent"
+)
+
+func NewAmendmentAddRefusalPricingFromString(s string) (AmendmentAddRefusalPricing, error) {
+	switch s {
+	case "meteredUsage":
+		return AmendmentAddRefusalPricingMeteredUsage, nil
+	case "creditContent":
+		return AmendmentAddRefusalPricingCreditContent, nil
+	}
+	var t AmendmentAddRefusalPricing
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (a AmendmentAddRefusalPricing) Ptr() *AmendmentAddRefusalPricing {
+	return &a
+}
+
 type AmendmentAttributeOptions struct {
 	// Attribute UUID. Pass this on quantity, pricing, and end intents.
 	OrderLineAttributeID string                   `json:"orderLineAttributeId" url:"orderLineAttributeId"`
@@ -528,7 +743,7 @@ type AmendmentAttributeOptions struct {
 	MeteredUsage bool `json:"meteredUsage" url:"meteredUsage"`
 	// Intents available on this attribute, with the axis choices each supports.
 	Intents []*AmendmentIntentOptions `json:"intents" url:"intents"`
-	// Set when this attribute cannot be amended, for example seat-based charges.
+	// Set when this attribute cannot be amended, for example seat-based charges, or, in options for a later date, metered usage or credits a scheduled amendment cannot change yet.
 	LockedReason *string `json:"lockedReason,omitempty" url:"lockedReason,omitempty"`
 
 	ExtraProperties map[string]interface{} `json:"-" url:"-"`
@@ -622,6 +837,10 @@ type AmendmentAttributeState struct {
 	Quantity float64 `json:"quantity" url:"quantity"`
 	// Unit price in cents. Absent when no single per-unit rate exists (tiered models).
 	UnitPriceMinor *float64 `json:"unitPriceMinor,omitempty" url:"unitPriceMinor,omitempty"`
+	// How many raw units unitPriceMinor or creditCost is quoted per, for a price per N raw units. Absent for a per-raw-unit price.
+	UnitSize *float64 `json:"unitSize,omitempty" url:"unitSize,omitempty"`
+	// The priced unit's name ("GB"), when the price is per N raw units and names it.
+	UnitName *string `json:"unitName,omitempty" url:"unitName,omitempty"`
 	// Total in cents of this attribute's currency.
 	TotalAmountMinor *float64 `json:"totalAmountMinor,omitempty" url:"totalAmountMinor,omitempty"`
 	// Credits burned per signal unit for credit-billed usage.
@@ -655,6 +874,20 @@ func (a *AmendmentAttributeState) GetUnitPriceMinor() *float64 {
 		return nil
 	}
 	return a.UnitPriceMinor
+}
+
+func (a *AmendmentAttributeState) GetUnitSize() *float64 {
+	if a == nil {
+		return nil
+	}
+	return a.UnitSize
+}
+
+func (a *AmendmentAttributeState) GetUnitName() *string {
+	if a == nil {
+		return nil
+	}
+	return a.UnitName
 }
 
 func (a *AmendmentAttributeState) GetTotalAmountMinor() *float64 {
@@ -1190,13 +1423,93 @@ func (a *AmendmentIntentOptions) String() string {
 	return fmt.Sprintf("%#v", a)
 }
 
+type AmendmentLineChangedLater struct {
+	// UUID of the line.
+	OrderLineID string `json:"orderLineId" url:"orderLineId"`
+	// UUID of the scheduled amendment that ends it.
+	AmendmentID string `json:"amendmentId" url:"amendmentId"`
+	// When that amendment takes effect.
+	EffectiveDate string `json:"effectiveDate" url:"effectiveDate"`
+
+	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+	rawJSON json.RawMessage
+}
+
+func (a *AmendmentLineChangedLater) GetOrderLineID() string {
+	if a == nil {
+		return ""
+	}
+	return a.OrderLineID
+}
+
+func (a *AmendmentLineChangedLater) GetAmendmentID() string {
+	if a == nil {
+		return ""
+	}
+	return a.AmendmentID
+}
+
+func (a *AmendmentLineChangedLater) GetEffectiveDate() string {
+	if a == nil {
+		return ""
+	}
+	return a.EffectiveDate
+}
+
+func (a *AmendmentLineChangedLater) GetExtraProperties() map[string]interface{} {
+	return a.ExtraProperties
+}
+
+func (a *AmendmentLineChangedLater) UnmarshalJSON(data []byte) error {
+	type embed AmendmentLineChangedLater
+	var unmarshaler = struct {
+		embed
+	}{
+		embed: embed(*a),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*a = AmendmentLineChangedLater(unmarshaler.embed)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.ExtraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentLineChangedLater) MarshalJSON() ([]byte, error) {
+	type embed AmendmentLineChangedLater
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*a),
+	}
+	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
+}
+
+func (a *AmendmentLineChangedLater) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
 type AmendmentLineOptions struct {
 	// Line UUID. Pass this on `updateLineTerm`.
 	OrderLineID string                       `json:"orderLineId" url:"orderLineId"`
 	Attributes  []*AmendmentAttributeOptions `json:"attributes" url:"attributes"`
 	// Line-level intents, such as `updateLineTerm`.
 	Intents []*AmendmentIntentOptions `json:"intents,omitempty" url:"intents,omitempty"`
-	// Set when this line cannot be amended.
+	// Set when this line cannot be amended, for example in options for a later date when it carries metered usage or credits.
 	LockedReason *string `json:"lockedReason,omitempty" url:"lockedReason,omitempty"`
 
 	ExtraProperties map[string]interface{} `json:"-" url:"-"`
@@ -1308,8 +1621,12 @@ type AmendmentOptions struct {
 	OrderVersion float64 `json:"orderVersion" url:"orderVersion"`
 	// Order currency (ISO 4217).
 	Currency string `json:"currency" url:"currency"`
-	// When an amendment submitted now takes effect.
+	// When an amendment submitted with these options takes effect: now, or the later day passed as `effectiveDate`.
 	EffectiveDate string `json:"effectiveDate" url:"effectiveDate"`
+	// True when asked for a later day: lines and choices are the order as of that date, after every amendment scheduled before it (its new lines included).
+	Scheduled *bool `json:"scheduled,omitempty" url:"scheduled,omitempty"`
+	// Lines an amendment scheduled after `effectiveDate` already ends: date a change to them on or after that date, or cancel that amendment first.
+	LinesChangedLater []*AmendmentLineChangedLater `json:"linesChangedLater,omitempty" url:"linesChangedLater,omitempty"`
 	// False when the order cannot be amended right now.
 	Amendable bool `json:"amendable" url:"amendable"`
 	// Machine-readable reason when `amendable` is false.
@@ -1319,8 +1636,9 @@ type AmendmentOptions struct {
 	Lines              []*AmendmentLineOptions       `json:"lines" url:"lines"`
 	AddAttribute       *AmendmentAddAttributeOptions `json:"addAttribute" url:"addAttribute"`
 	// True when an attribute added now would have a partial period before the next order anchor. When false, every `chargeStub` choice degenerates to the plain full-cycle add.
-	StubPeriodExists *bool                   `json:"stubPeriodExists,omitempty" url:"stubPeriodExists,omitempty"`
-	OrderTerm        *AmendmentIntentOptions `json:"orderTerm,omitempty" url:"orderTerm,omitempty"`
+	StubPeriodExists *bool                      `json:"stubPeriodExists,omitempty" url:"stubPeriodExists,omitempty"`
+	OrderTerm        *AmendmentIntentOptions    `json:"orderTerm,omitempty" url:"orderTerm,omitempty"`
+	OrderTermRefused *AmendmentOrderTermRefusal `json:"orderTermRefused,omitempty" url:"orderTermRefused,omitempty"`
 	// Last day of the current billing period. Natural cancel-renewal target.
 	CurrentPeriodEnd *string `json:"currentPeriodEnd,omitempty" url:"currentPeriodEnd,omitempty"`
 
@@ -1355,6 +1673,20 @@ func (a *AmendmentOptions) GetEffectiveDate() string {
 		return ""
 	}
 	return a.EffectiveDate
+}
+
+func (a *AmendmentOptions) GetScheduled() *bool {
+	if a == nil {
+		return nil
+	}
+	return a.Scheduled
+}
+
+func (a *AmendmentOptions) GetLinesChangedLater() []*AmendmentLineChangedLater {
+	if a == nil {
+		return nil
+	}
+	return a.LinesChangedLater
 }
 
 func (a *AmendmentOptions) GetAmendable() bool {
@@ -1404,6 +1736,13 @@ func (a *AmendmentOptions) GetOrderTerm() *AmendmentIntentOptions {
 		return nil
 	}
 	return a.OrderTerm
+}
+
+func (a *AmendmentOptions) GetOrderTermRefused() *AmendmentOrderTermRefusal {
+	if a == nil {
+		return nil
+	}
+	return a.OrderTermRefused
 }
 
 func (a *AmendmentOptions) GetCurrentPeriodEnd() *string {
@@ -1459,6 +1798,76 @@ func (a *AmendmentOptions) String() string {
 	return fmt.Sprintf("%#v", a)
 }
 
+// In options for a later date: why a scheduled `updateOrderTerm` is refused whatever its new end, with the error code and reason it returns. Set when an amendment made outside scheduling takes effect after that date and cannot be canceled.
+type AmendmentOrderTermRefusal struct {
+	Code   string `json:"code" url:"code"`
+	Reason string `json:"reason" url:"reason"`
+
+	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+	rawJSON json.RawMessage
+}
+
+func (a *AmendmentOrderTermRefusal) GetCode() string {
+	if a == nil {
+		return ""
+	}
+	return a.Code
+}
+
+func (a *AmendmentOrderTermRefusal) GetReason() string {
+	if a == nil {
+		return ""
+	}
+	return a.Reason
+}
+
+func (a *AmendmentOrderTermRefusal) GetExtraProperties() map[string]interface{} {
+	return a.ExtraProperties
+}
+
+func (a *AmendmentOrderTermRefusal) UnmarshalJSON(data []byte) error {
+	type embed AmendmentOrderTermRefusal
+	var unmarshaler = struct {
+		embed
+	}{
+		embed: embed(*a),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*a = AmendmentOrderTermRefusal(unmarshaler.embed)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.ExtraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentOrderTermRefusal) MarshalJSON() ([]byte, error) {
+	type embed AmendmentOrderTermRefusal
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*a),
+	}
+	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
+}
+
+func (a *AmendmentOrderTermRefusal) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
 type AmendmentPlan struct {
 	// Version of the plan format. Currently 1.
 	PlanVersion  float64 `json:"planVersion" url:"planVersion"`
@@ -1479,6 +1888,8 @@ type AmendmentPlan struct {
 	StateDiff []*AmendmentPlanAttributeDiff `json:"stateDiff,omitempty" url:"stateDiff,omitempty"`
 	// Pass this to execute for two-phase drift protection.
 	PlanHash string `json:"planHash" url:"planHash"`
+	// True when `effectiveDate` is a later day: the amendment is scheduled, and nothing it changes governs before that date.
+	Scheduled *bool `json:"scheduled,omitempty" url:"scheduled,omitempty"`
 
 	ExtraProperties map[string]interface{} `json:"-" url:"-"`
 
@@ -1560,6 +1971,13 @@ func (a *AmendmentPlan) GetPlanHash() string {
 		return ""
 	}
 	return a.PlanHash
+}
+
+func (a *AmendmentPlan) GetScheduled() *bool {
+	if a == nil {
+		return nil
+	}
+	return a.Scheduled
 }
 
 func (a *AmendmentPlan) GetExtraProperties() map[string]interface{} {
@@ -1769,8 +2187,10 @@ type AmendmentPlanCreditEffect struct {
 	OrderLineAttributeID *string                   `json:"orderLineAttributeId,omitempty" url:"orderLineAttributeId,omitempty"`
 	// When the effect applies.
 	At string `json:"at" url:"at"`
-	// Credits ended or granted. Absent for infinite benefits.
+	// Credits ended or granted. Absent for infinite benefits. JSON number, up to 6 decimal places, truncated toward zero; exact only within ±2^53. Use `creditAmountDecimal` for the exact value.
 	CreditAmount *float64 `json:"creditAmount,omitempty" url:"creditAmount,omitempty"`
+	// Exact value of `creditAmount` as a decimal string, at any magnitude and every decimal place it carries.
+	CreditAmountDecimal *string `json:"creditAmountDecimal,omitempty" url:"creditAmountDecimal,omitempty"`
 	// True when the affected benefit is unlimited.
 	HasInfiniteCredits *bool `json:"hasInfiniteCredits,omitempty" url:"hasInfiniteCredits,omitempty"`
 
@@ -1812,6 +2232,13 @@ func (a *AmendmentPlanCreditEffect) GetCreditAmount() *float64 {
 		return nil
 	}
 	return a.CreditAmount
+}
+
+func (a *AmendmentPlanCreditEffect) GetCreditAmountDecimal() *string {
+	if a == nil {
+		return nil
+	}
+	return a.CreditAmountDecimal
 }
 
 func (a *AmendmentPlanCreditEffect) GetHasInfiniteCredits() *bool {
@@ -1899,7 +2326,7 @@ func (a AmendmentPlanLineType) Ptr() *AmendmentPlanLineType {
 type AmendmentPlanMoneyEffect struct {
 	// Index of the request intent that produced this entry.
 	IntentIndex int `json:"intentIndex" url:"intentIndex"`
-	// Proration settles now. First-period charge is billed at the next run.
+	// Proration settles now, or on `billsOn` when set (a scheduled split of an arrears cycle settles on that cycle's bill). First-period charge is billed at the next run.
 	Kind                 AmendmentPlanMoneyEffectKind `json:"kind" url:"kind"`
 	OrderLineAttributeID *string                      `json:"orderLineAttributeId,omitempty" url:"orderLineAttributeId,omitempty"`
 	OrderLineID          *string                      `json:"orderLineId,omitempty" url:"orderLineId,omitempty"`
@@ -1914,6 +2341,8 @@ type AmendmentPlanMoneyEffect struct {
 	RemainingDays    float64               `json:"remainingDays" url:"remainingDays"`
 	TotalDaysInCycle float64               `json:"totalDaysInCycle" url:"totalDaysInCycle"`
 	Billing          AmendmentMoneyBilling `json:"billing" url:"billing"`
+	// The day billing invoices this amount, when not the effective date. A scheduled change dated inside an arrears fee's cycle is settled on that cycle's bill.
+	BillsOn *string `json:"billsOn,omitempty" url:"billsOn,omitempty"`
 
 	ExtraProperties map[string]interface{} `json:"-" url:"-"`
 
@@ -1997,6 +2426,13 @@ func (a *AmendmentPlanMoneyEffect) GetBilling() AmendmentMoneyBilling {
 	return a.Billing
 }
 
+func (a *AmendmentPlanMoneyEffect) GetBillsOn() *string {
+	if a == nil {
+		return nil
+	}
+	return a.BillsOn
+}
+
 func (a *AmendmentPlanMoneyEffect) GetExtraProperties() map[string]interface{} {
 	return a.ExtraProperties
 }
@@ -2043,7 +2479,7 @@ func (a *AmendmentPlanMoneyEffect) String() string {
 	return fmt.Sprintf("%#v", a)
 }
 
-// Proration settles now. First-period charge is billed at the next run.
+// Proration settles now, or on `billsOn` when set (a scheduled split of an arrears cycle settles on that cycle's bill). First-period charge is billed at the next run.
 type AmendmentPlanMoneyEffectKind string
 
 const (
@@ -2385,13 +2821,14 @@ func (a AmendmentPricingModel) Ptr() *AmendmentPricingModel {
 	return &a
 }
 
-// Whether the choice came from the intent, the request default, or the axis default.
+// Whether the choice came from the intent, the request default, or the axis default. `scheduledDefault`: prorate, the default for a scheduled change dated mid-cycle.
 type AmendmentTreatmentSource string
 
 const (
-	AmendmentTreatmentSourceRequest        AmendmentTreatmentSource = "request"
-	AmendmentTreatmentSourceRequestDefault AmendmentTreatmentSource = "requestDefault"
-	AmendmentTreatmentSourceDefault        AmendmentTreatmentSource = "default"
+	AmendmentTreatmentSourceRequest          AmendmentTreatmentSource = "request"
+	AmendmentTreatmentSourceRequestDefault   AmendmentTreatmentSource = "requestDefault"
+	AmendmentTreatmentSourceDefault          AmendmentTreatmentSource = "default"
+	AmendmentTreatmentSourceScheduledDefault AmendmentTreatmentSource = "scheduledDefault"
 )
 
 func NewAmendmentTreatmentSourceFromString(s string) (AmendmentTreatmentSource, error) {
@@ -2402,6 +2839,8 @@ func NewAmendmentTreatmentSourceFromString(s string) (AmendmentTreatmentSource, 
 		return AmendmentTreatmentSourceRequestDefault, nil
 	case "default":
 		return AmendmentTreatmentSourceDefault, nil
+	case "scheduledDefault":
+		return AmendmentTreatmentSourceScheduledDefault, nil
 	}
 	var t AmendmentTreatmentSource
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
@@ -2409,6 +2848,122 @@ func NewAmendmentTreatmentSourceFromString(s string) (AmendmentTreatmentSource, 
 
 func (a AmendmentTreatmentSource) Ptr() *AmendmentTreatmentSource {
 	return &a
+}
+
+type CancelScheduledAmendmentResponse struct {
+	// Display id of the order.
+	OrderID string `json:"orderId" url:"orderId"`
+	// UUID of the canceled amendment.
+	AmendmentID string `json:"amendmentId" url:"amendmentId"`
+	// Order version after the cancel.
+	Version float64                                `json:"version" url:"version"`
+	Status  CancelScheduledAmendmentResponseStatus `json:"status" url:"status"`
+	// When it was canceled.
+	CanceledAt string `json:"canceledAt" url:"canceledAt"`
+
+	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+	rawJSON json.RawMessage
+}
+
+func (c *CancelScheduledAmendmentResponse) GetOrderID() string {
+	if c == nil {
+		return ""
+	}
+	return c.OrderID
+}
+
+func (c *CancelScheduledAmendmentResponse) GetAmendmentID() string {
+	if c == nil {
+		return ""
+	}
+	return c.AmendmentID
+}
+
+func (c *CancelScheduledAmendmentResponse) GetVersion() float64 {
+	if c == nil {
+		return 0
+	}
+	return c.Version
+}
+
+func (c *CancelScheduledAmendmentResponse) GetStatus() CancelScheduledAmendmentResponseStatus {
+	if c == nil {
+		return ""
+	}
+	return c.Status
+}
+
+func (c *CancelScheduledAmendmentResponse) GetCanceledAt() string {
+	if c == nil {
+		return ""
+	}
+	return c.CanceledAt
+}
+
+func (c *CancelScheduledAmendmentResponse) GetExtraProperties() map[string]interface{} {
+	return c.ExtraProperties
+}
+
+func (c *CancelScheduledAmendmentResponse) UnmarshalJSON(data []byte) error {
+	type embed CancelScheduledAmendmentResponse
+	var unmarshaler = struct {
+		embed
+	}{
+		embed: embed(*c),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*c = CancelScheduledAmendmentResponse(unmarshaler.embed)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.ExtraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CancelScheduledAmendmentResponse) MarshalJSON() ([]byte, error) {
+	type embed CancelScheduledAmendmentResponse
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*c),
+	}
+	return internal.MarshalJSONWithExtraProperties(marshaler, c.ExtraProperties)
+}
+
+func (c *CancelScheduledAmendmentResponse) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+type CancelScheduledAmendmentResponseStatus string
+
+const (
+	CancelScheduledAmendmentResponseStatusCanceled CancelScheduledAmendmentResponseStatus = "canceled"
+)
+
+func NewCancelScheduledAmendmentResponseStatusFromString(s string) (CancelScheduledAmendmentResponseStatus, error) {
+	switch s {
+	case "canceled":
+		return CancelScheduledAmendmentResponseStatusCanceled, nil
+	}
+	var t CancelScheduledAmendmentResponseStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (c CancelScheduledAmendmentResponseStatus) Ptr() *CancelScheduledAmendmentResponseStatus {
+	return &c
 }
 
 type ChargeStubAddAxisOptions struct {
@@ -2677,6 +3232,8 @@ type ChargeStubAxisOptionsOptionsItem struct {
 	Value ChargeStubAxisOptionsOptionsItemValue `json:"value" url:"value"`
 	// True when this is the value used if you omit the choice.
 	IsDefault bool `json:"isDefault" url:"isDefault"`
+	// On `updatePricing` in options for a later date: this default holds only when the new pricing uses one of these pricing models (for example `PerUnit`); otherwise `none` applies.
+	DefaultForNewPricingModels []string `json:"defaultForNewPricingModels,omitempty" url:"defaultForNewPricingModels,omitempty"`
 	// False when this option cannot be chosen for this intent.
 	Available bool `json:"available" url:"available"`
 	// Why the option is unavailable, when `available` is false.
@@ -2699,6 +3256,13 @@ func (c *ChargeStubAxisOptionsOptionsItem) GetIsDefault() bool {
 		return false
 	}
 	return c.IsDefault
+}
+
+func (c *ChargeStubAxisOptionsOptionsItem) GetDefaultForNewPricingModels() []string {
+	if c == nil {
+		return nil
+	}
+	return c.DefaultForNewPricingModels
 }
 
 func (c *ChargeStubAxisOptionsOptionsItem) GetAvailable() bool {
@@ -3025,6 +3589,8 @@ type CreditGrantAxisOptionsOptionsItem struct {
 	Value CreditGrantValue `json:"value" url:"value"`
 	// True when this is the value used if you omit the choice.
 	IsDefault bool `json:"isDefault" url:"isDefault"`
+	// On `updatePricing` in options for a later date: this default holds only when the new pricing uses one of these pricing models (for example `PerUnit`); otherwise `none` applies.
+	DefaultForNewPricingModels []string `json:"defaultForNewPricingModels,omitempty" url:"defaultForNewPricingModels,omitempty"`
 	// False when this option cannot be chosen for this intent.
 	Available bool `json:"available" url:"available"`
 	// Why the option is unavailable, when `available` is false.
@@ -3047,6 +3613,13 @@ func (c *CreditGrantAxisOptionsOptionsItem) GetIsDefault() bool {
 		return false
 	}
 	return c.IsDefault
+}
+
+func (c *CreditGrantAxisOptionsOptionsItem) GetDefaultForNewPricingModels() []string {
+	if c == nil {
+		return nil
+	}
+	return c.DefaultForNewPricingModels
 }
 
 func (c *CreditGrantAxisOptionsOptionsItem) GetAvailable() bool {
@@ -3293,6 +3866,8 @@ type MoneyAxisOptionsOptionsItem struct {
 	Value MoneyAxisValue `json:"value" url:"value"`
 	// True when this is the value used if you omit the choice.
 	IsDefault bool `json:"isDefault" url:"isDefault"`
+	// On `updatePricing` in options for a later date: this default holds only when the new pricing uses one of these pricing models (for example `PerUnit`); otherwise `none` applies.
+	DefaultForNewPricingModels []string `json:"defaultForNewPricingModels,omitempty" url:"defaultForNewPricingModels,omitempty"`
 	// False when this option cannot be chosen for this intent.
 	Available bool `json:"available" url:"available"`
 	// Why the option is unavailable, when `available` is false.
@@ -3315,6 +3890,13 @@ func (m *MoneyAxisOptionsOptionsItem) GetIsDefault() bool {
 		return false
 	}
 	return m.IsDefault
+}
+
+func (m *MoneyAxisOptionsOptionsItem) GetDefaultForNewPricingModels() []string {
+	if m == nil {
+		return nil
+	}
+	return m.DefaultForNewPricingModels
 }
 
 func (m *MoneyAxisOptionsOptionsItem) GetAvailable() bool {
@@ -3377,7 +3959,7 @@ func (m *MoneyAxisOptionsOptionsItem) String() string {
 	return fmt.Sprintf("%#v", m)
 }
 
-// none changes structure only and lets billing pick it up on its own schedule. prorate also settles the current period's difference now.
+// none changes structure only and lets billing pick it up on its own schedule. prorate also settles the current period's difference now. On a scheduled change dated inside a recurring fee's cycle, prorate splits a per-unit, volume or graduated fee's cycle at that date: an arrears fee's difference is settled on that cycle's bill.
 type MoneyAxisValue string
 
 const (
@@ -3413,6 +3995,8 @@ type PlannedAdd struct {
 	// How to charge the partial first period when adding an attribute mid-cycle.
 	ChargeStub  *PlannedAddChargeStub `json:"chargeStub,omitempty" url:"chargeStub,omitempty"`
 	CreditGrant *CreditGrantValue     `json:"creditGrant,omitempty" url:"creditGrant,omitempty"`
+	// The day a proration line bills, when not the effective date.
+	BillOn *string `json:"billOn,omitempty" url:"billOn,omitempty"`
 
 	ExtraProperties map[string]interface{} `json:"-" url:"-"`
 
@@ -3480,6 +4064,13 @@ func (p *PlannedAdd) GetCreditGrant() *CreditGrantValue {
 		return nil
 	}
 	return p.CreditGrant
+}
+
+func (p *PlannedAdd) GetBillOn() *string {
+	if p == nil {
+		return nil
+	}
+	return p.BillOn
 }
 
 func (p *PlannedAdd) GetExtraProperties() map[string]interface{} {
@@ -3958,6 +4549,246 @@ func (p *PlannedReplace) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
+type ScheduledAmendment struct {
+	// UUID of the amendment.
+	ID string `json:"id" url:"id"`
+	// Display id of the order.
+	OrderID string `json:"orderId" url:"orderId"`
+	// When the amendment takes effect.
+	EffectiveDate string `json:"effectiveDate" url:"effectiveDate"`
+	// When it was scheduled.
+	CreatedAt string `json:"createdAt" url:"createdAt"`
+	// Order version the amendment wrote.
+	VersionAfter float64 `json:"versionAfter" url:"versionAfter"`
+	// `scheduled` before its effective date, `inEffect` from it, `canceled` once undone.
+	Status ScheduledAmendmentStatus `json:"status" url:"status"`
+	// UUIDs of order lines it ends at its effective date.
+	EndedLineIDs []string `json:"endedLineIds,omitempty" url:"endedLineIds,omitempty"`
+	// UUIDs of order lines it starts at its effective date.
+	CreatedLineIDs []string `json:"createdLineIds,omitempty" url:"createdLineIds,omitempty"`
+	// When it was canceled.
+	CanceledAt *string `json:"canceledAt,omitempty" url:"canceledAt,omitempty"`
+	// `requested`; `orderEndedBeforeEffectiveDate` when the order was ended before its date; `orderDeactivated` when the order was reverted to draft.
+	CancelReason *string `json:"cancelReason,omitempty" url:"cancelReason,omitempty"`
+	// The plan the amendment executed: what it changes on its effective date.
+	Plan *AmendmentPlan `json:"plan,omitempty" url:"plan,omitempty"`
+
+	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+	rawJSON json.RawMessage
+}
+
+func (s *ScheduledAmendment) GetID() string {
+	if s == nil {
+		return ""
+	}
+	return s.ID
+}
+
+func (s *ScheduledAmendment) GetOrderID() string {
+	if s == nil {
+		return ""
+	}
+	return s.OrderID
+}
+
+func (s *ScheduledAmendment) GetEffectiveDate() string {
+	if s == nil {
+		return ""
+	}
+	return s.EffectiveDate
+}
+
+func (s *ScheduledAmendment) GetCreatedAt() string {
+	if s == nil {
+		return ""
+	}
+	return s.CreatedAt
+}
+
+func (s *ScheduledAmendment) GetVersionAfter() float64 {
+	if s == nil {
+		return 0
+	}
+	return s.VersionAfter
+}
+
+func (s *ScheduledAmendment) GetStatus() ScheduledAmendmentStatus {
+	if s == nil {
+		return ""
+	}
+	return s.Status
+}
+
+func (s *ScheduledAmendment) GetEndedLineIDs() []string {
+	if s == nil {
+		return nil
+	}
+	return s.EndedLineIDs
+}
+
+func (s *ScheduledAmendment) GetCreatedLineIDs() []string {
+	if s == nil {
+		return nil
+	}
+	return s.CreatedLineIDs
+}
+
+func (s *ScheduledAmendment) GetCanceledAt() *string {
+	if s == nil {
+		return nil
+	}
+	return s.CanceledAt
+}
+
+func (s *ScheduledAmendment) GetCancelReason() *string {
+	if s == nil {
+		return nil
+	}
+	return s.CancelReason
+}
+
+func (s *ScheduledAmendment) GetPlan() *AmendmentPlan {
+	if s == nil {
+		return nil
+	}
+	return s.Plan
+}
+
+func (s *ScheduledAmendment) GetExtraProperties() map[string]interface{} {
+	return s.ExtraProperties
+}
+
+func (s *ScheduledAmendment) UnmarshalJSON(data []byte) error {
+	type embed ScheduledAmendment
+	var unmarshaler = struct {
+		embed
+	}{
+		embed: embed(*s),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*s = ScheduledAmendment(unmarshaler.embed)
+	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+	if err != nil {
+		return err
+	}
+	s.ExtraProperties = extraProperties
+	s.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (s *ScheduledAmendment) MarshalJSON() ([]byte, error) {
+	type embed ScheduledAmendment
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*s),
+	}
+	return internal.MarshalJSONWithExtraProperties(marshaler, s.ExtraProperties)
+}
+
+func (s *ScheduledAmendment) String() string {
+	if len(s.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(s); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", s)
+}
+
+type ScheduledAmendmentList struct {
+	// Every amendment scheduled on the order, latest effective date first.
+	Amendments []*ScheduledAmendment `json:"amendments" url:"amendments"`
+
+	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+	rawJSON json.RawMessage
+}
+
+func (s *ScheduledAmendmentList) GetAmendments() []*ScheduledAmendment {
+	if s == nil {
+		return nil
+	}
+	return s.Amendments
+}
+
+func (s *ScheduledAmendmentList) GetExtraProperties() map[string]interface{} {
+	return s.ExtraProperties
+}
+
+func (s *ScheduledAmendmentList) UnmarshalJSON(data []byte) error {
+	type embed ScheduledAmendmentList
+	var unmarshaler = struct {
+		embed
+	}{
+		embed: embed(*s),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*s = ScheduledAmendmentList(unmarshaler.embed)
+	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+	if err != nil {
+		return err
+	}
+	s.ExtraProperties = extraProperties
+	s.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (s *ScheduledAmendmentList) MarshalJSON() ([]byte, error) {
+	type embed ScheduledAmendmentList
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*s),
+	}
+	return internal.MarshalJSONWithExtraProperties(marshaler, s.ExtraProperties)
+}
+
+func (s *ScheduledAmendmentList) String() string {
+	if len(s.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(s); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", s)
+}
+
+// `scheduled` before its effective date, `inEffect` from it, `canceled` once undone.
+type ScheduledAmendmentStatus string
+
+const (
+	ScheduledAmendmentStatusScheduled ScheduledAmendmentStatus = "scheduled"
+	ScheduledAmendmentStatusInEffect  ScheduledAmendmentStatus = "inEffect"
+	ScheduledAmendmentStatusCanceled  ScheduledAmendmentStatus = "canceled"
+)
+
+func NewScheduledAmendmentStatusFromString(s string) (ScheduledAmendmentStatus, error) {
+	switch s {
+	case "scheduled":
+		return ScheduledAmendmentStatusScheduled, nil
+	case "inEffect":
+		return ScheduledAmendmentStatusInEffect, nil
+	case "canceled":
+		return ScheduledAmendmentStatusCanceled, nil
+	}
+	var t ScheduledAmendmentStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (s ScheduledAmendmentStatus) Ptr() *ScheduledAmendmentStatus {
+	return &s
+}
+
 type UnifiedAmendmentIntent struct {
 	Type            string
 	UpdateQuantity  *UpdateQuantityIntent
@@ -4210,6 +5041,8 @@ type UnifiedAmendmentResponse struct {
 	CreatedLineIDs []string `json:"createdLineIds,omitempty" url:"createdLineIds,omitempty"`
 	// The compiled plan that was executed. JSON null when no plan was computed.
 	Plan *AmendmentPlan `json:"plan,omitempty" url:"plan,omitempty"`
+	// `scheduled` when the amendment takes effect on a later day (cancel it before then), `inEffect` otherwise.
+	Status *UnifiedAmendmentResponseStatus `json:"status,omitempty" url:"status,omitempty"`
 
 	ExtraProperties map[string]interface{} `json:"-" url:"-"`
 
@@ -4265,6 +5098,13 @@ func (u *UnifiedAmendmentResponse) GetPlan() *AmendmentPlan {
 	return u.Plan
 }
 
+func (u *UnifiedAmendmentResponse) GetStatus() *UnifiedAmendmentResponseStatus {
+	if u == nil {
+		return nil
+	}
+	return u.Status
+}
+
 func (u *UnifiedAmendmentResponse) GetExtraProperties() map[string]interface{} {
 	return u.ExtraProperties
 }
@@ -4309,6 +5149,29 @@ func (u *UnifiedAmendmentResponse) String() string {
 		return value
 	}
 	return fmt.Sprintf("%#v", u)
+}
+
+// `scheduled` when the amendment takes effect on a later day (cancel it before then), `inEffect` otherwise.
+type UnifiedAmendmentResponseStatus string
+
+const (
+	UnifiedAmendmentResponseStatusScheduled UnifiedAmendmentResponseStatus = "scheduled"
+	UnifiedAmendmentResponseStatusInEffect  UnifiedAmendmentResponseStatus = "inEffect"
+)
+
+func NewUnifiedAmendmentResponseStatusFromString(s string) (UnifiedAmendmentResponseStatus, error) {
+	switch s {
+	case "scheduled":
+		return UnifiedAmendmentResponseStatusScheduled, nil
+	case "inEffect":
+		return UnifiedAmendmentResponseStatusInEffect, nil
+	}
+	var t UnifiedAmendmentResponseStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (u UnifiedAmendmentResponseStatus) Ptr() *UnifiedAmendmentResponseStatus {
+	return &u
 }
 
 type UpdateLineTermIntent struct {
@@ -4540,7 +5403,7 @@ type UpdatePricingIntent struct {
 	OrderLineAttributeID string `json:"orderLineAttributeId" url:"orderLineAttributeId"`
 	// New unit price. Prefer this over `newPricing` when you are only changing the rate. Amount in cents (minor currency units).
 	NewUnitPriceMinor *int `json:"newUnitPriceMinor,omitempty" url:"newUnitPriceMinor,omitempty"`
-	// Full pricing JSON. Prefer `addFromCatalog` or `newUnitPriceMinor` unless you are replacing the pricing shape.
+	// The full new pricing. Copy the unitPriceDecimal of each rate you aren't changing. To set a new price that replaces a saved sub-cent price, send it as unitPriceDecimal, even a whole number such as "500" or "0"; this needs sub-cent pricing to be on for your organization. unitPrice alone never clears a saved sub-cent price, and one you leave out is kept only while the rate is unchanged. See [Sub-cent pricing](https://docs.paid.ai/documentation/billing/sub-cent-pricing).
 	NewPricing map[string]interface{} `json:"newPricing,omitempty" url:"newPricing,omitempty"`
 	// Optional quantity change in the same intent.
 	NewQuantity *int `json:"newQuantity,omitempty" url:"newQuantity,omitempty"`
@@ -4814,6 +5677,8 @@ type UsageAttributionAxisOptionsOptionsItem struct {
 	Value UsageAttributionAxisValue `json:"value" url:"value"`
 	// True when this is the value used if you omit the choice.
 	IsDefault bool `json:"isDefault" url:"isDefault"`
+	// On `updatePricing` in options for a later date: this default holds only when the new pricing uses one of these pricing models (for example `PerUnit`); otherwise `none` applies.
+	DefaultForNewPricingModels []string `json:"defaultForNewPricingModels,omitempty" url:"defaultForNewPricingModels,omitempty"`
 	// False when this option cannot be chosen for this intent.
 	Available bool `json:"available" url:"available"`
 	// Why the option is unavailable, when `available` is false.
@@ -4836,6 +5701,13 @@ func (u *UsageAttributionAxisOptionsOptionsItem) GetIsDefault() bool {
 		return false
 	}
 	return u.IsDefault
+}
+
+func (u *UsageAttributionAxisOptionsOptionsItem) GetDefaultForNewPricingModels() []string {
+	if u == nil {
+		return nil
+	}
+	return u.DefaultForNewPricingModels
 }
 
 func (u *UsageAttributionAxisOptionsOptionsItem) GetAvailable() bool {
