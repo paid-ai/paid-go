@@ -3,7 +3,7 @@
 package option
 
 import (
-	core "github.com/paid-ai/paid-go/v2/core"
+	core "github.com/paid-ai/paid-go/v3/core"
 	http "net/http"
 	url "net/url"
 )
@@ -67,5 +67,19 @@ func WithMaxAttempts(attempts uint) *core.MaxAttemptsOption {
 func WithToken(token string) *core.TokenOption {
 	return &core.TokenOption{
 		Token: token,
+	}
+}
+
+// WithBeta sets the beta request header.
+func WithBeta(beta *string) *core.BetaOption {
+	return &core.BetaOption{
+		Beta: beta,
+	}
+}
+
+// WithVersion sets the version request header.
+func WithVersion(version *string) *core.VersionOption {
+	return &core.VersionOption{
+		Version: version,
 	}
 }

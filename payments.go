@@ -5,25 +5,27 @@ package api
 import (
 	json "encoding/json"
 	fmt "fmt"
-	internal "github.com/paid-ai/paid-go/v2/internal"
+	internal "github.com/paid-ai/paid-go/v3/internal"
 	time "time"
 )
 
 type CreatePaymentRequest struct {
-	// Paid customer ID the payment belongs to.
-	CustomerID *string `json:"customerId,omitempty" url:"-"`
-	// Your external customer ID the payment belongs to.
-	ExternalCustomerID *string `json:"externalCustomerId,omitempty" url:"-"`
-	// Payment amount in cents (minor currency units).
+	// What was paid, in minor units of `currency`.
 	Amount int `json:"amount" url:"-"`
-	// Three-letter ISO 4217 currency code. Lowercase is accepted and stored upper-cased.
+	// Lowercase ISO 4217 currency code, e.g. `usd`. One of your account's active currencies, or one the customer has an unpaid invoice in (finalized or written off, unpaid or partly paid), even if it is inactive or no longer on your account's list. The invoices of every customer under the same top-level parent count, as they do for `allocations`.
 	Currency string `json:"currency" url:"-"`
-	// When the payment was made (ISO 8601). Defaults to the current time.
-	PaymentDate *time.Time           `json:"paymentDate,omitempty" url:"-"`
-	PaymentType PaymentType          `json:"paymentType" url:"-"`
-	Status      *PaymentCreateStatus `json:"status,omitempty" url:"-"`
-	// Key-value metadata stored on the payment.
-	Metadata map[string]interface{} `json:"metadata,omitempty" url:"-"`
+	// The customer who paid: its `cus_` ID, your `externalId`, or one of its aliases.
+	Customer string `json:"customer" url:"-"`
+	// How the money moved, in the same values as a payment method's `type` (`card`, `bankTransfer`; an ACH credit and a wire are both `bankTransfer`), plus `check`, `cash` and `other`, which only recorded payments have. Expect new values.
+	PaymentMethodType CreatePaymentRequestPaymentMethodType `json:"paymentMethodType" url:"-"`
+	// Invoices to apply the payment to, up to 50, in order. All or nothing: if one is refused, nothing is recorded.
+	Allocations []*PaymentAllocationInput `json:"allocations,omitempty" url:"-"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// When the money arrived. Defaults to now; can't be in the future.
+	ReceivedAt *time.Time `json:"receivedAt,omitempty" url:"-"`
+	// A check number, wire reference or remittance note, up to 255 characters.
+	Reference *string `json:"reference,omitempty" url:"-"`
 }
 
 func (c *CreatePaymentRequest) UnmarshalJSON(data []byte) error {
@@ -40,189 +42,91 @@ func (c *CreatePaymentRequest) MarshalJSON() ([]byte, error) {
 	type embed CreatePaymentRequest
 	var marshaler = struct {
 		embed
-		PaymentDate *internal.DateTime `json:"paymentDate,omitempty"`
+		ReceivedAt *internal.DateTime `json:"receivedAt,omitempty"`
 	}{
-		embed:       embed(*c),
-		PaymentDate: internal.NewOptionalDateTime(c.PaymentDate),
+		embed:      embed(*c),
+		ReceivedAt: internal.NewOptionalDateTime(c.ReceivedAt),
 	}
 	return json.Marshal(marshaler)
 }
 
-type GetPaymentRequest struct {
-	ID string `json:"-" url:"-"`
-}
-
 type ListPaymentsRequest struct {
-	Limit  *int `json:"-" url:"limit,omitempty"`
-	Offset *int `json:"-" url:"offset,omitempty"`
-	// Filter by Paid customer ID.
-	CustomerID *string `json:"-" url:"customerId,omitempty"`
-	// Filter by your external customer ID.
-	ExternalCustomerID *string `json:"-" url:"externalCustomerId,omitempty"`
-	// Filter by payment status.
+	// More than this left to apply. `0` finds every payment with money left.
+	AmountUnallocatedGt *int `json:"-" url:"amountUnallocated[gt],omitempty"`
+	// At least this left to apply.
+	AmountUnallocatedGte *int `json:"-" url:"amountUnallocated[gte],omitempty"`
+	// Less than this left to apply.
+	AmountUnallocatedLt *int `json:"-" url:"amountUnallocated[lt],omitempty"`
+	// At most this left to apply.
+	AmountUnallocatedLte *int `json:"-" url:"amountUnallocated[lte],omitempty"`
+	// The `nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// Only this customer's payments: its `cus_` ID, your `externalId`, or one of its aliases.
+	Customer *string `json:"-" url:"customer,omitempty"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"-" url:"limit,omitempty"`
+	// Only payments made with this `pm_` payment method.
+	PaymentMethod *string `json:"-" url:"paymentMethod,omitempty"`
+	// How the money moved, in the same values as a payment method's `type` (`card`, `bankTransfer`; an ACH credit and a wire are both `bankTransfer`), plus `check`, `cash` and `other`, which only recorded payments have. Expect new values.
+	PaymentMethodType *ListPaymentsRequestPaymentMethodType `json:"-" url:"paymentMethodType,omitempty"`
+	// Received at or after this time.
+	ReceivedAtGte *time.Time `json:"-" url:"receivedAt[gte],omitempty"`
+	// Received before this time.
+	ReceivedAtLt *time.Time `json:"-" url:"receivedAt[lt],omitempty"`
+	// `processing` while the processor works on a charge, `requiresAction` while the buyer owes a 3-D Secure step, `succeeded` once the money is in, `failed` when a charge didn't go through, `voided` once a recorded payment is voided. `failed` and `voided` are final. Expect new values.
 	Status *ListPaymentsRequestStatus `json:"-" url:"status,omitempty"`
 }
 
-type Payment struct {
-	// Unique payment identifier.
-	ID string `json:"id" url:"id"`
-	// Sequential payment number within your organization (shown as "PAY-0001").
-	Number int `json:"number" url:"number"`
-	// The customer this payment belongs to.
-	CustomerID string `json:"customerId" url:"customerId"`
-	// The invoice this payment was collected for, when created by an automatic charge. Null for manually recorded payments.
-	InvoiceID *string `json:"invoiceId,omitempty" url:"invoiceId,omitempty"`
-	// The order this payment relates to, when known.
-	OrderID *string `json:"orderId,omitempty" url:"orderId,omitempty"`
-	// Payment amount in cents (minor currency units).
-	Amount int `json:"amount" url:"amount"`
-	// Portion of the amount already allocated to invoice lines, in cents.
-	AllocatedAmount int `json:"allocatedAmount" url:"allocatedAmount"`
-	// Unallocated remainder of the payment, in cents.
-	Balance int `json:"balance" url:"balance"`
-	// Three-letter ISO currency code.
-	Currency string `json:"currency" url:"currency"`
-	// When the payment was made.
-	PaymentDate time.Time `json:"paymentDate" url:"paymentDate"`
-	// How the payment was made, e.g. creditCard, bankTransfer, ach, cash, or check.
-	PaymentType string `json:"paymentType" url:"paymentType"`
-	// Payment status: draft, posted, processing, requiresAction, failed, or canceled.
-	Status string `json:"status" url:"status"`
-	// Key-value metadata stored on the payment.
-	Metadata  map[string]interface{} `json:"metadata,omitempty" url:"metadata,omitempty"`
-	CreatedAt time.Time              `json:"createdAt" url:"createdAt"`
-	UpdatedAt time.Time              `json:"updatedAt" url:"updatedAt"`
+type RetrievePaymentsRequest struct {
+	// The payment's `pay_` ID.
+	Payment string `json:"-" url:"-"`
+}
+
+// One invoice to apply the payment to.
+type PaymentAllocationInput struct {
+	// The invoice to pay: its `inv_` ID. It must be finalized or written off (`uncollectible`).
+	Invoice string `json:"invoice" url:"invoice"`
+	// Minor units of the payment's currency. Leave it out to pay what the invoice still owes, up to what's left of the payment.
+	Amount *int `json:"amount,omitempty" url:"amount,omitempty"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"metadata,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *Payment) GetID() string {
+func (p *PaymentAllocationInput) GetInvoice() string {
 	if p == nil {
 		return ""
 	}
-	return p.ID
+	return p.Invoice
 }
 
-func (p *Payment) GetNumber() int {
-	if p == nil {
-		return 0
-	}
-	return p.Number
-}
-
-func (p *Payment) GetCustomerID() string {
-	if p == nil {
-		return ""
-	}
-	return p.CustomerID
-}
-
-func (p *Payment) GetInvoiceID() *string {
+func (p *PaymentAllocationInput) GetAmount() *int {
 	if p == nil {
 		return nil
-	}
-	return p.InvoiceID
-}
-
-func (p *Payment) GetOrderID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.OrderID
-}
-
-func (p *Payment) GetAmount() int {
-	if p == nil {
-		return 0
 	}
 	return p.Amount
 }
 
-func (p *Payment) GetAllocatedAmount() int {
-	if p == nil {
-		return 0
-	}
-	return p.AllocatedAmount
-}
-
-func (p *Payment) GetBalance() int {
-	if p == nil {
-		return 0
-	}
-	return p.Balance
-}
-
-func (p *Payment) GetCurrency() string {
-	if p == nil {
-		return ""
-	}
-	return p.Currency
-}
-
-func (p *Payment) GetPaymentDate() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.PaymentDate
-}
-
-func (p *Payment) GetPaymentType() string {
-	if p == nil {
-		return ""
-	}
-	return p.PaymentType
-}
-
-func (p *Payment) GetStatus() string {
-	if p == nil {
-		return ""
-	}
-	return p.Status
-}
-
-func (p *Payment) GetMetadata() map[string]interface{} {
+func (p *PaymentAllocationInput) GetMetadata() map[string]string {
 	if p == nil {
 		return nil
 	}
 	return p.Metadata
 }
 
-func (p *Payment) GetCreatedAt() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.CreatedAt
-}
-
-func (p *Payment) GetUpdatedAt() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.UpdatedAt
-}
-
-func (p *Payment) GetExtraProperties() map[string]interface{} {
+func (p *PaymentAllocationInput) GetExtraProperties() map[string]interface{} {
 	return p.extraProperties
 }
 
-func (p *Payment) UnmarshalJSON(data []byte) error {
-	type embed Payment
-	var unmarshaler = struct {
-		embed
-		PaymentDate *internal.DateTime `json:"paymentDate"`
-		CreatedAt   *internal.DateTime `json:"createdAt"`
-		UpdatedAt   *internal.DateTime `json:"updatedAt"`
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+func (p *PaymentAllocationInput) UnmarshalJSON(data []byte) error {
+	type unmarshaler PaymentAllocationInput
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = Payment(unmarshaler.embed)
-	p.PaymentDate = unmarshaler.PaymentDate.Time()
-	p.CreatedAt = unmarshaler.CreatedAt.Time()
-	p.UpdatedAt = unmarshaler.UpdatedAt.Time()
+	*p = PaymentAllocationInput(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -232,23 +136,7 @@ func (p *Payment) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (p *Payment) MarshalJSON() ([]byte, error) {
-	type embed Payment
-	var marshaler = struct {
-		embed
-		PaymentDate *internal.DateTime `json:"paymentDate"`
-		CreatedAt   *internal.DateTime `json:"createdAt"`
-		UpdatedAt   *internal.DateTime `json:"updatedAt"`
-	}{
-		embed:       embed(*p),
-		PaymentDate: internal.NewDateTime(p.PaymentDate),
-		CreatedAt:   internal.NewDateTime(p.CreatedAt),
-		UpdatedAt:   internal.NewDateTime(p.UpdatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (p *Payment) String() string {
+func (p *PaymentAllocationInput) String() string {
 	if len(p.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
 			return value
@@ -260,62 +148,60 @@ func (p *Payment) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-// Initial status. Use draft to keep the payment editable, posted to record it as received. Defaults to posted.
-type PaymentCreateStatus string
-
-const (
-	PaymentCreateStatusDraft  PaymentCreateStatus = "draft"
-	PaymentCreateStatusPosted PaymentCreateStatus = "posted"
-)
-
-func NewPaymentCreateStatusFromString(s string) (PaymentCreateStatus, error) {
-	switch s {
-	case "draft":
-		return PaymentCreateStatusDraft, nil
-	case "posted":
-		return PaymentCreateStatusPosted, nil
-	}
-	var t PaymentCreateStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p PaymentCreateStatus) Ptr() *PaymentCreateStatus {
-	return &p
-}
-
-type PaymentListResponse struct {
-	Data       []*Payment  `json:"data" url:"data"`
-	Pagination *Pagination `json:"pagination" url:"pagination"`
+// A page of a list, newest first.
+type PaymentList struct {
+	// The type of object. Always `list`.
+	Object PaymentListObject `json:"object" url:"object"`
+	// The payments on this page, newest first.
+	Data []*Payment `json:"data" url:"data"`
+	// Whether another page follows this one.
+	HasMore bool `json:"hasMore" url:"hasMore"`
+	// Send it as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"nextCursor,omitempty" url:"nextCursor,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *PaymentListResponse) GetData() []*Payment {
+func (p *PaymentList) GetObject() PaymentListObject {
+	if p == nil {
+		return ""
+	}
+	return p.Object
+}
+
+func (p *PaymentList) GetData() []*Payment {
 	if p == nil {
 		return nil
 	}
 	return p.Data
 }
 
-func (p *PaymentListResponse) GetPagination() *Pagination {
+func (p *PaymentList) GetHasMore() bool {
+	if p == nil {
+		return false
+	}
+	return p.HasMore
+}
+
+func (p *PaymentList) GetNextCursor() *string {
 	if p == nil {
 		return nil
 	}
-	return p.Pagination
+	return p.NextCursor
 }
 
-func (p *PaymentListResponse) GetExtraProperties() map[string]interface{} {
+func (p *PaymentList) GetExtraProperties() map[string]interface{} {
 	return p.extraProperties
 }
 
-func (p *PaymentListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler PaymentListResponse
+func (p *PaymentList) UnmarshalJSON(data []byte) error {
+	type unmarshaler PaymentList
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = PaymentListResponse(value)
+	*p = PaymentList(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -325,7 +211,7 @@ func (p *PaymentListResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (p *PaymentListResponse) String() string {
+func (p *PaymentList) String() string {
 	if len(p.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
 			return value
@@ -337,63 +223,111 @@ func (p *PaymentListResponse) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-// How the payment was made.
-type PaymentType string
+// The type of object. Always `list`.
+type PaymentListObject string
 
 const (
-	PaymentTypeCreditCard   PaymentType = "creditCard"
-	PaymentTypeBankTransfer PaymentType = "bankTransfer"
-	PaymentTypeAch          PaymentType = "ach"
-	PaymentTypeCash         PaymentType = "cash"
-	PaymentTypeCheck        PaymentType = "check"
+	PaymentListObjectList PaymentListObject = "list"
 )
 
-func NewPaymentTypeFromString(s string) (PaymentType, error) {
+func NewPaymentListObjectFromString(s string) (PaymentListObject, error) {
 	switch s {
-	case "creditCard":
-		return PaymentTypeCreditCard, nil
-	case "bankTransfer":
-		return PaymentTypeBankTransfer, nil
-	case "ach":
-		return PaymentTypeAch, nil
-	case "cash":
-		return PaymentTypeCash, nil
-	case "check":
-		return PaymentTypeCheck, nil
+	case "list":
+		return PaymentListObjectList, nil
 	}
-	var t PaymentType
+	var t PaymentListObject
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (p PaymentType) Ptr() *PaymentType {
+func (p PaymentListObject) Ptr() *PaymentListObject {
 	return &p
+}
+
+// How the money moved, in the same values as a payment method's `type` (`card`, `bankTransfer`; an ACH credit and a wire are both `bankTransfer`), plus `check`, `cash` and `other`, which only recorded payments have. Expect new values.
+type CreatePaymentRequestPaymentMethodType string
+
+const (
+	CreatePaymentRequestPaymentMethodTypeCard         CreatePaymentRequestPaymentMethodType = "card"
+	CreatePaymentRequestPaymentMethodTypeBankTransfer CreatePaymentRequestPaymentMethodType = "bankTransfer"
+	CreatePaymentRequestPaymentMethodTypeCheck        CreatePaymentRequestPaymentMethodType = "check"
+	CreatePaymentRequestPaymentMethodTypeCash         CreatePaymentRequestPaymentMethodType = "cash"
+	CreatePaymentRequestPaymentMethodTypeOther        CreatePaymentRequestPaymentMethodType = "other"
+)
+
+func NewCreatePaymentRequestPaymentMethodTypeFromString(s string) (CreatePaymentRequestPaymentMethodType, error) {
+	switch s {
+	case "card":
+		return CreatePaymentRequestPaymentMethodTypeCard, nil
+	case "bankTransfer":
+		return CreatePaymentRequestPaymentMethodTypeBankTransfer, nil
+	case "check":
+		return CreatePaymentRequestPaymentMethodTypeCheck, nil
+	case "cash":
+		return CreatePaymentRequestPaymentMethodTypeCash, nil
+	case "other":
+		return CreatePaymentRequestPaymentMethodTypeOther, nil
+	}
+	var t CreatePaymentRequestPaymentMethodType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (c CreatePaymentRequestPaymentMethodType) Ptr() *CreatePaymentRequestPaymentMethodType {
+	return &c
+}
+
+type ListPaymentsRequestPaymentMethodType string
+
+const (
+	ListPaymentsRequestPaymentMethodTypeCard         ListPaymentsRequestPaymentMethodType = "card"
+	ListPaymentsRequestPaymentMethodTypeBankTransfer ListPaymentsRequestPaymentMethodType = "bankTransfer"
+	ListPaymentsRequestPaymentMethodTypeCheck        ListPaymentsRequestPaymentMethodType = "check"
+	ListPaymentsRequestPaymentMethodTypeCash         ListPaymentsRequestPaymentMethodType = "cash"
+	ListPaymentsRequestPaymentMethodTypeOther        ListPaymentsRequestPaymentMethodType = "other"
+)
+
+func NewListPaymentsRequestPaymentMethodTypeFromString(s string) (ListPaymentsRequestPaymentMethodType, error) {
+	switch s {
+	case "card":
+		return ListPaymentsRequestPaymentMethodTypeCard, nil
+	case "bankTransfer":
+		return ListPaymentsRequestPaymentMethodTypeBankTransfer, nil
+	case "check":
+		return ListPaymentsRequestPaymentMethodTypeCheck, nil
+	case "cash":
+		return ListPaymentsRequestPaymentMethodTypeCash, nil
+	case "other":
+		return ListPaymentsRequestPaymentMethodTypeOther, nil
+	}
+	var t ListPaymentsRequestPaymentMethodType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (l ListPaymentsRequestPaymentMethodType) Ptr() *ListPaymentsRequestPaymentMethodType {
+	return &l
 }
 
 type ListPaymentsRequestStatus string
 
 const (
-	ListPaymentsRequestStatusDraft          ListPaymentsRequestStatus = "draft"
-	ListPaymentsRequestStatusPosted         ListPaymentsRequestStatus = "posted"
 	ListPaymentsRequestStatusProcessing     ListPaymentsRequestStatus = "processing"
 	ListPaymentsRequestStatusRequiresAction ListPaymentsRequestStatus = "requiresAction"
+	ListPaymentsRequestStatusSucceeded      ListPaymentsRequestStatus = "succeeded"
 	ListPaymentsRequestStatusFailed         ListPaymentsRequestStatus = "failed"
-	ListPaymentsRequestStatusCanceled       ListPaymentsRequestStatus = "canceled"
+	ListPaymentsRequestStatusVoided         ListPaymentsRequestStatus = "voided"
 )
 
 func NewListPaymentsRequestStatusFromString(s string) (ListPaymentsRequestStatus, error) {
 	switch s {
-	case "draft":
-		return ListPaymentsRequestStatusDraft, nil
-	case "posted":
-		return ListPaymentsRequestStatusPosted, nil
 	case "processing":
 		return ListPaymentsRequestStatusProcessing, nil
 	case "requiresAction":
 		return ListPaymentsRequestStatusRequiresAction, nil
+	case "succeeded":
+		return ListPaymentsRequestStatusSucceeded, nil
 	case "failed":
 		return ListPaymentsRequestStatusFailed, nil
-	case "canceled":
-		return ListPaymentsRequestStatusCanceled, nil
+	case "voided":
+		return ListPaymentsRequestStatusVoided, nil
 	}
 	var t ListPaymentsRequestStatus
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
@@ -401,4 +335,42 @@ func NewListPaymentsRequestStatusFromString(s string) (ListPaymentsRequestStatus
 
 func (l ListPaymentsRequestStatus) Ptr() *ListPaymentsRequestStatus {
 	return &l
+}
+
+type UpdatePaymentRequest struct {
+	// The payment's `pay_` ID.
+	Payment string `json:"-" url:"-"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// When the money arrived. Only on a recorded payment; can't be in the future.
+	ReceivedAt *time.Time `json:"receivedAt,omitempty" url:"-"`
+	// A new reference, or `null` to clear it.
+	Reference *string `json:"reference,omitempty" url:"-"`
+}
+
+func (u *UpdatePaymentRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler UpdatePaymentRequest
+	var body unmarshaler
+	if err := json.Unmarshal(data, &body); err != nil {
+		return err
+	}
+	*u = UpdatePaymentRequest(body)
+	return nil
+}
+
+func (u *UpdatePaymentRequest) MarshalJSON() ([]byte, error) {
+	type embed UpdatePaymentRequest
+	var marshaler = struct {
+		embed
+		ReceivedAt *internal.DateTime `json:"receivedAt,omitempty"`
+	}{
+		embed:      embed(*u),
+		ReceivedAt: internal.NewOptionalDateTime(u.ReceivedAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+type VoidPaymentsRequest struct {
+	// The payment's `pay_` ID.
+	Payment string `json:"-" url:"-"`
 }

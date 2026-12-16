@@ -4,10 +4,11 @@ package amendments
 
 import (
 	context "context"
-	v2 "github.com/paid-ai/paid-go/v2"
-	core "github.com/paid-ai/paid-go/v2/core"
-	internal "github.com/paid-ai/paid-go/v2/internal"
-	option "github.com/paid-ai/paid-go/v2/option"
+	fmt "fmt"
+	v3 "github.com/paid-ai/paid-go/v3"
+	core "github.com/paid-ai/paid-go/v3/core"
+	internal "github.com/paid-ai/paid-go/v3/internal"
+	option "github.com/paid-ai/paid-go/v3/option"
 	http "net/http"
 )
 
@@ -31,89 +32,126 @@ func NewClient(opts ...option.RequestOption) *Client {
 	}
 }
 
-// Returns which amendments the order admits right now: per-attribute intents and treatment axes with choosable options, defaults, and unavailability reasons, plus the order version, currency, and effective date an amendment request needs.
-func (c *Client) GetOrderAmendmentOptions(
+// Lists the order's amendments, newest first, scheduled and canceled ones included. A canceled amendment is listed once, with `status: "canceled"` and its `canceledAt`. An amendment made outside the Date Versioned API is listed with `source.type: "other"` and no `changes`. `{order}` takes the order's `ord_` ID or your `externalId`.
+func (c *Client) List(
 	ctx context.Context,
-	request *v2.GetOrderAmendmentOptionsRequest,
+	request *v3.ListAmendmentsRequest,
 	opts ...option.RequestOption,
-) (*v2.AmendmentOptions, error) {
+) (*core.Page[*v3.Amendment], error) {
 	options := core.NewRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
-		baseURL+"/orders/%v/amendments/options",
-		request.OrderID,
+		baseURL+"/orders/%v/amendments",
+		request.Order,
 	)
+	queryParams, err := internal.QueryValues(request)
+	if err != nil {
+		return nil, err
+	}
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
 		options.ToHeader(),
 	)
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
 				APIError: apiError,
 			}
 		},
 		409: func(apiError *core.APIError) error {
-			return &v2.ConflictError{
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.AmendmentOptions
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
+	prepareCall := func(pageRequest *internal.PageRequest[*string]) *internal.CallParams {
+		if pageRequest.Cursor != nil {
+			queryParams.Set("cursor", fmt.Sprintf("%v", *pageRequest.Cursor))
+		}
+		nextURL := endpointURL
+		if len(queryParams) > 0 {
+			nextURL += "?" + queryParams.Encode()
+		}
+		return &internal.CallParams{
+			URL:             nextURL,
 			Method:          http.MethodGet,
 			Headers:         headers,
 			MaxAttempts:     options.MaxAttempts,
 			BodyProperties:  options.BodyProperties,
 			QueryParameters: options.QueryParameters,
 			Client:          options.HTTPClient,
-			Response:        &response,
+			Response:        pageRequest.Response,
 			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
+		}
 	}
-	return response, nil
+	readPageResponse := func(response *v3.AmendmentList) *internal.PageResponse[*string, *v3.Amendment] {
+		var zeroValue *string
+		next := response.NextCursor
+		results := response.Data
+		return &internal.PageResponse[*string, *v3.Amendment]{
+			Next:    next,
+			Results: results,
+			Done:    next == zeroValue,
+		}
+	}
+	pager := internal.NewCursorPager(
+		c.caller,
+		prepareCall,
+		readPageResponse,
+	)
+	return pager.GetPage(ctx, request.Cursor)
 }
 
-// Compiles amendment intents into a plan (operations, money effects, credit effects, state diff) without executing. The returned planHash can be passed to the execute endpoint for two-phase, drift-guarded execution.
-func (c *Client) PreviewOrderAmendment(
+// Applies exactly the changes previewed with `previewToken`: send the same `changes`, `effectiveAt` and `proration` as the preview. Increments the order's `version`. Without `effectiveAt` they take effect now and the amendment is `completed`; with a later day it is `scheduled` until then, and can be canceled. A scheduled amendment dated later than this one that changes the same lines fails it with 409 `scheduled_amendment_conflict`. Fails with `preview_stale` if the order changed since the preview, or `order_version_mismatch` since `expectedVersion`; preview again and retry. Returns `503` `billing_unavailable`, with nothing changed, if billing can't be reached; `order_change_unconfirmed` if billing didn't answer and may still apply it; and `order_read_back_failed` if the amendment was made but couldn't be read back. The same Idempotency-Key replays either of the last two, so list the order's amendments rather than retry. `{order}` takes the order's `ord_` ID or your `externalId`.
+func (c *Client) Create(
 	ctx context.Context,
-	request *v2.UnifiedAmendmentPreviewRequest,
-	opts ...option.RequestOption,
-) (*v2.AmendmentPlan, error) {
-	options := core.NewRequestOptions(opts...)
+	request *v3.CreateAmendmentRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.Amendment, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
-		baseURL+"/orders/%v/amendments/preview",
-		request.OrderID,
+		baseURL+"/orders/%v/amendments",
+		request.Order,
 	)
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
@@ -122,33 +160,48 @@ func (c *Client) PreviewOrderAmendment(
 	headers.Set("Content-Type", "application/json")
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
 				APIError: apiError,
 			}
 		},
 		409: func(apiError *core.APIError) error {
-			return &v2.ConflictError{
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.AmendmentPlan
+	var response *v3.Amendment
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -169,21 +222,105 @@ func (c *Client) PreviewOrderAmendment(
 	return response, nil
 }
 
-// Executes amendment intents against an order. One-shot by default; pass the previewed planHash to require the recomputed plan to match (409 PLAN_CONFLICT on drift).
-func (c *Client) ExecuteOrderAmendment(
+// Returns one amendment: the changes it applied, when it takes or took effect (`effectiveAt`), its `status`, the order version after it (`versionAfter`) and its `source`. `{order}` takes the order's `ord_` ID or your `externalId`, and `{amendment}` the amendment's `amd_` ID.
+func (c *Client) Retrieve(
 	ctx context.Context,
-	request *v2.UnifiedAmendmentExecuteRequest,
+	request *v3.RetrieveAmendmentsRequest,
 	opts ...option.RequestOption,
-) (*v2.UnifiedAmendmentResponse, error) {
+) (*v3.Amendment, error) {
 	options := core.NewRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
-		baseURL+"/orders/%v/amendments",
-		request.OrderID,
+		baseURL+"/orders/%v/amendments/%v",
+		request.Order,
+		request.Amendment,
+	)
+	headers := internal.MergeHeaders(
+		c.header.Clone(),
+		options.ToHeader(),
+	)
+	errorCodes := internal.ErrorCodes{
+		400: func(apiError *core.APIError) error {
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
+				APIError: apiError,
+			}
+		},
+		403: func(apiError *core.APIError) error {
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		404: func(apiError *core.APIError) error {
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
+				APIError: apiError,
+			}
+		},
+		500: func(apiError *core.APIError) error {
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
+				APIError: apiError,
+			}
+		},
+	}
+
+	var response *v3.Amendment
+	if err := c.caller.Call(
+		ctx,
+		&internal.CallParams{
+			URL:             endpointURL,
+			Method:          http.MethodGet,
+			Headers:         headers,
+			MaxAttempts:     options.MaxAttempts,
+			BodyProperties:  options.BodyProperties,
+			QueryParameters: options.QueryParameters,
+			Client:          options.HTTPClient,
+			Response:        &response,
+			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
+		},
+	); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+// Calculates the effect of `changes` on the order without applying anything. Billing calculates every amount: the proration credits and charges in `moneyEffects`, and a `previewToken` for creating the amendment. A read sent as a POST: it needs `orders:read` and is safe to retry. Returns `503` if billing can't be reached. `{order}` takes the order's `ord_` ID or your `externalId`.
+func (c *Client) Preview(
+	ctx context.Context,
+	request *v3.PreviewAmendmentRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.AmendmentPreview, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
+	baseURL := internal.ResolveBaseURL(
+		options.BaseURL,
+		c.baseURL,
+		"https://api.paid.ai/v1",
+	)
+	endpointURL := internal.EncodeURL(
+		baseURL+"/orders/%v/amendments/preview",
+		request.Order,
 	)
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
@@ -192,33 +329,134 @@ func (c *Client) ExecuteOrderAmendment(
 	headers.Set("Content-Type", "application/json")
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
 				APIError: apiError,
 			}
 		},
 		409: func(apiError *core.APIError) error {
-			return &v2.ConflictError{
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.UnifiedAmendmentResponse
+	var response *v3.AmendmentPreview
+	if err := c.caller.Call(
+		ctx,
+		&internal.CallParams{
+			URL:             endpointURL,
+			Method:          http.MethodPost,
+			Headers:         headers,
+			MaxAttempts:     options.MaxAttempts,
+			BodyProperties:  options.BodyProperties,
+			QueryParameters: options.QueryParameters,
+			Client:          options.HTTPClient,
+			Request:         request,
+			Response:        &response,
+			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
+		},
+	); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+// Withdraws a `scheduled` amendment before its `effectiveAt`: the order goes back to what it was before it, and the amendment is `canceled`, with `canceledAt` set. An amendment that has taken effect, or was canceled, can't be canceled (409 `status_conflict`). When a later scheduled amendment changes the same lines, cancel that one first (409 `newer_scheduled_amendment_exists`). `{order}` takes the order's `ord_` ID or your `externalId`, and `{amendment}` the amendment's `amd_` ID.
+func (c *Client) Cancel(
+	ctx context.Context,
+	request *v3.CancelAmendmentRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.Amendment, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
+	baseURL := internal.ResolveBaseURL(
+		options.BaseURL,
+		c.baseURL,
+		"https://api.paid.ai/v1",
+	)
+	endpointURL := internal.EncodeURL(
+		baseURL+"/orders/%v/amendments/%v/cancel",
+		request.Order,
+		request.Amendment,
+	)
+	headers := internal.MergeHeaders(
+		c.header.Clone(),
+		options.ToHeader(),
+	)
+	headers.Set("Content-Type", "application/json")
+	errorCodes := internal.ErrorCodes{
+		400: func(apiError *core.APIError) error {
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
+				APIError: apiError,
+			}
+		},
+		403: func(apiError *core.APIError) error {
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		404: func(apiError *core.APIError) error {
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
+				APIError: apiError,
+			}
+		},
+		500: func(apiError *core.APIError) error {
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
+				APIError: apiError,
+			}
+		},
+	}
+
+	var response *v3.Amendment
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{

@@ -5,1374 +5,125 @@ package api
 import (
 	json "encoding/json"
 	fmt "fmt"
-	internal "github.com/paid-ai/paid-go/v2/internal"
+	internal "github.com/paid-ai/paid-go/v3/internal"
 	time "time"
 )
 
+type ArchiveCustomersRequest struct {
+	// The customer's `cus_` ID, your `externalId`, or one of its aliases.
+	Customer string `json:"-" url:"-"`
+}
+
 type CreateCustomerRequest struct {
-	Name            string                       `json:"name" url:"-"`
-	LegalName       *string                      `json:"legalName,omitempty" url:"-"`
-	Email           *string                      `json:"email,omitempty" url:"-"`
-	Phone           *string                      `json:"phone,omitempty" url:"-"`
-	Website         *string                      `json:"website,omitempty" url:"-"`
-	ExternalID      *string                      `json:"externalId,omitempty" url:"-"`
-	BillingAddress  *CustomerBillingAddressInput `json:"billingAddress,omitempty" url:"-"`
-	CreationState   *CustomerCreationState       `json:"creationState,omitempty" url:"-"`
-	VatNumber       *string                      `json:"vatNumber,omitempty" url:"-"`
-	Metadata        map[string]interface{}       `json:"metadata,omitempty" url:"-"`
-	DefaultCurrency *string                      `json:"defaultCurrency,omitempty" url:"-"`
-}
-
-type CreateCustomerAliasRequest struct {
-	// Paid customer display id
-	ID   string                      `json:"-" url:"-"`
-	Body *CustomerAliasCreateRequest `json:"-" url:"-"`
-}
-
-func (c *CreateCustomerAliasRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerAliasCreateRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	c.Body = body
-	return nil
-}
-
-func (c *CreateCustomerAliasRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(c.Body)
-}
-
-type CreateCustomerAliasByExternalIDRequest struct {
-	// Customer ID from the integrator's system, stored on Paid as `externalId`.
-	ExternalID string                      `json:"-" url:"-"`
-	Body       *CustomerAliasCreateRequest `json:"-" url:"-"`
-}
-
-func (c *CreateCustomerAliasByExternalIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerAliasCreateRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	c.Body = body
-	return nil
-}
-
-func (c *CreateCustomerAliasByExternalIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(c.Body)
-}
-
-type CreateCustomerAPIKeyRequest struct {
-	// Paid customer display id
-	ID   string                `json:"-" url:"-"`
-	Body *CustomerAPIKeyCreate `json:"-" url:"-"`
-}
-
-func (c *CreateCustomerAPIKeyRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerAPIKeyCreate)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	c.Body = body
-	return nil
-}
-
-func (c *CreateCustomerAPIKeyRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(c.Body)
-}
-
-type CreateCustomerAPIKeyByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string                `json:"-" url:"-"`
-	Body       *CustomerAPIKeyCreate `json:"-" url:"-"`
-}
-
-func (c *CreateCustomerAPIKeyByExternalIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerAPIKeyCreate)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	c.Body = body
-	return nil
-}
-
-func (c *CreateCustomerAPIKeyByExternalIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(c.Body)
-}
-
-type CreateCustomerFundingInstructionsRequest struct {
-	// Paid customer display id
-	ID   string                                    `json:"-" url:"-"`
-	Body *CustomerFundingInstructionsCreateRequest `json:"-" url:"-"`
-}
-
-func (c *CreateCustomerFundingInstructionsRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerFundingInstructionsCreateRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	c.Body = body
-	return nil
-}
-
-func (c *CreateCustomerFundingInstructionsRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(c.Body)
-}
-
-type CreateCustomerFundingInstructionsByExternalIDRequest struct {
-	ExternalID string                                    `json:"-" url:"-"`
-	Body       *CustomerFundingInstructionsCreateRequest `json:"-" url:"-"`
-}
-
-func (c *CreateCustomerFundingInstructionsByExternalIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerFundingInstructionsCreateRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	c.Body = body
-	return nil
-}
-
-func (c *CreateCustomerFundingInstructionsByExternalIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(c.Body)
-}
-
-type CreateCustomerUnitRequest struct {
-	// Paid customer display id
-	ID   string              `json:"-" url:"-"`
-	Body *CustomerUnitCreate `json:"-" url:"-"`
-}
-
-func (c *CreateCustomerUnitRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerUnitCreate)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	c.Body = body
-	return nil
-}
-
-func (c *CreateCustomerUnitRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(c.Body)
-}
-
-type CreateCustomerUnitAliasRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string                      `json:"-" url:"-"`
-	Body                   *CustomerAliasCreateRequest `json:"-" url:"-"`
-}
-
-func (c *CreateCustomerUnitAliasRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerAliasCreateRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	c.Body = body
-	return nil
-}
-
-func (c *CreateCustomerUnitAliasRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(c.Body)
-}
-
-type CreateCustomerUnitAliasByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string                      `json:"-" url:"-"`
-	Body                   *CustomerAliasCreateRequest `json:"-" url:"-"`
-}
-
-func (c *CreateCustomerUnitAliasByExternalIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerAliasCreateRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	c.Body = body
-	return nil
-}
-
-func (c *CreateCustomerUnitAliasByExternalIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(c.Body)
-}
-
-type CreateCustomerUnitAliasByKeyRequest struct {
-	// Your id of the unit (its `externalId`), unique within the organization ignoring letter case.
-	ExternalCustomerUnitID string                      `json:"-" url:"-"`
-	Body                   *CustomerAliasCreateRequest `json:"-" url:"-"`
-}
-
-func (c *CreateCustomerUnitAliasByKeyRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerAliasCreateRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	c.Body = body
-	return nil
-}
-
-func (c *CreateCustomerUnitAliasByKeyRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(c.Body)
-}
-
-type CreateCustomerUnitByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string              `json:"-" url:"-"`
-	Body       *CustomerUnitCreate `json:"-" url:"-"`
-}
-
-func (c *CreateCustomerUnitByExternalIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerUnitCreate)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	c.Body = body
-	return nil
-}
-
-func (c *CreateCustomerUnitByExternalIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(c.Body)
-}
-
-type CustomerUnitCreateUnderParent struct {
-	// Your own id for the unit: required, immutable, at most 255 characters, and unique within the organization: no other customer's unit id, external id or alias may be the same, ignoring letter case. Every unit route addresses the unit by it (percent-encode it in the path), and so do signals (`customerUnit.externalCustomerUnitId`). Cannot be `.` or `..`.
-	ExternalID string `json:"externalId" url:"-"`
-	// Display name (defaults to the external ID).
-	Name *string `json:"name,omitempty" url:"-"`
-	// Your structural vocabulary for the unit (`department`, `tenant`, `team`, ...). Free text; filterable; Paid never branches on it.
-	ExternalType *string `json:"externalType,omitempty" url:"-"`
-	// Your id of the parent, looked up across the organization ignoring letter case: a unit id makes the new unit its child; a customer external id or alias names the customer, so the new unit goes under that customer's root unit, or becomes the root when the customer has none. Required: a parent is only ever named by your id, never by a Paid id.
-	ParentExternalID string `json:"parentExternalId" url:"-"`
-	// Freeform JSON for your own use.
-	Metadata map[string]interface{} `json:"metadata,omitempty" url:"-"`
-	// `false` makes the unit non-billable, together with every unit under it (a dev or QA environment, say). Defaults to `true`. The root unit is always billable (`409 ROOT_UNIT_ALWAYS_BILLABLE`): a customer that should never be billed simply has no order. Sending `false` needs non-billable units enabled for your organization (`403 FEATURE_NOT_ENABLED` otherwise). Usage on a non-billable unit is still recorded but not billed: it burns no credits, adds nothing to invoices or overage, and counts toward no cap, on a price whose usage comes from a meter (read from your events when the invoice closes) too. A meter's derived signal, and a correlation-window meter's window, follow the source event they take their unit from (the window's closing event, else its opening event): they are not billed when that event was not. Usage is still billed when it is sent with a customer API key, and on cost-plus pricing, which bills from costs that carry no unit. Only signals sent to `/api/v2/signals` that resolve to an active unit, by its key or through an alias on it, can be non-billable, and a change applies to signals received afterwards.
-	Billable *bool `json:"billable,omitempty" url:"-"`
-}
-
-type DeleteCustomerAliasRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// Customer alias value.
-	Alias string `json:"-" url:"-"`
-}
-
-type DeleteCustomerAliasByExternalIDRequest struct {
-	// Customer ID from the integrator's system, stored on Paid as `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// Customer alias value.
-	Alias string `json:"-" url:"-"`
-}
-
-type DeleteCustomerByExternalIDRequest struct {
-	// Customer ID from the integrator's system, stored on Paid as `externalId`.
-	ExternalID string `json:"-" url:"-"`
-}
-
-type DeleteCustomerByIDRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-}
-
-type DeleteCustomerUnitRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-}
-
-type DeleteCustomerUnitAliasRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	// The alias, as created.
-	Alias string `json:"-" url:"-"`
-}
-
-type DeleteCustomerUnitAliasByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	// The alias, as created.
-	Alias string `json:"-" url:"-"`
-}
-
-type DeleteCustomerUnitAliasByKeyRequest struct {
-	// Your id of the unit (its `externalId`), unique within the organization ignoring letter case.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	// The alias, as created.
-	Alias string `json:"-" url:"-"`
-}
-
-type DeleteCustomerUnitByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-}
-
-type EndCustomerUnitCapRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	// The credits currency whose cap to end. Omit it only when the organization has exactly one credits currency, which is then used; otherwise it is required.
-	CreditsCurrencyID *string `json:"-" url:"creditsCurrencyId,omitempty"`
-}
-
-type EndCustomerUnitCapByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	// The credits currency whose cap to end. Omit it only when the organization has exactly one credits currency, which is then used; otherwise it is required.
-	CreditsCurrencyID *string `json:"-" url:"creditsCurrencyId,omitempty"`
-}
-
-type GetCustomerByExternalIDRequest struct {
-	// Customer ID from the integrator's system, stored on Paid as `externalId`.
-	ExternalID string `json:"-" url:"-"`
-}
-
-type GetCustomerByIDRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-}
-
-type GetCustomerCreditBalancesRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-}
-
-type GetCustomerCreditBalancesByExternalIDRequest struct {
-	// Customer ID from the integrator's system, stored on Paid as `externalId`.
-	ExternalID string `json:"-" url:"-"`
-}
-
-type GetCustomerFundingInstructionsRequest struct {
-	// Paid customer display id
-	ID       string  `json:"-" url:"-"`
-	Currency *string `json:"-" url:"currency,omitempty"`
-}
-
-type GetCustomerFundingInstructionsByExternalIDRequest struct {
-	ExternalID string  `json:"-" url:"-"`
-	Currency   *string `json:"-" url:"currency,omitempty"`
-}
-
-type GetCustomerStateByExternalIDRequest struct {
-	// Customer ID from the integrator's system, stored on Paid as `externalId`.
-	ExternalID string `json:"-" url:"-"`
-}
-
-type GetCustomerStateByIDRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-}
-
-type GetCustomerUnitRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-}
-
-type GetCustomerUnitByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-}
-
-type GetCustomerUnitByKeyRequest struct {
-	// Your id of the unit (its `externalId`), unique within the organization ignoring letter case.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-}
-
-type GetCustomerUnitCapRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	// The credits currency to read. Omit it only when the organization has exactly one credits currency, which is then used; otherwise it is required.
-	CreditsCurrencyID *string `json:"-" url:"creditsCurrencyId,omitempty"`
-}
-
-type GetCustomerUnitCapByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	// The credits currency to read. Omit it only when the organization has exactly one credits currency, which is then used; otherwise it is required.
-	CreditsCurrencyID *string `json:"-" url:"creditsCurrencyId,omitempty"`
-}
-
-type GetCustomerUnitSpendRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	// The credits currency to read. Omit it only when the organization has exactly one credits currency, which is then used; otherwise it is required.
-	CreditsCurrencyID *string `json:"-" url:"creditsCurrencyId,omitempty"`
-	// ISO 8601 timestamp, the window's inclusive start. Give `start` and `end` together, with `start` before `end`, or omit both for the current calendar month (UTC).
-	Start *time.Time `json:"-" url:"start,omitempty"`
-	// ISO 8601 timestamp, the window's exclusive end. Give `start` and `end` together, with `start` before `end`, or omit both for the current calendar month (UTC).
-	End *time.Time `json:"-" url:"end,omitempty"`
-}
-
-type GetCustomerUnitSpendByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	// The credits currency to read. Omit it only when the organization has exactly one credits currency, which is then used; otherwise it is required.
-	CreditsCurrencyID *string `json:"-" url:"creditsCurrencyId,omitempty"`
-	// ISO 8601 timestamp, the window's inclusive start. Give `start` and `end` together, with `start` before `end`, or omit both for the current calendar month (UTC).
-	Start *time.Time `json:"-" url:"start,omitempty"`
-	// ISO 8601 timestamp, the window's exclusive end. Give `start` and `end` together, with `start` before `end`, or omit both for the current calendar month (UTC).
-	End *time.Time `json:"-" url:"end,omitempty"`
-}
-
-type GrantCustomerCreditsRequest struct {
-	// Paid customer display id
-	ID   string                    `json:"-" url:"-"`
-	Body *CreditGrantCreateRequest `json:"-" url:"-"`
-}
-
-func (g *GrantCustomerCreditsRequest) UnmarshalJSON(data []byte) error {
-	body := new(CreditGrantCreateRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	g.Body = body
-	return nil
-}
-
-func (g *GrantCustomerCreditsRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(g.Body)
-}
-
-type GrantCustomerCreditsByExternalIDRequest struct {
-	// Customer ID from the integrator's system, stored on Paid as `externalId`.
-	ExternalID string                    `json:"-" url:"-"`
-	Body       *CreditGrantCreateRequest `json:"-" url:"-"`
-}
-
-func (g *GrantCustomerCreditsByExternalIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(CreditGrantCreateRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	g.Body = body
-	return nil
-}
-
-func (g *GrantCustomerCreditsByExternalIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(g.Body)
-}
-
-type ListCustomerAliasesRequest struct {
-	// Paid customer display id
-	ID     string `json:"-" url:"-"`
-	Limit  *int   `json:"-" url:"limit,omitempty"`
-	Offset *int   `json:"-" url:"offset,omitempty"`
-}
-
-type ListCustomerAliasesByExternalIDRequest struct {
-	// Customer ID from the integrator's system, stored on Paid as `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	Limit      *int   `json:"-" url:"limit,omitempty"`
-	Offset     *int   `json:"-" url:"offset,omitempty"`
-}
-
-type ListCustomerAPIKeysRequest struct {
-	// Paid customer display id
-	ID     string `json:"-" url:"-"`
-	Limit  *int   `json:"-" url:"limit,omitempty"`
-	Offset *int   `json:"-" url:"offset,omitempty"`
-}
-
-type ListCustomerAPIKeysByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	Limit      *int   `json:"-" url:"limit,omitempty"`
-	Offset     *int   `json:"-" url:"offset,omitempty"`
-}
-
-type ListCustomerPendingCreditConsumptionRequest struct {
-	// Paid customer display id
-	ID     string `json:"-" url:"-"`
-	Limit  *int   `json:"-" url:"limit,omitempty"`
-	Offset *int   `json:"-" url:"offset,omitempty"`
-}
-
-type ListCustomerPendingCreditConsumptionByExternalIDRequest struct {
-	// Customer ID from the integrator's system, stored on Paid as `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	Limit      *int   `json:"-" url:"limit,omitempty"`
-	Offset     *int   `json:"-" url:"offset,omitempty"`
-}
-
-type ListCustomerUnitAliasesRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	Limit                  *int   `json:"-" url:"limit,omitempty"`
-	Offset                 *int   `json:"-" url:"offset,omitempty"`
-}
-
-type ListCustomerUnitAliasesByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	Limit                  *int   `json:"-" url:"limit,omitempty"`
-	Offset                 *int   `json:"-" url:"offset,omitempty"`
-}
-
-type ListCustomerUnitAliasesByKeyRequest struct {
-	// Your id of the unit (its `externalId`), unique within the organization ignoring letter case.
-	ExternalCustomerUnitID string `json:"-" url:"-"`
-	Limit                  *int   `json:"-" url:"limit,omitempty"`
-	Offset                 *int   `json:"-" url:"offset,omitempty"`
-}
-
-type ListCustomerUnitsRequest struct {
-	// Paid customer display id
-	ID     string `json:"-" url:"-"`
-	Limit  *int   `json:"-" url:"limit,omitempty"`
-	Offset *int   `json:"-" url:"offset,omitempty"`
-	// Filter by status (default ACTIVE).
-	Status *ListCustomerUnitsRequestStatus `json:"-" url:"status,omitempty"`
-	// Filter by external type.
-	ExternalType *string `json:"-" url:"externalType,omitempty"`
-	// Your external ID of the parent unit; lists its direct children.
-	ParentExternalID *string `json:"-" url:"parentExternalId,omitempty"`
-}
-
-type ListCustomerUnitsByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	Limit      *int   `json:"-" url:"limit,omitempty"`
-	Offset     *int   `json:"-" url:"offset,omitempty"`
-	// Filter by status (default ACTIVE).
-	Status *ListCustomerUnitsByExternalIDRequestStatus `json:"-" url:"status,omitempty"`
-	// Filter by external type.
-	ExternalType *string `json:"-" url:"externalType,omitempty"`
-	// Your external ID of the parent unit; lists its direct children.
-	ParentExternalID *string `json:"-" url:"parentExternalId,omitempty"`
+	// Display name, shown on invoices and value receipts.
+	Name    string        `json:"name" url:"-"`
+	Address *AddressInput `json:"address,omitempty" url:"-"`
+	// The customer's preferred currency, as a lowercase ISO 4217 code: any currency Paid supports (`currencies.list`). Used for customer-facing reporting, such as the totals in the customer portal, never to bill: each order names its own currency. Defaults to the account's default currency.
+	Currency *string `json:"currency,omitempty" url:"-"`
+	// The customer's email of record: the buyer's email on e-invoices, the checkout prefill, and where payment receipts and value-rate verdicts are emailed. Paid doesn't send invoices to it: invoices go to the customer's contacts.
+	Email *string `json:"email,omitempty" url:"-"`
+	// Your ID for the customer, 1 to 255 characters. Unique on your account, ignoring letter case, together with every alias. Events and other resources can name the customer by it; prefer the `cus_` ID for long-lived integrations.
+	ExternalID *string `json:"externalId,omitempty" url:"-"`
+	// Legal entity name for invoices, when it differs from `name`.
+	LegalName *string `json:"legalName,omitempty" url:"-"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// The customer this one belongs to, such as a subsidiary's group: its `cus_` ID, your `externalId` or one of its aliases, or null to remove it. One level only: a parent cannot have a parent. A child's new orders bill the parent unless `billTo` says otherwise.
+	Parent *string `json:"parent,omitempty" url:"-"`
+	// The customer's phone number of record.
+	Phone *string `json:"phone,omitempty" url:"-"`
+	// The segments the customer starts in, by key or `seg_` ID. A segment named twice counts once. At most 20 segments after that; each must exist and not be archived.
+	Segments []string `json:"segments,omitempty" url:"-"`
+	// `none`: taxed as usual. `exempt`: invoices carry no tax, and the tax provider is told the customer is exempt. `reverse`: reverse charge, for a business customer that accounts for VAT itself; the customer's VAT number is sent to the tax provider, which applies reverse charge where the rules allow, and the customer needs a VAT entry in `taxIds`. GST reverse charge is not supported yet. A change applies to invoices issued afterwards. More values may be added.
+	TaxExemptStatus *CreateCustomerRequestTaxExemptStatus `json:"taxExemptStatus,omitempty" url:"-"`
+	// Up to 5 tax IDs, shown on invoices.
+	TaxIDs []*CustomerTaxID `json:"taxIds,omitempty" url:"-"`
+	// The customer's website.
+	Website *string `json:"website,omitempty" url:"-"`
 }
 
 type ListCustomersRequest struct {
-	Limit  *int `json:"-" url:"limit,omitempty"`
-	Offset *int `json:"-" url:"offset,omitempty"`
-	// Search by customer name (case-insensitive, matches anywhere in the name).
-	Name *string `json:"-" url:"name,omitempty"`
-	// Filter by customer status. churned: customers marked as churned. active: everyone else.
-	Status *ListCustomersRequestStatus `json:"-" url:"status,omitempty"`
-	// Filter by creation state: draft or active.
-	CreationState *ListCustomersRequestCreationState `json:"-" url:"creationState,omitempty"`
-	// Only customers created on or after this date. Accepts an ISO 8601 date or date-time. Date-only values (e.g. 2026-06-30) are treated as UTC; date-times without an explicit timezone offset are ambiguous, so include one (e.g. 2026-06-30T00:00:00-05:00) when precision matters.
-	CreatedAtFrom *string `json:"-" url:"createdAtFrom,omitempty"`
-	// Only customers created on or before this date. Accepts an ISO 8601 date or date-time. Date-only values (e.g. 2026-06-30) are treated as UTC; date-times without an explicit timezone offset are ambiguous, so include one (e.g. 2026-06-30T00:00:00-05:00) when precision matters.
-	CreatedAtTo *string `json:"-" url:"createdAtTo,omitempty"`
-	// Filter by your external customer ID (exact match).
+	// The `nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// Only customers with this email, ignoring case.
+	Email *string `json:"-" url:"email,omitempty"`
+	// References to return as full objects instead of IDs. Repeat it for several, up to 4. A reference that cannot be read with this key stays an ID.
+	Expand []*ListCustomersRequestExpandItem `json:"-" url:"expand,omitempty"`
+	// Only the customer with this external ID, ignoring case.
 	ExternalID *string `json:"-" url:"externalId,omitempty"`
-}
-
-type RevokeCustomerAPIKeyRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// The key's id, as returned by create or list.
-	APIKeyID string `json:"-" url:"-"`
-}
-
-type RevokeCustomerAPIKeyByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// The key's id, as returned by create or list.
-	APIKeyID string `json:"-" url:"-"`
-}
-
-type SetCustomerUnitCapRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string              `json:"-" url:"-"`
-	Body                   *CustomerUnitCapSet `json:"-" url:"-"`
-}
-
-func (s *SetCustomerUnitCapRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerUnitCapSet)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	s.Body = body
-	return nil
-}
-
-func (s *SetCustomerUnitCapRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(s.Body)
-}
-
-type SetCustomerUnitCapByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string              `json:"-" url:"-"`
-	Body                   *CustomerUnitCapSet `json:"-" url:"-"`
-}
-
-func (s *SetCustomerUnitCapByExternalIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerUnitCapSet)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	s.Body = body
-	return nil
-}
-
-func (s *SetCustomerUnitCapByExternalIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(s.Body)
-}
-
-type CreditBalance struct {
-	CreditsCurrencyID string `json:"creditsCurrencyId" url:"creditsCurrencyId"`
-	CurrencyName      string `json:"currencyName" url:"currencyName"`
-	CurrencyKey       string `json:"currencyKey" url:"currencyKey"`
-	// Effective spendable balance across all grants in this pool, rollover-capped during rollover windows. Equals sum(grants[].available). JSON number; exact within ±2^53 — balances are sums and can legitimately exceed it.
-	Available float64 `json:"available" url:"available"`
-	// JSON number; exact within ±2^53 — balances are sums and can legitimately exceed it.
-	Used float64 `json:"used" url:"used"`
-	// JSON number; exact within ±2^53 — balances are sums and can legitimately exceed it.
-	Total float64 `json:"total" url:"total"`
-	// Aggregate min(periodStart) across grants in this pool. Does not correspond to any real billing period when grants overlap. Use grants[].periodStart instead. Will be removed in a future API version.
-	PeriodStart *time.Time `json:"periodStart,omitempty" url:"periodStart,omitempty"`
-	// Aggregate max(periodEnd) across grants in this pool. Does not correspond to any real billing period when grants overlap. Use grants[].periodEnd or grants[].expiresAt instead. Will be removed in a future API version.
-	PeriodEnd *time.Time `json:"periodEnd,omitempty" url:"periodEnd,omitempty"`
-	// Aggregate max(rolloverEndDate) across grants in this pool. Use grants[].rolloverEndDate or grants[].expiresAt instead. Will be removed in a future API version.
-	RolloverEndDate *time.Time             `json:"rolloverEndDate,omitempty" url:"rolloverEndDate,omitempty"`
-	Recipient       CreditBalanceRecipient `json:"recipient" url:"recipient"`
-	Grants          []*CreditGrant         `json:"grants" url:"grants"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreditBalance) GetCreditsCurrencyID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CreditsCurrencyID
-}
-
-func (c *CreditBalance) GetCurrencyName() string {
-	if c == nil {
-		return ""
-	}
-	return c.CurrencyName
-}
-
-func (c *CreditBalance) GetCurrencyKey() string {
-	if c == nil {
-		return ""
-	}
-	return c.CurrencyKey
-}
-
-func (c *CreditBalance) GetAvailable() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Available
-}
-
-func (c *CreditBalance) GetUsed() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Used
-}
-
-func (c *CreditBalance) GetTotal() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Total
-}
-
-func (c *CreditBalance) GetPeriodStart() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.PeriodStart
-}
-
-func (c *CreditBalance) GetPeriodEnd() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.PeriodEnd
-}
-
-func (c *CreditBalance) GetRolloverEndDate() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.RolloverEndDate
-}
-
-func (c *CreditBalance) GetRecipient() CreditBalanceRecipient {
-	if c == nil {
-		return ""
-	}
-	return c.Recipient
-}
-
-func (c *CreditBalance) GetGrants() []*CreditGrant {
-	if c == nil {
-		return nil
-	}
-	return c.Grants
-}
-
-func (c *CreditBalance) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreditBalance) UnmarshalJSON(data []byte) error {
-	type embed CreditBalance
-	var unmarshaler = struct {
-		embed
-		PeriodStart     *internal.DateTime `json:"periodStart,omitempty"`
-		PeriodEnd       *internal.DateTime `json:"periodEnd,omitempty"`
-		RolloverEndDate *internal.DateTime `json:"rolloverEndDate,omitempty"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CreditBalance(unmarshaler.embed)
-	c.PeriodStart = unmarshaler.PeriodStart.TimePtr()
-	c.PeriodEnd = unmarshaler.PeriodEnd.TimePtr()
-	c.RolloverEndDate = unmarshaler.RolloverEndDate.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreditBalance) MarshalJSON() ([]byte, error) {
-	type embed CreditBalance
-	var marshaler = struct {
-		embed
-		PeriodStart     *internal.DateTime `json:"periodStart,omitempty"`
-		PeriodEnd       *internal.DateTime `json:"periodEnd,omitempty"`
-		RolloverEndDate *internal.DateTime `json:"rolloverEndDate,omitempty"`
-	}{
-		embed:           embed(*c),
-		PeriodStart:     internal.NewOptionalDateTime(c.PeriodStart),
-		PeriodEnd:       internal.NewOptionalDateTime(c.PeriodEnd),
-		RolloverEndDate: internal.NewOptionalDateTime(c.RolloverEndDate),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CreditBalance) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreditBalanceListResponse struct {
-	Data []*CreditBalance `json:"data" url:"data"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreditBalanceListResponse) GetData() []*CreditBalance {
-	if c == nil {
-		return nil
-	}
-	return c.Data
-}
-
-func (c *CreditBalanceListResponse) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreditBalanceListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler CreditBalanceListResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CreditBalanceListResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreditBalanceListResponse) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreditBalanceRecipient string
-
-const (
-	CreditBalanceRecipientOrganization CreditBalanceRecipient = "organization"
-	CreditBalanceRecipientSeat         CreditBalanceRecipient = "seat"
-)
-
-func NewCreditBalanceRecipientFromString(s string) (CreditBalanceRecipient, error) {
-	switch s {
-	case "organization":
-		return CreditBalanceRecipientOrganization, nil
-	case "seat":
-		return CreditBalanceRecipientSeat, nil
-	}
-	var t CreditBalanceRecipient
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreditBalanceRecipient) Ptr() *CreditBalanceRecipient {
-	return &c
-}
-
-type CreditGrant struct {
-	// JSON number; exact within ±2^53 — balances are sums and can legitimately exceed it.
-	Available float64 `json:"available" url:"available"`
-	// JSON number; exact within ±2^53 — balances are sums and can legitimately exceed it.
-	Used float64 `json:"used" url:"used"`
-	// JSON number; exact within ±2^53 — balances are sums and can legitimately exceed it.
-	Total              float64    `json:"total" url:"total"`
-	RolloverAmount     *float64   `json:"rolloverAmount,omitempty" url:"rolloverAmount,omitempty"`
-	PeriodStart        time.Time  `json:"periodStart" url:"periodStart"`
-	PeriodEnd          *time.Time `json:"periodEnd,omitempty" url:"periodEnd,omitempty"`
-	RolloverEndDate    *time.Time `json:"rolloverEndDate,omitempty" url:"rolloverEndDate,omitempty"`
-	ExpiresAt          *time.Time `json:"expiresAt,omitempty" url:"expiresAt,omitempty"`
-	IsInRolloverWindow bool       `json:"isInRolloverWindow" url:"isInRolloverWindow"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreditGrant) GetAvailable() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Available
-}
-
-func (c *CreditGrant) GetUsed() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Used
-}
-
-func (c *CreditGrant) GetTotal() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Total
-}
-
-func (c *CreditGrant) GetRolloverAmount() *float64 {
-	if c == nil {
-		return nil
-	}
-	return c.RolloverAmount
-}
-
-func (c *CreditGrant) GetPeriodStart() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.PeriodStart
-}
-
-func (c *CreditGrant) GetPeriodEnd() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.PeriodEnd
-}
-
-func (c *CreditGrant) GetRolloverEndDate() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.RolloverEndDate
-}
-
-func (c *CreditGrant) GetExpiresAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.ExpiresAt
-}
-
-func (c *CreditGrant) GetIsInRolloverWindow() bool {
-	if c == nil {
-		return false
-	}
-	return c.IsInRolloverWindow
-}
-
-func (c *CreditGrant) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreditGrant) UnmarshalJSON(data []byte) error {
-	type embed CreditGrant
-	var unmarshaler = struct {
-		embed
-		PeriodStart     *internal.DateTime `json:"periodStart"`
-		PeriodEnd       *internal.DateTime `json:"periodEnd,omitempty"`
-		RolloverEndDate *internal.DateTime `json:"rolloverEndDate,omitempty"`
-		ExpiresAt       *internal.DateTime `json:"expiresAt,omitempty"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CreditGrant(unmarshaler.embed)
-	c.PeriodStart = unmarshaler.PeriodStart.Time()
-	c.PeriodEnd = unmarshaler.PeriodEnd.TimePtr()
-	c.RolloverEndDate = unmarshaler.RolloverEndDate.TimePtr()
-	c.ExpiresAt = unmarshaler.ExpiresAt.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreditGrant) MarshalJSON() ([]byte, error) {
-	type embed CreditGrant
-	var marshaler = struct {
-		embed
-		PeriodStart     *internal.DateTime `json:"periodStart"`
-		PeriodEnd       *internal.DateTime `json:"periodEnd,omitempty"`
-		RolloverEndDate *internal.DateTime `json:"rolloverEndDate,omitempty"`
-		ExpiresAt       *internal.DateTime `json:"expiresAt,omitempty"`
-	}{
-		embed:           embed(*c),
-		PeriodStart:     internal.NewDateTime(c.PeriodStart),
-		PeriodEnd:       internal.NewOptionalDateTime(c.PeriodEnd),
-		RolloverEndDate: internal.NewOptionalDateTime(c.RolloverEndDate),
-		ExpiresAt:       internal.NewOptionalDateTime(c.ExpiresAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CreditGrant) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreditGrantCreateRequest struct {
-	// Stable machine-readable key for the active credit currency to grant.
-	CreditCurrencyKey string `json:"creditCurrencyKey" url:"creditCurrencyKey"`
-	// Number of credits to grant, exact to at most 6 decimal places. This is not a monetary amount.
-	Amount float64 `json:"amount" url:"amount"`
-	// When these credits become spendable, as an RFC3339 datetime with timezone. Must be at or before the current server time. Defaults to the current server time when omitted.
-	StartsAt *time.Time `json:"startsAt,omitempty" url:"startsAt,omitempty"`
-	// When these credits expire, as an RFC3339 datetime with timezone. Omit or set null for credits that do not expire.
-	ExpiresAt *time.Time `json:"expiresAt,omitempty" url:"expiresAt,omitempty"`
-	// Unique key for this grant within your organization. A retry with the same key and request body returns the original grant with `created: false` instead of granting again. Reusing a key for a different customer or request body returns 409.
-	IdempotencyKey *string `json:"idempotencyKey,omitempty" url:"idempotencyKey,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreditGrantCreateRequest) GetCreditCurrencyKey() string {
-	if c == nil {
-		return ""
-	}
-	return c.CreditCurrencyKey
-}
-
-func (c *CreditGrantCreateRequest) GetAmount() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Amount
-}
-
-func (c *CreditGrantCreateRequest) GetStartsAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.StartsAt
-}
-
-func (c *CreditGrantCreateRequest) GetExpiresAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.ExpiresAt
-}
-
-func (c *CreditGrantCreateRequest) GetIdempotencyKey() *string {
-	if c == nil {
-		return nil
-	}
-	return c.IdempotencyKey
-}
-
-func (c *CreditGrantCreateRequest) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreditGrantCreateRequest) UnmarshalJSON(data []byte) error {
-	type embed CreditGrantCreateRequest
-	var unmarshaler = struct {
-		embed
-		StartsAt  *internal.DateTime `json:"startsAt,omitempty"`
-		ExpiresAt *internal.DateTime `json:"expiresAt,omitempty"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CreditGrantCreateRequest(unmarshaler.embed)
-	c.StartsAt = unmarshaler.StartsAt.TimePtr()
-	c.ExpiresAt = unmarshaler.ExpiresAt.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreditGrantCreateRequest) MarshalJSON() ([]byte, error) {
-	type embed CreditGrantCreateRequest
-	var marshaler = struct {
-		embed
-		StartsAt  *internal.DateTime `json:"startsAt,omitempty"`
-		ExpiresAt *internal.DateTime `json:"expiresAt,omitempty"`
-	}{
-		embed:     embed(*c),
-		StartsAt:  internal.NewOptionalDateTime(c.StartsAt),
-		ExpiresAt: internal.NewOptionalDateTime(c.ExpiresAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CreditGrantCreateRequest) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreditGrantCurrency struct {
-	// Stable machine-readable key for this credit currency.
-	Key string `json:"key" url:"key"`
-	// Human-readable name for this credit currency.
-	Name string `json:"name" url:"name"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreditGrantCurrency) GetKey() string {
-	if c == nil {
-		return ""
-	}
-	return c.Key
-}
-
-func (c *CreditGrantCurrency) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CreditGrantCurrency) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreditGrantCurrency) UnmarshalJSON(data []byte) error {
-	type unmarshaler CreditGrantCurrency
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CreditGrantCurrency(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreditGrantCurrency) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreditGrantCustomer struct {
-	// Stable Paid customer display ID.
-	ID string `json:"id" url:"id"`
-	// Customer ID from the caller's system, if set.
-	ExternalID *string `json:"externalId,omitempty" url:"externalId,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreditGrantCustomer) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CreditGrantCustomer) GetExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ExternalID
-}
-
-func (c *CreditGrantCustomer) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreditGrantCustomer) UnmarshalJSON(data []byte) error {
-	type unmarshaler CreditGrantCustomer
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CreditGrantCustomer(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreditGrantCustomer) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreditGrantResult struct {
-	// Whole-credit projection of the amount granted, truncated toward zero. May be 0 for a sub-unit grant. Exact for values within ±2^53; see amountDecimal for the exact value at any magnitude.
-	Amount int `json:"amount" url:"amount"`
-	// Exact number of credits granted, as a decimal string. Exact at any magnitude, and at the full 6 decimal places.
-	AmountDecimal string `json:"amountDecimal" url:"amountDecimal"`
-	// When these credits become spendable, as an RFC3339 datetime with timezone.
-	StartsAt time.Time `json:"startsAt" url:"startsAt"`
-	// When these credits expire, as an RFC3339 datetime with timezone. Null when the credits do not expire.
-	ExpiresAt *time.Time `json:"expiresAt,omitempty" url:"expiresAt,omitempty"`
-	// Credit grants are active immediately when created.
-	Status CreditGrantResultStatus `json:"status" url:"status"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreditGrantResult) GetAmount() int {
-	if c == nil {
-		return 0
-	}
-	return c.Amount
-}
-
-func (c *CreditGrantResult) GetAmountDecimal() string {
-	if c == nil {
-		return ""
-	}
-	return c.AmountDecimal
-}
-
-func (c *CreditGrantResult) GetStartsAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.StartsAt
-}
-
-func (c *CreditGrantResult) GetExpiresAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.ExpiresAt
-}
-
-func (c *CreditGrantResult) GetStatus() CreditGrantResultStatus {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *CreditGrantResult) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreditGrantResult) UnmarshalJSON(data []byte) error {
-	type embed CreditGrantResult
-	var unmarshaler = struct {
-		embed
-		StartsAt  *internal.DateTime `json:"startsAt"`
-		ExpiresAt *internal.DateTime `json:"expiresAt,omitempty"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CreditGrantResult(unmarshaler.embed)
-	c.StartsAt = unmarshaler.StartsAt.Time()
-	c.ExpiresAt = unmarshaler.ExpiresAt.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreditGrantResult) MarshalJSON() ([]byte, error) {
-	type embed CreditGrantResult
-	var marshaler = struct {
-		embed
-		StartsAt  *internal.DateTime `json:"startsAt"`
-		ExpiresAt *internal.DateTime `json:"expiresAt,omitempty"`
-	}{
-		embed:     embed(*c),
-		StartsAt:  internal.NewDateTime(c.StartsAt),
-		ExpiresAt: internal.NewOptionalDateTime(c.ExpiresAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CreditGrantResult) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// Credit grants are active immediately when created.
-type CreditGrantResultStatus string
-
-const (
-	CreditGrantResultStatusActive CreditGrantResultStatus = "active"
-)
-
-func NewCreditGrantResultStatusFromString(s string) (CreditGrantResultStatus, error) {
-	switch s {
-	case "active":
-		return CreditGrantResultStatusActive, nil
-	}
-	var t CreditGrantResultStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreditGrantResultStatus) Ptr() *CreditGrantResultStatus {
-	return &c
-}
-
-// ISO 4217 currency code, for example USD, EUR, or GBP.
-type CurrencyCode = string
-
+	// Pass `true` to include archived objects.
+	IncludeArchived *ListCustomersRequestIncludeArchived `json:"-" url:"includeArchived,omitempty"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"-" url:"limit,omitempty"`
+	// Only the direct children of this customer, by `cus_` ID, `externalId` or alias.
+	Parent *string `json:"-" url:"parent,omitempty"`
+	// Only customers in this segment, by key or `seg_` ID.
+	Segment *string `json:"-" url:"segment,omitempty"`
+}
+
+type RetrieveCustomersRequest struct {
+	// The customer's `cus_` ID, your `externalId`, or one of its aliases.
+	Customer string `json:"-" url:"-"`
+	// References to return as full objects instead of IDs. Repeat it for several, up to 4. A reference that cannot be read with this key stays an ID.
+	Expand []*RetrieveCustomersRequestExpandItem `json:"-" url:"expand,omitempty"`
+}
+
+type SearchCustomersRequest struct {
+	// The `nextCursor` of the previous page, sent with the same `filters`. Leave it out, or send null, for the first page.
+	Cursor *string `json:"cursor,omitempty" url:"-"`
+	// Up to 20 entries, every one of which must hold: a condition `{ field, op, values }`, or a group `{ "or": [conditions] }` that holds when at least one of its conditions does. Leave it out, or send `[]`, to match every object, as the list does.
+	Filters []*SearchCustomersRequestFiltersItem `json:"filters,omitempty" url:"-"`
+	// `true` to include archived objects. `false`, or leaving it out, leaves them out, as the list does.
+	IncludeArchived *bool `json:"includeArchived,omitempty" url:"-"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"limit,omitempty" url:"-"`
+}
+
+// A company you bill.
 type Customer struct {
-	// Stable Paid customer display ID. Use this value as the `{id}` path parameter for customer routes, for example `GET /api/v2/customers/cus_abc123/state`.
-	ID             string                          `json:"id" url:"id"`
-	Name           string                          `json:"name" url:"name"`
-	LegalName      *string                         `json:"legalName,omitempty" url:"legalName,omitempty"`
-	Email          string                          `json:"email" url:"email"`
-	Phone          string                          `json:"phone" url:"phone"`
-	Website        string                          `json:"website" url:"website"`
-	ExternalID     *string                         `json:"externalId,omitempty" url:"externalId,omitempty"`
-	BillingAddress *CustomerBillingAddressResponse `json:"billingAddress,omitempty" url:"billingAddress,omitempty"`
-	CreationState  CustomerCreationState           `json:"creationState" url:"creationState"`
-	// Customer status: churned when the customer is marked as churned, active otherwise.
-	Status          CustomerStatus         `json:"status" url:"status"`
-	ChurnDate       *time.Time             `json:"churnDate,omitempty" url:"churnDate,omitempty"`
-	VatNumber       *string                `json:"vatNumber,omitempty" url:"vatNumber,omitempty"`
-	Metadata        map[string]interface{} `json:"metadata,omitempty" url:"metadata,omitempty"`
-	DefaultCurrency CurrencyCode           `json:"defaultCurrency" url:"defaultCurrency"`
-	Connections     *CustomerConnections   `json:"connections" url:"connections"`
-	CreatedAt       time.Time              `json:"createdAt" url:"createdAt"`
-	UpdatedAt       time.Time              `json:"updatedAt" url:"updatedAt"`
+	// The customer's ID. Use it wherever a customer is named.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `customer`.
+	Object CustomerObject `json:"object" url:"object"`
+	// When the object was created.
+	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
+	Address   *Address  `json:"address,omitempty" url:"address,omitempty"`
+	// Whether `address` is complete enough to invoice the customer: `line1`, `city` and `country`, plus `state` where the country needs one and `postalCode` when the account collects tax. An order needs its payer's address to be complete.
+	AddressComplete bool `json:"addressComplete" url:"addressComplete"`
+	// When the customer was archived, or null. An archived customer stays readable and on its invoices, takes no new orders, and keeps its `externalId` reserved.
+	ArchivedAt *time.Time `json:"archivedAt,omitempty" url:"archivedAt,omitempty"`
+	// When the customer churned, or null. Informational: it does not stop billing.
+	ChurnedAt *time.Time `json:"churnedAt,omitempty" url:"churnedAt,omitempty"`
+	// The customer's preferred currency, as a lowercase ISO 4217 code: any currency Paid supports (`currencies.list`). Used for customer-facing reporting, such as the totals in the customer portal, never to bill: each order names its own currency.
+	Currency string `json:"currency" url:"currency"`
+	// The customer's email of record: the buyer's email on e-invoices, the checkout prefill, and where payment receipts and value-rate verdicts are emailed. Paid doesn't send invoices to it: invoices go to the customer's contacts.
+	Email *string `json:"email,omitempty" url:"email,omitempty"`
+	// Your ID for the customer, 1 to 255 characters. Unique on your account, ignoring letter case, together with every alias. Events and other resources can name the customer by it; prefer the `cus_` ID for long-lived integrations.
+	ExternalID *string `json:"externalId,omitempty" url:"externalId,omitempty"`
+	// Legal entity name for invoices, when it differs from `name`.
+	LegalName *string `json:"legalName,omitempty" url:"legalName,omitempty"`
+	// `true` for an object on a live account, `false` on a test account.
+	Livemode bool `json:"livemode" url:"livemode"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata" url:"metadata"`
+	// Display name, shown on invoices and value receipts.
+	Name string `json:"name" url:"name"`
+	// The parent customer's `cus_` ID, or null. One level: a parent has no parent of its own. The full customer object when the request expands `parent`.
+	Parent *CustomerParent `json:"parent" url:"parent"`
+	// The customer's phone number of record.
+	Phone *string `json:"phone,omitempty" url:"phone,omitempty"`
+	// The keys of the segments the customer is in, sorted by key, up to 20. Archived segments are never listed. Empty when it is in none.
+	Segments []string `json:"segments" url:"segments"`
+	// `none`: taxed as usual. `exempt`: invoices carry no tax, and the tax provider is told the customer is exempt. `reverse`: reverse charge, for a business customer that accounts for VAT itself; the customer's VAT number is sent to the tax provider, which applies reverse charge where the rules allow, and the customer needs a VAT entry in `taxIds`. GST reverse charge is not supported yet. A change applies to invoices issued afterwards. More values may be added.
+	TaxExemptStatus CustomerTaxExemptStatus `json:"taxExemptStatus" url:"taxExemptStatus"`
+	// The customer's tax IDs, shown on invoices.
+	TaxIDs []*CustomerTaxIDStored `json:"taxIds" url:"taxIds"`
+	// When the object was last changed.
+	UpdatedAt time.Time `json:"updatedAt" url:"updatedAt"`
+	// The customer's website.
+	Website *string `json:"website,omitempty" url:"website,omitempty"`
+	// The `pm_` payment method this customer's invoices and auto top-ups follow: a card is charged, a bank transfer account is paid into. Null when there is none. Needs `Paid-Beta: payments=v1`. The full paymentMethod object when the request expands `defaultPaymentMethod`.
+	DefaultPaymentMethod *CustomerDefaultPaymentMethod `json:"defaultPaymentMethod,omitempty" url:"defaultPaymentMethod,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
@@ -1385,102 +136,11 @@ func (c *Customer) GetID() string {
 	return c.ID
 }
 
-func (c *Customer) GetName() string {
+func (c *Customer) GetObject() CustomerObject {
 	if c == nil {
 		return ""
 	}
-	return c.Name
-}
-
-func (c *Customer) GetLegalName() *string {
-	if c == nil {
-		return nil
-	}
-	return c.LegalName
-}
-
-func (c *Customer) GetEmail() string {
-	if c == nil {
-		return ""
-	}
-	return c.Email
-}
-
-func (c *Customer) GetPhone() string {
-	if c == nil {
-		return ""
-	}
-	return c.Phone
-}
-
-func (c *Customer) GetWebsite() string {
-	if c == nil {
-		return ""
-	}
-	return c.Website
-}
-
-func (c *Customer) GetExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ExternalID
-}
-
-func (c *Customer) GetBillingAddress() *CustomerBillingAddressResponse {
-	if c == nil {
-		return nil
-	}
-	return c.BillingAddress
-}
-
-func (c *Customer) GetCreationState() CustomerCreationState {
-	if c == nil {
-		return ""
-	}
-	return c.CreationState
-}
-
-func (c *Customer) GetStatus() CustomerStatus {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *Customer) GetChurnDate() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.ChurnDate
-}
-
-func (c *Customer) GetVatNumber() *string {
-	if c == nil {
-		return nil
-	}
-	return c.VatNumber
-}
-
-func (c *Customer) GetMetadata() map[string]interface{} {
-	if c == nil {
-		return nil
-	}
-	return c.Metadata
-}
-
-func (c *Customer) GetDefaultCurrency() CurrencyCode {
-	if c == nil {
-		return ""
-	}
-	return c.DefaultCurrency
-}
-
-func (c *Customer) GetConnections() *CustomerConnections {
-	if c == nil {
-		return nil
-	}
-	return c.Connections
+	return c.Object
 }
 
 func (c *Customer) GetCreatedAt() time.Time {
@@ -1490,11 +150,137 @@ func (c *Customer) GetCreatedAt() time.Time {
 	return c.CreatedAt
 }
 
+func (c *Customer) GetAddress() *Address {
+	if c == nil {
+		return nil
+	}
+	return c.Address
+}
+
+func (c *Customer) GetAddressComplete() bool {
+	if c == nil {
+		return false
+	}
+	return c.AddressComplete
+}
+
+func (c *Customer) GetArchivedAt() *time.Time {
+	if c == nil {
+		return nil
+	}
+	return c.ArchivedAt
+}
+
+func (c *Customer) GetChurnedAt() *time.Time {
+	if c == nil {
+		return nil
+	}
+	return c.ChurnedAt
+}
+
+func (c *Customer) GetCurrency() string {
+	if c == nil {
+		return ""
+	}
+	return c.Currency
+}
+
+func (c *Customer) GetEmail() *string {
+	if c == nil {
+		return nil
+	}
+	return c.Email
+}
+
+func (c *Customer) GetExternalID() *string {
+	if c == nil {
+		return nil
+	}
+	return c.ExternalID
+}
+
+func (c *Customer) GetLegalName() *string {
+	if c == nil {
+		return nil
+	}
+	return c.LegalName
+}
+
+func (c *Customer) GetLivemode() bool {
+	if c == nil {
+		return false
+	}
+	return c.Livemode
+}
+
+func (c *Customer) GetMetadata() map[string]string {
+	if c == nil {
+		return nil
+	}
+	return c.Metadata
+}
+
+func (c *Customer) GetName() string {
+	if c == nil {
+		return ""
+	}
+	return c.Name
+}
+
+func (c *Customer) GetParent() *CustomerParent {
+	if c == nil {
+		return nil
+	}
+	return c.Parent
+}
+
+func (c *Customer) GetPhone() *string {
+	if c == nil {
+		return nil
+	}
+	return c.Phone
+}
+
+func (c *Customer) GetSegments() []string {
+	if c == nil {
+		return nil
+	}
+	return c.Segments
+}
+
+func (c *Customer) GetTaxExemptStatus() CustomerTaxExemptStatus {
+	if c == nil {
+		return ""
+	}
+	return c.TaxExemptStatus
+}
+
+func (c *Customer) GetTaxIDs() []*CustomerTaxIDStored {
+	if c == nil {
+		return nil
+	}
+	return c.TaxIDs
+}
+
 func (c *Customer) GetUpdatedAt() time.Time {
 	if c == nil {
 		return time.Time{}
 	}
 	return c.UpdatedAt
+}
+
+func (c *Customer) GetWebsite() *string {
+	if c == nil {
+		return nil
+	}
+	return c.Website
+}
+
+func (c *Customer) GetDefaultPaymentMethod() *CustomerDefaultPaymentMethod {
+	if c == nil {
+		return nil
+	}
+	return c.DefaultPaymentMethod
 }
 
 func (c *Customer) GetExtraProperties() map[string]interface{} {
@@ -1505,9 +291,10 @@ func (c *Customer) UnmarshalJSON(data []byte) error {
 	type embed Customer
 	var unmarshaler = struct {
 		embed
-		ChurnDate *internal.DateTime `json:"churnDate,omitempty"`
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		ChurnedAt  *internal.DateTime `json:"churnedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
 	}{
 		embed: embed(*c),
 	}
@@ -1515,8 +302,9 @@ func (c *Customer) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*c = Customer(unmarshaler.embed)
-	c.ChurnDate = unmarshaler.ChurnDate.TimePtr()
 	c.CreatedAt = unmarshaler.CreatedAt.Time()
+	c.ArchivedAt = unmarshaler.ArchivedAt.TimePtr()
+	c.ChurnedAt = unmarshaler.ChurnedAt.TimePtr()
 	c.UpdatedAt = unmarshaler.UpdatedAt.Time()
 	extraProperties, err := internal.ExtractExtraProperties(data, *c)
 	if err != nil {
@@ -1531,14 +319,16 @@ func (c *Customer) MarshalJSON() ([]byte, error) {
 	type embed Customer
 	var marshaler = struct {
 		embed
-		ChurnDate *internal.DateTime `json:"churnDate,omitempty"`
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		ChurnedAt  *internal.DateTime `json:"churnedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
 	}{
-		embed:     embed(*c),
-		ChurnDate: internal.NewOptionalDateTime(c.ChurnDate),
-		CreatedAt: internal.NewDateTime(c.CreatedAt),
-		UpdatedAt: internal.NewDateTime(c.UpdatedAt),
+		embed:      embed(*c),
+		CreatedAt:  internal.NewDateTime(c.CreatedAt),
+		ArchivedAt: internal.NewOptionalDateTime(c.ArchivedAt),
+		ChurnedAt:  internal.NewOptionalDateTime(c.ChurnedAt),
+		UpdatedAt:  internal.NewDateTime(c.UpdatedAt),
 	}
 	return json.Marshal(marshaler)
 }
@@ -1555,223 +345,144 @@ func (c *Customer) String() string {
 	return fmt.Sprintf("%#v", c)
 }
 
-type CustomerAlias struct {
-	// Alternate external identifier that resolves to the customer.
-	Alias string `json:"alias" url:"alias"`
-	// Paid customer display ID this alias resolves to.
-	CustomerID string `json:"customerId" url:"customerId"`
-	// Your id of the customer unit signals carrying this alias land on: the unit the alias was created under, or the customer's root unit for a customer-level alias. `null` only while the customer has no root unit.
-	CustomerUnitExternalID *string   `json:"customerUnitExternalId,omitempty" url:"customerUnitExternalId,omitempty"`
-	Name                   *string   `json:"name,omitempty" url:"name,omitempty"`
-	Description            *string   `json:"description,omitempty" url:"description,omitempty"`
-	CreatedAt              time.Time `json:"createdAt" url:"createdAt"`
-	UpdatedAt              time.Time `json:"updatedAt" url:"updatedAt"`
+// The `pm_` payment method this customer's invoices and auto top-ups follow: a card is charged, a bank transfer account is paid into. Null when there is none. Needs `Paid-Beta: payments=v1`. The full paymentMethod object when the request expands `defaultPaymentMethod`.
+type CustomerDefaultPaymentMethod struct {
+	String          string
+	PaymentMethod   *PaymentMethod
+	UnknownOptional interface{}
+
+	typ string
+}
+
+func (c *CustomerDefaultPaymentMethod) GetString() string {
+	if c == nil {
+		return ""
+	}
+	return c.String
+}
+
+func (c *CustomerDefaultPaymentMethod) GetPaymentMethod() *PaymentMethod {
+	if c == nil {
+		return nil
+	}
+	return c.PaymentMethod
+}
+
+func (c *CustomerDefaultPaymentMethod) GetUnknownOptional() interface{} {
+	if c == nil {
+		return nil
+	}
+	return c.UnknownOptional
+}
+
+func (c *CustomerDefaultPaymentMethod) UnmarshalJSON(data []byte) error {
+	var valueString string
+	if err := json.Unmarshal(data, &valueString); err == nil {
+		c.typ = "String"
+		c.String = valueString
+		return nil
+	}
+	valuePaymentMethod := new(PaymentMethod)
+	if err := json.Unmarshal(data, &valuePaymentMethod); err == nil {
+		c.typ = "PaymentMethod"
+		c.PaymentMethod = valuePaymentMethod
+		return nil
+	}
+	var valueUnknownOptional interface{}
+	if err := json.Unmarshal(data, &valueUnknownOptional); err == nil {
+		c.typ = "UnknownOptional"
+		c.UnknownOptional = valueUnknownOptional
+		return nil
+	}
+	return fmt.Errorf("%s cannot be deserialized as a %T", data, c)
+}
+
+func (c CustomerDefaultPaymentMethod) MarshalJSON() ([]byte, error) {
+	if c.typ == "String" || c.String != "" {
+		return json.Marshal(c.String)
+	}
+	if c.typ == "PaymentMethod" || c.PaymentMethod != nil {
+		return json.Marshal(c.PaymentMethod)
+	}
+	if c.typ == "UnknownOptional" || c.UnknownOptional != nil {
+		return json.Marshal(c.UnknownOptional)
+	}
+	return nil, fmt.Errorf("type %T does not include a non-empty union type", c)
+}
+
+type CustomerDefaultPaymentMethodVisitor interface {
+	VisitString(string) error
+	VisitPaymentMethod(*PaymentMethod) error
+	VisitUnknownOptional(interface{}) error
+}
+
+func (c *CustomerDefaultPaymentMethod) Accept(visitor CustomerDefaultPaymentMethodVisitor) error {
+	if c.typ == "String" || c.String != "" {
+		return visitor.VisitString(c.String)
+	}
+	if c.typ == "PaymentMethod" || c.PaymentMethod != nil {
+		return visitor.VisitPaymentMethod(c.PaymentMethod)
+	}
+	if c.typ == "UnknownOptional" || c.UnknownOptional != nil {
+		return visitor.VisitUnknownOptional(c.UnknownOptional)
+	}
+	return fmt.Errorf("type %T does not include a non-empty union type", c)
+}
+
+// A page of a list, newest first.
+type CustomerList struct {
+	// The type of object. Always `list`.
+	Object CustomerListObject `json:"object" url:"object"`
+	// The customers on this page, newest first.
+	Data []*Customer `json:"data" url:"data"`
+	// Whether another page follows this one.
+	HasMore bool `json:"hasMore" url:"hasMore"`
+	// Send it as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"nextCursor,omitempty" url:"nextCursor,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (c *CustomerAlias) GetAlias() string {
+func (c *CustomerList) GetObject() CustomerListObject {
 	if c == nil {
 		return ""
 	}
-	return c.Alias
+	return c.Object
 }
 
-func (c *CustomerAlias) GetCustomerID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CustomerID
-}
-
-func (c *CustomerAlias) GetCustomerUnitExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerUnitExternalID
-}
-
-func (c *CustomerAlias) GetName() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Name
-}
-
-func (c *CustomerAlias) GetDescription() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Description
-}
-
-func (c *CustomerAlias) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomerAlias) GetUpdatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.UpdatedAt
-}
-
-func (c *CustomerAlias) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerAlias) UnmarshalJSON(data []byte) error {
-	type embed CustomerAlias
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerAlias(unmarshaler.embed)
-	c.CreatedAt = unmarshaler.CreatedAt.Time()
-	c.UpdatedAt = unmarshaler.UpdatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerAlias) MarshalJSON() ([]byte, error) {
-	type embed CustomerAlias
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed:     embed(*c),
-		CreatedAt: internal.NewDateTime(c.CreatedAt),
-		UpdatedAt: internal.NewDateTime(c.UpdatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerAlias) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerAliasCreateRequest struct {
-	// Alternate external identifier that should resolve to this customer.
-	Alias string `json:"alias" url:"alias"`
-	// Optional display name for this alias.
-	Name *string `json:"name,omitempty" url:"name,omitempty"`
-	// Optional note describing where this alias comes from.
-	Description *string `json:"description,omitempty" url:"description,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerAliasCreateRequest) GetAlias() string {
-	if c == nil {
-		return ""
-	}
-	return c.Alias
-}
-
-func (c *CustomerAliasCreateRequest) GetName() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Name
-}
-
-func (c *CustomerAliasCreateRequest) GetDescription() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Description
-}
-
-func (c *CustomerAliasCreateRequest) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerAliasCreateRequest) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerAliasCreateRequest
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerAliasCreateRequest(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerAliasCreateRequest) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerAliasListResponse struct {
-	Data       []*CustomerAlias `json:"data" url:"data"`
-	Pagination *Pagination      `json:"pagination" url:"pagination"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerAliasListResponse) GetData() []*CustomerAlias {
+func (c *CustomerList) GetData() []*Customer {
 	if c == nil {
 		return nil
 	}
 	return c.Data
 }
 
-func (c *CustomerAliasListResponse) GetPagination() *Pagination {
+func (c *CustomerList) GetHasMore() bool {
+	if c == nil {
+		return false
+	}
+	return c.HasMore
+}
+
+func (c *CustomerList) GetNextCursor() *string {
 	if c == nil {
 		return nil
 	}
-	return c.Pagination
+	return c.NextCursor
 }
 
-func (c *CustomerAliasListResponse) GetExtraProperties() map[string]interface{} {
+func (c *CustomerList) GetExtraProperties() map[string]interface{} {
 	return c.extraProperties
 }
 
-func (c *CustomerAliasListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerAliasListResponse
+func (c *CustomerList) UnmarshalJSON(data []byte) error {
+	type unmarshaler CustomerList
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*c = CustomerAliasListResponse(value)
+	*c = CustomerList(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *c)
 	if err != nil {
 		return err
@@ -1781,7 +492,7 @@ func (c *CustomerAliasListResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (c *CustomerAliasListResponse) String() string {
+func (c *CustomerList) String() string {
 	if len(c.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
 			return value
@@ -1793,2992 +504,192 @@ func (c *CustomerAliasListResponse) String() string {
 	return fmt.Sprintf("%#v", c)
 }
 
-type CustomerAPIKey struct {
-	// The key's id.
-	ID          string  `json:"id" url:"id"`
-	Name        string  `json:"name" url:"name"`
-	Description *string `json:"description,omitempty" url:"description,omitempty"`
-	// Display id (`cus_…`) of the customer the key acts for.
-	CustomerID *string `json:"customerId,omitempty" url:"customerId,omitempty"`
-	// That customer's id in your system, if it has one.
-	CustomerExternalID *string `json:"customerExternalId,omitempty" url:"customerExternalId,omitempty"`
-	// What the key may do.
-	Scopes []string `json:"scopes" url:"scopes"`
-	// The key's first characters, to recognise it in a list.
-	KeyPrefix string `json:"keyPrefix" url:"keyPrefix"`
-	// The key's last four characters.
-	Last4 string `json:"last4" url:"last4"`
-	// `ACTIVE` until the key is revoked (`REVOKED`) or its expiry passes (`EXPIRED`).
-	Status     CustomerAPIKeyStatus `json:"status" url:"status"`
-	CreatedAt  time.Time            `json:"createdAt" url:"createdAt"`
-	LastUsedAt *time.Time           `json:"lastUsedAt,omitempty" url:"lastUsedAt,omitempty"`
-	ExpiresAt  *time.Time           `json:"expiresAt,omitempty" url:"expiresAt,omitempty"`
-	RevokedAt  *time.Time           `json:"revokedAt,omitempty" url:"revokedAt,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerAPIKey) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CustomerAPIKey) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CustomerAPIKey) GetDescription() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Description
-}
-
-func (c *CustomerAPIKey) GetCustomerID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerID
-}
-
-func (c *CustomerAPIKey) GetCustomerExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerExternalID
-}
-
-func (c *CustomerAPIKey) GetScopes() []string {
-	if c == nil {
-		return nil
-	}
-	return c.Scopes
-}
-
-func (c *CustomerAPIKey) GetKeyPrefix() string {
-	if c == nil {
-		return ""
-	}
-	return c.KeyPrefix
-}
-
-func (c *CustomerAPIKey) GetLast4() string {
-	if c == nil {
-		return ""
-	}
-	return c.Last4
-}
-
-func (c *CustomerAPIKey) GetStatus() CustomerAPIKeyStatus {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *CustomerAPIKey) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomerAPIKey) GetLastUsedAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.LastUsedAt
-}
-
-func (c *CustomerAPIKey) GetExpiresAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.ExpiresAt
-}
-
-func (c *CustomerAPIKey) GetRevokedAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.RevokedAt
-}
-
-func (c *CustomerAPIKey) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerAPIKey) UnmarshalJSON(data []byte) error {
-	type embed CustomerAPIKey
-	var unmarshaler = struct {
-		embed
-		CreatedAt  *internal.DateTime `json:"createdAt"`
-		LastUsedAt *internal.DateTime `json:"lastUsedAt,omitempty"`
-		ExpiresAt  *internal.DateTime `json:"expiresAt,omitempty"`
-		RevokedAt  *internal.DateTime `json:"revokedAt,omitempty"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerAPIKey(unmarshaler.embed)
-	c.CreatedAt = unmarshaler.CreatedAt.Time()
-	c.LastUsedAt = unmarshaler.LastUsedAt.TimePtr()
-	c.ExpiresAt = unmarshaler.ExpiresAt.TimePtr()
-	c.RevokedAt = unmarshaler.RevokedAt.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerAPIKey) MarshalJSON() ([]byte, error) {
-	type embed CustomerAPIKey
-	var marshaler = struct {
-		embed
-		CreatedAt  *internal.DateTime `json:"createdAt"`
-		LastUsedAt *internal.DateTime `json:"lastUsedAt,omitempty"`
-		ExpiresAt  *internal.DateTime `json:"expiresAt,omitempty"`
-		RevokedAt  *internal.DateTime `json:"revokedAt,omitempty"`
-	}{
-		embed:      embed(*c),
-		CreatedAt:  internal.NewDateTime(c.CreatedAt),
-		LastUsedAt: internal.NewOptionalDateTime(c.LastUsedAt),
-		ExpiresAt:  internal.NewOptionalDateTime(c.ExpiresAt),
-		RevokedAt:  internal.NewOptionalDateTime(c.RevokedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerAPIKey) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerAPIKeyCreate struct {
-	// A label for the key, shown in lists and in the audit log.
-	Name string `json:"name" url:"name"`
-	// Optional free text about where the key is used.
-	Description *string `json:"description,omitempty" url:"description,omitempty"`
-	// Optional expiry (ISO 8601), which must be in the future. Without it the key works until it is revoked.
-	ExpiresAt *time.Time `json:"expiresAt,omitempty" url:"expiresAt,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerAPIKeyCreate) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CustomerAPIKeyCreate) GetDescription() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Description
-}
-
-func (c *CustomerAPIKeyCreate) GetExpiresAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.ExpiresAt
-}
-
-func (c *CustomerAPIKeyCreate) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerAPIKeyCreate) UnmarshalJSON(data []byte) error {
-	type embed CustomerAPIKeyCreate
-	var unmarshaler = struct {
-		embed
-		ExpiresAt *internal.DateTime `json:"expiresAt,omitempty"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerAPIKeyCreate(unmarshaler.embed)
-	c.ExpiresAt = unmarshaler.ExpiresAt.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerAPIKeyCreate) MarshalJSON() ([]byte, error) {
-	type embed CustomerAPIKeyCreate
-	var marshaler = struct {
-		embed
-		ExpiresAt *internal.DateTime `json:"expiresAt,omitempty"`
-	}{
-		embed:     embed(*c),
-		ExpiresAt: internal.NewOptionalDateTime(c.ExpiresAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerAPIKeyCreate) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerAPIKeyCreated struct {
-	// The key's id.
-	ID          string  `json:"id" url:"id"`
-	Name        string  `json:"name" url:"name"`
-	Description *string `json:"description,omitempty" url:"description,omitempty"`
-	// Display id (`cus_…`) of the customer the key acts for.
-	CustomerID *string `json:"customerId,omitempty" url:"customerId,omitempty"`
-	// That customer's id in your system, if it has one.
-	CustomerExternalID *string `json:"customerExternalId,omitempty" url:"customerExternalId,omitempty"`
-	// What the key may do.
-	Scopes []string `json:"scopes" url:"scopes"`
-	// The key's first characters, to recognise it in a list.
-	KeyPrefix string `json:"keyPrefix" url:"keyPrefix"`
-	// The key's last four characters.
-	Last4 string `json:"last4" url:"last4"`
-	// `ACTIVE` until the key is revoked (`REVOKED`) or its expiry passes (`EXPIRED`).
-	Status     CustomerAPIKeyCreatedStatus `json:"status" url:"status"`
-	CreatedAt  time.Time                   `json:"createdAt" url:"createdAt"`
-	LastUsedAt *time.Time                  `json:"lastUsedAt,omitempty" url:"lastUsedAt,omitempty"`
-	ExpiresAt  *time.Time                  `json:"expiresAt,omitempty" url:"expiresAt,omitempty"`
-	RevokedAt  *time.Time                  `json:"revokedAt,omitempty" url:"revokedAt,omitempty"`
-	// The secret. Returned only in this response and never again: store it now. Paid keeps only its hash.
-	Key string `json:"key" url:"key"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerAPIKeyCreated) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CustomerAPIKeyCreated) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CustomerAPIKeyCreated) GetDescription() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Description
-}
-
-func (c *CustomerAPIKeyCreated) GetCustomerID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerID
-}
-
-func (c *CustomerAPIKeyCreated) GetCustomerExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerExternalID
-}
-
-func (c *CustomerAPIKeyCreated) GetScopes() []string {
-	if c == nil {
-		return nil
-	}
-	return c.Scopes
-}
-
-func (c *CustomerAPIKeyCreated) GetKeyPrefix() string {
-	if c == nil {
-		return ""
-	}
-	return c.KeyPrefix
-}
-
-func (c *CustomerAPIKeyCreated) GetLast4() string {
-	if c == nil {
-		return ""
-	}
-	return c.Last4
-}
-
-func (c *CustomerAPIKeyCreated) GetStatus() CustomerAPIKeyCreatedStatus {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *CustomerAPIKeyCreated) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomerAPIKeyCreated) GetLastUsedAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.LastUsedAt
-}
-
-func (c *CustomerAPIKeyCreated) GetExpiresAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.ExpiresAt
-}
-
-func (c *CustomerAPIKeyCreated) GetRevokedAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.RevokedAt
-}
-
-func (c *CustomerAPIKeyCreated) GetKey() string {
-	if c == nil {
-		return ""
-	}
-	return c.Key
-}
-
-func (c *CustomerAPIKeyCreated) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerAPIKeyCreated) UnmarshalJSON(data []byte) error {
-	type embed CustomerAPIKeyCreated
-	var unmarshaler = struct {
-		embed
-		CreatedAt  *internal.DateTime `json:"createdAt"`
-		LastUsedAt *internal.DateTime `json:"lastUsedAt,omitempty"`
-		ExpiresAt  *internal.DateTime `json:"expiresAt,omitempty"`
-		RevokedAt  *internal.DateTime `json:"revokedAt,omitempty"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerAPIKeyCreated(unmarshaler.embed)
-	c.CreatedAt = unmarshaler.CreatedAt.Time()
-	c.LastUsedAt = unmarshaler.LastUsedAt.TimePtr()
-	c.ExpiresAt = unmarshaler.ExpiresAt.TimePtr()
-	c.RevokedAt = unmarshaler.RevokedAt.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerAPIKeyCreated) MarshalJSON() ([]byte, error) {
-	type embed CustomerAPIKeyCreated
-	var marshaler = struct {
-		embed
-		CreatedAt  *internal.DateTime `json:"createdAt"`
-		LastUsedAt *internal.DateTime `json:"lastUsedAt,omitempty"`
-		ExpiresAt  *internal.DateTime `json:"expiresAt,omitempty"`
-		RevokedAt  *internal.DateTime `json:"revokedAt,omitempty"`
-	}{
-		embed:      embed(*c),
-		CreatedAt:  internal.NewDateTime(c.CreatedAt),
-		LastUsedAt: internal.NewOptionalDateTime(c.LastUsedAt),
-		ExpiresAt:  internal.NewOptionalDateTime(c.ExpiresAt),
-		RevokedAt:  internal.NewOptionalDateTime(c.RevokedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerAPIKeyCreated) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// `ACTIVE` until the key is revoked (`REVOKED`) or its expiry passes (`EXPIRED`).
-type CustomerAPIKeyCreatedStatus string
+// The type of object. Always `list`.
+type CustomerListObject string
 
 const (
-	CustomerAPIKeyCreatedStatusActive  CustomerAPIKeyCreatedStatus = "ACTIVE"
-	CustomerAPIKeyCreatedStatusRevoked CustomerAPIKeyCreatedStatus = "REVOKED"
-	CustomerAPIKeyCreatedStatusExpired CustomerAPIKeyCreatedStatus = "EXPIRED"
+	CustomerListObjectList CustomerListObject = "list"
 )
 
-func NewCustomerAPIKeyCreatedStatusFromString(s string) (CustomerAPIKeyCreatedStatus, error) {
+func NewCustomerListObjectFromString(s string) (CustomerListObject, error) {
 	switch s {
-	case "ACTIVE":
-		return CustomerAPIKeyCreatedStatusActive, nil
-	case "REVOKED":
-		return CustomerAPIKeyCreatedStatusRevoked, nil
-	case "EXPIRED":
-		return CustomerAPIKeyCreatedStatusExpired, nil
+	case "list":
+		return CustomerListObjectList, nil
 	}
-	var t CustomerAPIKeyCreatedStatus
+	var t CustomerListObject
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (c CustomerAPIKeyCreatedStatus) Ptr() *CustomerAPIKeyCreatedStatus {
+func (c CustomerListObject) Ptr() *CustomerListObject {
 	return &c
 }
 
-type CustomerAPIKeyList struct {
-	Data       []*CustomerAPIKey `json:"data" url:"data"`
-	Pagination *Pagination       `json:"pagination" url:"pagination"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerAPIKeyList) GetData() []*CustomerAPIKey {
-	if c == nil {
-		return nil
-	}
-	return c.Data
-}
-
-func (c *CustomerAPIKeyList) GetPagination() *Pagination {
-	if c == nil {
-		return nil
-	}
-	return c.Pagination
-}
-
-func (c *CustomerAPIKeyList) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerAPIKeyList) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerAPIKeyList
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerAPIKeyList(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerAPIKeyList) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// `ACTIVE` until the key is revoked (`REVOKED`) or its expiry passes (`EXPIRED`).
-type CustomerAPIKeyStatus string
+// The type of object. Always `customer`.
+type CustomerObject string
 
 const (
-	CustomerAPIKeyStatusActive  CustomerAPIKeyStatus = "ACTIVE"
-	CustomerAPIKeyStatusRevoked CustomerAPIKeyStatus = "REVOKED"
-	CustomerAPIKeyStatusExpired CustomerAPIKeyStatus = "EXPIRED"
+	CustomerObjectCustomer CustomerObject = "customer"
 )
 
-func NewCustomerAPIKeyStatusFromString(s string) (CustomerAPIKeyStatus, error) {
+func NewCustomerObjectFromString(s string) (CustomerObject, error) {
 	switch s {
-	case "ACTIVE":
-		return CustomerAPIKeyStatusActive, nil
-	case "REVOKED":
-		return CustomerAPIKeyStatusRevoked, nil
-	case "EXPIRED":
-		return CustomerAPIKeyStatusExpired, nil
+	case "customer":
+		return CustomerObjectCustomer, nil
 	}
-	var t CustomerAPIKeyStatus
+	var t CustomerObject
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (c CustomerAPIKeyStatus) Ptr() *CustomerAPIKeyStatus {
+func (c CustomerObject) Ptr() *CustomerObject {
 	return &c
 }
 
-// Customer billing address, or null when no address is set.
-type CustomerBillingAddressResponse struct {
-	Line1   *string `json:"line1,omitempty" url:"line1,omitempty"`
-	Line2   *string `json:"line2,omitempty" url:"line2,omitempty"`
-	City    *string `json:"city,omitempty" url:"city,omitempty"`
-	State   *string `json:"state,omitempty" url:"state,omitempty"`
-	ZipCode *string `json:"zipCode,omitempty" url:"zipCode,omitempty"`
-	Country *string `json:"country,omitempty" url:"country,omitempty"`
+// The parent customer's `cus_` ID, or null. One level: a parent has no parent of its own. The full customer object when the request expands `parent`.
+type CustomerParent struct {
+	String          string
+	Customer        *Customer
+	UnknownOptional interface{}
 
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
+	typ string
 }
 
-func (c *CustomerBillingAddressResponse) GetLine1() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Line1
-}
-
-func (c *CustomerBillingAddressResponse) GetLine2() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Line2
-}
-
-func (c *CustomerBillingAddressResponse) GetCity() *string {
-	if c == nil {
-		return nil
-	}
-	return c.City
-}
-
-func (c *CustomerBillingAddressResponse) GetState() *string {
-	if c == nil {
-		return nil
-	}
-	return c.State
-}
-
-func (c *CustomerBillingAddressResponse) GetZipCode() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ZipCode
-}
-
-func (c *CustomerBillingAddressResponse) GetCountry() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Country
-}
-
-func (c *CustomerBillingAddressResponse) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerBillingAddressResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerBillingAddressResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerBillingAddressResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerBillingAddressResponse) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// Linked external system IDs for this customer.
-type CustomerConnections struct {
-	Stripe *StripeConnection `json:"stripe,omitempty" url:"stripe,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerConnections) GetStripe() *StripeConnection {
-	if c == nil {
-		return nil
-	}
-	return c.Stripe
-}
-
-func (c *CustomerConnections) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerConnections) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerConnections
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerConnections(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerConnections) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerCreationState string
-
-const (
-	CustomerCreationStateDraft  CustomerCreationState = "draft"
-	CustomerCreationStateActive CustomerCreationState = "active"
-)
-
-func NewCustomerCreationStateFromString(s string) (CustomerCreationState, error) {
-	switch s {
-	case "draft":
-		return CustomerCreationStateDraft, nil
-	case "active":
-		return CustomerCreationStateActive, nil
-	}
-	var t CustomerCreationState
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerCreationState) Ptr() *CustomerCreationState {
-	return &c
-}
-
-type CustomerFundingInstructions struct {
-	// Paid customer display id
-	CustomerID string `json:"customerId" url:"customerId"`
-	Currency   string `json:"currency" url:"currency"`
-	// Bank holding the virtual account, as issued by Stripe
-	BankName string `json:"bankName" url:"bankName"`
-	// Name the customer should address the transfer to
-	AccountHolderName string `json:"accountHolderName" url:"accountHolderName"`
-	// ABA routing number
-	RoutingNumber string `json:"routingNumber" url:"routingNumber"`
-	// Account number unique to this customer
-	AccountNumber string                                 `json:"accountNumber" url:"accountNumber"`
-	AccountType   CustomerFundingInstructionsAccountType `json:"accountType" url:"accountType"`
-	Status        string                                 `json:"status" url:"status"`
-	// What the customer must put in the transfer memo so the payment is matched to an invoice
-	Memo      string    `json:"memo" url:"memo"`
-	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerFundingInstructions) GetCustomerID() string {
+func (c *CustomerParent) GetString() string {
 	if c == nil {
 		return ""
 	}
-	return c.CustomerID
+	return c.String
 }
 
-func (c *CustomerFundingInstructions) GetCurrency() string {
-	if c == nil {
-		return ""
-	}
-	return c.Currency
-}
-
-func (c *CustomerFundingInstructions) GetBankName() string {
-	if c == nil {
-		return ""
-	}
-	return c.BankName
-}
-
-func (c *CustomerFundingInstructions) GetAccountHolderName() string {
-	if c == nil {
-		return ""
-	}
-	return c.AccountHolderName
-}
-
-func (c *CustomerFundingInstructions) GetRoutingNumber() string {
-	if c == nil {
-		return ""
-	}
-	return c.RoutingNumber
-}
-
-func (c *CustomerFundingInstructions) GetAccountNumber() string {
-	if c == nil {
-		return ""
-	}
-	return c.AccountNumber
-}
-
-func (c *CustomerFundingInstructions) GetAccountType() CustomerFundingInstructionsAccountType {
-	if c == nil {
-		return ""
-	}
-	return c.AccountType
-}
-
-func (c *CustomerFundingInstructions) GetStatus() string {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *CustomerFundingInstructions) GetMemo() string {
-	if c == nil {
-		return ""
-	}
-	return c.Memo
-}
-
-func (c *CustomerFundingInstructions) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomerFundingInstructions) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerFundingInstructions) UnmarshalJSON(data []byte) error {
-	type embed CustomerFundingInstructions
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerFundingInstructions(unmarshaler.embed)
-	c.CreatedAt = unmarshaler.CreatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerFundingInstructions) MarshalJSON() ([]byte, error) {
-	type embed CustomerFundingInstructions
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed:     embed(*c),
-		CreatedAt: internal.NewDateTime(c.CreatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerFundingInstructions) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerFundingInstructionsAccountType string
-
-const (
-	CustomerFundingInstructionsAccountTypeChecking CustomerFundingInstructionsAccountType = "checking"
-)
-
-func NewCustomerFundingInstructionsAccountTypeFromString(s string) (CustomerFundingInstructionsAccountType, error) {
-	switch s {
-	case "checking":
-		return CustomerFundingInstructionsAccountTypeChecking, nil
-	}
-	var t CustomerFundingInstructionsAccountType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerFundingInstructionsAccountType) Ptr() *CustomerFundingInstructionsAccountType {
-	return &c
-}
-
-type CustomerFundingInstructionsCreateRequest struct {
-	// Currency of the virtual bank account. Only USD is supported today; defaults to USD.
-	Currency *string `json:"currency,omitempty" url:"currency,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerFundingInstructionsCreateRequest) GetCurrency() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Currency
-}
-
-func (c *CustomerFundingInstructionsCreateRequest) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerFundingInstructionsCreateRequest) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerFundingInstructionsCreateRequest
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerFundingInstructionsCreateRequest(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerFundingInstructionsCreateRequest) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerListResponse struct {
-	Data       []*Customer `json:"data" url:"data"`
-	Pagination *Pagination `json:"pagination" url:"pagination"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerListResponse) GetData() []*Customer {
-	if c == nil {
-		return nil
-	}
-	return c.Data
-}
-
-func (c *CustomerListResponse) GetPagination() *Pagination {
-	if c == nil {
-		return nil
-	}
-	return c.Pagination
-}
-
-func (c *CustomerListResponse) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerListResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerListResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerListResponse) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerState struct {
-	Customer        *CustomerStateCustomer       `json:"customer" url:"customer"`
-	DefaultCurrency CurrencyCode                 `json:"defaultCurrency" url:"defaultCurrency"`
-	Orders          []*CustomerStateOrder        `json:"orders" url:"orders"`
-	Seats           *CustomerStateSeats          `json:"seats" url:"seats"`
-	CheckoutLinks   []*CustomerStateCheckoutLink `json:"checkoutLinks" url:"checkoutLinks"`
-	Credits         *CustomerStateCreditSummary  `json:"credits" url:"credits"`
-	Timestamp       time.Time                    `json:"timestamp" url:"timestamp"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerState) GetCustomer() *CustomerStateCustomer {
+func (c *CustomerParent) GetCustomer() *Customer {
 	if c == nil {
 		return nil
 	}
 	return c.Customer
 }
 
-func (c *CustomerState) GetDefaultCurrency() CurrencyCode {
-	if c == nil {
-		return ""
-	}
-	return c.DefaultCurrency
-}
-
-func (c *CustomerState) GetOrders() []*CustomerStateOrder {
+func (c *CustomerParent) GetUnknownOptional() interface{} {
 	if c == nil {
 		return nil
 	}
-	return c.Orders
+	return c.UnknownOptional
 }
 
-func (c *CustomerState) GetSeats() *CustomerStateSeats {
-	if c == nil {
+func (c *CustomerParent) UnmarshalJSON(data []byte) error {
+	var valueString string
+	if err := json.Unmarshal(data, &valueString); err == nil {
+		c.typ = "String"
+		c.String = valueString
 		return nil
 	}
-	return c.Seats
-}
-
-func (c *CustomerState) GetCheckoutLinks() []*CustomerStateCheckoutLink {
-	if c == nil {
+	valueCustomer := new(Customer)
+	if err := json.Unmarshal(data, &valueCustomer); err == nil {
+		c.typ = "Customer"
+		c.Customer = valueCustomer
 		return nil
 	}
-	return c.CheckoutLinks
-}
-
-func (c *CustomerState) GetCredits() *CustomerStateCreditSummary {
-	if c == nil {
-		return nil
-	}
-	return c.Credits
-}
-
-func (c *CustomerState) GetTimestamp() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.Timestamp
-}
-
-func (c *CustomerState) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerState) UnmarshalJSON(data []byte) error {
-	type embed CustomerState
-	var unmarshaler = struct {
-		embed
-		Timestamp *internal.DateTime `json:"timestamp"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerState(unmarshaler.embed)
-	c.Timestamp = unmarshaler.Timestamp.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerState) MarshalJSON() ([]byte, error) {
-	type embed CustomerState
-	var marshaler = struct {
-		embed
-		Timestamp *internal.DateTime `json:"timestamp"`
-	}{
-		embed:     embed(*c),
-		Timestamp: internal.NewDateTime(c.Timestamp),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerState) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerStateCheckoutLink struct {
-	ID                string                          `json:"id" url:"id"`
-	URL               string                          `json:"url" url:"url"`
-	Status            CustomerStateCheckoutLinkStatus `json:"status" url:"status"`
-	ProductIDs        []string                        `json:"productIds" url:"productIds"`
-	SingleUse         bool                            `json:"singleUse" url:"singleUse"`
-	AllowedCurrencies []string                        `json:"allowedCurrencies" url:"allowedCurrencies"`
-	ExpiresAt         *time.Time                      `json:"expiresAt,omitempty" url:"expiresAt,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerStateCheckoutLink) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CustomerStateCheckoutLink) GetURL() string {
-	if c == nil {
-		return ""
-	}
-	return c.URL
-}
-
-func (c *CustomerStateCheckoutLink) GetStatus() CustomerStateCheckoutLinkStatus {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *CustomerStateCheckoutLink) GetProductIDs() []string {
-	if c == nil {
-		return nil
-	}
-	return c.ProductIDs
-}
-
-func (c *CustomerStateCheckoutLink) GetSingleUse() bool {
-	if c == nil {
-		return false
-	}
-	return c.SingleUse
-}
-
-func (c *CustomerStateCheckoutLink) GetAllowedCurrencies() []string {
-	if c == nil {
-		return nil
-	}
-	return c.AllowedCurrencies
-}
-
-func (c *CustomerStateCheckoutLink) GetExpiresAt() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.ExpiresAt
-}
-
-func (c *CustomerStateCheckoutLink) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerStateCheckoutLink) UnmarshalJSON(data []byte) error {
-	type embed CustomerStateCheckoutLink
-	var unmarshaler = struct {
-		embed
-		ExpiresAt *internal.DateTime `json:"expiresAt,omitempty"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerStateCheckoutLink(unmarshaler.embed)
-	c.ExpiresAt = unmarshaler.ExpiresAt.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerStateCheckoutLink) MarshalJSON() ([]byte, error) {
-	type embed CustomerStateCheckoutLink
-	var marshaler = struct {
-		embed
-		ExpiresAt *internal.DateTime `json:"expiresAt,omitempty"`
-	}{
-		embed:     embed(*c),
-		ExpiresAt: internal.NewOptionalDateTime(c.ExpiresAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerStateCheckoutLink) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerStateCheckoutLinkStatus string
-
-const (
-	CustomerStateCheckoutLinkStatusActive    CustomerStateCheckoutLinkStatus = "active"
-	CustomerStateCheckoutLinkStatusCompleted CustomerStateCheckoutLinkStatus = "completed"
-	CustomerStateCheckoutLinkStatusExpired   CustomerStateCheckoutLinkStatus = "expired"
-	CustomerStateCheckoutLinkStatusArchived  CustomerStateCheckoutLinkStatus = "archived"
-)
-
-func NewCustomerStateCheckoutLinkStatusFromString(s string) (CustomerStateCheckoutLinkStatus, error) {
-	switch s {
-	case "active":
-		return CustomerStateCheckoutLinkStatusActive, nil
-	case "completed":
-		return CustomerStateCheckoutLinkStatusCompleted, nil
-	case "expired":
-		return CustomerStateCheckoutLinkStatusExpired, nil
-	case "archived":
-		return CustomerStateCheckoutLinkStatusArchived, nil
-	}
-	var t CustomerStateCheckoutLinkStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerStateCheckoutLinkStatus) Ptr() *CustomerStateCheckoutLinkStatus {
-	return &c
-}
-
-type CustomerStateCreditBalance struct {
-	CreditsCurrencyID string  `json:"creditsCurrencyId" url:"creditsCurrencyId"`
-	CurrencyName      string  `json:"currencyName" url:"currencyName"`
-	CurrencyKey       string  `json:"currencyKey" url:"currencyKey"`
-	Balance           float64 `json:"balance" url:"balance"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerStateCreditBalance) GetCreditsCurrencyID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CreditsCurrencyID
-}
-
-func (c *CustomerStateCreditBalance) GetCurrencyName() string {
-	if c == nil {
-		return ""
-	}
-	return c.CurrencyName
-}
-
-func (c *CustomerStateCreditBalance) GetCurrencyKey() string {
-	if c == nil {
-		return ""
-	}
-	return c.CurrencyKey
-}
-
-func (c *CustomerStateCreditBalance) GetBalance() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Balance
-}
-
-func (c *CustomerStateCreditBalance) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerStateCreditBalance) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerStateCreditBalance
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerStateCreditBalance(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerStateCreditBalance) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerStateCreditSummary struct {
-	Balances []*CustomerStateCreditBalance `json:"balances" url:"balances"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerStateCreditSummary) GetBalances() []*CustomerStateCreditBalance {
-	if c == nil {
-		return nil
-	}
-	return c.Balances
-}
-
-func (c *CustomerStateCreditSummary) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerStateCreditSummary) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerStateCreditSummary
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerStateCreditSummary(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerStateCreditSummary) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerStateCustomer struct {
-	// Stable Paid customer display ID. Use this value as the `{id}` path parameter for customer routes, for example `GET /api/v2/customers/cus_abc123/state`.
-	ID             string                          `json:"id" url:"id"`
-	Name           string                          `json:"name" url:"name"`
-	ExternalID     *string                         `json:"externalId,omitempty" url:"externalId,omitempty"`
-	BillingAddress *CustomerBillingAddressResponse `json:"billingAddress,omitempty" url:"billingAddress,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerStateCustomer) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CustomerStateCustomer) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CustomerStateCustomer) GetExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ExternalID
-}
-
-func (c *CustomerStateCustomer) GetBillingAddress() *CustomerBillingAddressResponse {
-	if c == nil {
-		return nil
-	}
-	return c.BillingAddress
-}
-
-func (c *CustomerStateCustomer) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerStateCustomer) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerStateCustomer
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerStateCustomer(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerStateCustomer) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerStateOrder struct {
-	ID         string                  `json:"id" url:"id"`
-	ExternalID *string                 `json:"externalId,omitempty" url:"externalId,omitempty"`
-	Name       string                  `json:"name" url:"name"`
-	State      CustomerStateOrderState `json:"state" url:"state"`
-	Currency   CurrencyCode            `json:"currency" url:"currency"`
-	StartDate  time.Time               `json:"startDate" url:"startDate"`
-	EndDate    *time.Time              `json:"endDate,omitempty" url:"endDate,omitempty"`
-	// When the order stops applying; null means no scheduled end.
-	EffectiveUntil *time.Time `json:"effectiveUntil,omitempty" url:"effectiveUntil,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerStateOrder) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CustomerStateOrder) GetExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ExternalID
-}
-
-func (c *CustomerStateOrder) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CustomerStateOrder) GetState() CustomerStateOrderState {
-	if c == nil {
-		return ""
-	}
-	return c.State
-}
-
-func (c *CustomerStateOrder) GetCurrency() CurrencyCode {
-	if c == nil {
-		return ""
-	}
-	return c.Currency
-}
-
-func (c *CustomerStateOrder) GetStartDate() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.StartDate
-}
-
-func (c *CustomerStateOrder) GetEndDate() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.EndDate
-}
-
-func (c *CustomerStateOrder) GetEffectiveUntil() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.EffectiveUntil
-}
-
-func (c *CustomerStateOrder) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerStateOrder) UnmarshalJSON(data []byte) error {
-	type embed CustomerStateOrder
-	var unmarshaler = struct {
-		embed
-		StartDate      *internal.DateTime `json:"startDate"`
-		EndDate        *internal.DateTime `json:"endDate,omitempty"`
-		EffectiveUntil *internal.DateTime `json:"effectiveUntil,omitempty"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerStateOrder(unmarshaler.embed)
-	c.StartDate = unmarshaler.StartDate.Time()
-	c.EndDate = unmarshaler.EndDate.TimePtr()
-	c.EffectiveUntil = unmarshaler.EffectiveUntil.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerStateOrder) MarshalJSON() ([]byte, error) {
-	type embed CustomerStateOrder
-	var marshaler = struct {
-		embed
-		StartDate      *internal.DateTime `json:"startDate"`
-		EndDate        *internal.DateTime `json:"endDate,omitempty"`
-		EffectiveUntil *internal.DateTime `json:"effectiveUntil,omitempty"`
-	}{
-		embed:          embed(*c),
-		StartDate:      internal.NewDateTime(c.StartDate),
-		EndDate:        internal.NewOptionalDateTime(c.EndDate),
-		EffectiveUntil: internal.NewOptionalDateTime(c.EffectiveUntil),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerStateOrder) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerStateOrderState string
-
-const (
-	CustomerStateOrderStateDraft  CustomerStateOrderState = "draft"
-	CustomerStateOrderStateActive CustomerStateOrderState = "active"
-	CustomerStateOrderStatePaused CustomerStateOrderState = "paused"
-	CustomerStateOrderStateEnded  CustomerStateOrderState = "ended"
-)
-
-func NewCustomerStateOrderStateFromString(s string) (CustomerStateOrderState, error) {
-	switch s {
-	case "draft":
-		return CustomerStateOrderStateDraft, nil
-	case "active":
-		return CustomerStateOrderStateActive, nil
-	case "paused":
-		return CustomerStateOrderStatePaused, nil
-	case "ended":
-		return CustomerStateOrderStateEnded, nil
-	}
-	var t CustomerStateOrderState
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerStateOrderState) Ptr() *CustomerStateOrderState {
-	return &c
-}
-
-type CustomerStateProductRef struct {
-	ID         string  `json:"id" url:"id"`
-	ExternalID *string `json:"externalId,omitempty" url:"externalId,omitempty"`
-	Name       string  `json:"name" url:"name"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerStateProductRef) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CustomerStateProductRef) GetExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ExternalID
-}
-
-func (c *CustomerStateProductRef) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CustomerStateProductRef) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerStateProductRef) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerStateProductRef
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerStateProductRef(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerStateProductRef) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerStateSeat struct {
-	// Seat UUID. Seats do not currently have display IDs; use this value as `{seatId}` with the order seat assignment endpoints.
-	ID       string                      `json:"id" url:"id"`
-	OrderID  string                      `json:"orderId" url:"orderId"`
-	Product  *CustomerStateProductRef    `json:"product" url:"product"`
-	Status   CustomerStateSeatStatus     `json:"status" url:"status"`
-	Assignee *CustomerStateSeatAssignee  `json:"assignee,omitempty" url:"assignee,omitempty"`
-	Credits  *CustomerStateCreditSummary `json:"credits" url:"credits"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerStateSeat) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CustomerStateSeat) GetOrderID() string {
-	if c == nil {
-		return ""
-	}
-	return c.OrderID
-}
-
-func (c *CustomerStateSeat) GetProduct() *CustomerStateProductRef {
-	if c == nil {
-		return nil
-	}
-	return c.Product
-}
-
-func (c *CustomerStateSeat) GetStatus() CustomerStateSeatStatus {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *CustomerStateSeat) GetAssignee() *CustomerStateSeatAssignee {
-	if c == nil {
-		return nil
-	}
-	return c.Assignee
-}
-
-func (c *CustomerStateSeat) GetCredits() *CustomerStateCreditSummary {
-	if c == nil {
-		return nil
-	}
-	return c.Credits
-}
-
-func (c *CustomerStateSeat) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerStateSeat) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerStateSeat
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerStateSeat(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerStateSeat) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerStateSeatAssignee struct {
-	ID         string  `json:"id" url:"id"`
-	ExternalID string  `json:"externalId" url:"externalId"`
-	Name       *string `json:"name,omitempty" url:"name,omitempty"`
-	Email      *string `json:"email,omitempty" url:"email,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerStateSeatAssignee) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CustomerStateSeatAssignee) GetExternalID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ExternalID
-}
-
-func (c *CustomerStateSeatAssignee) GetName() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Name
-}
-
-func (c *CustomerStateSeatAssignee) GetEmail() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Email
-}
-
-func (c *CustomerStateSeatAssignee) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerStateSeatAssignee) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerStateSeatAssignee
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerStateSeatAssignee(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerStateSeatAssignee) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerStateSeatStatus string
-
-const (
-	CustomerStateSeatStatusAssigned   CustomerStateSeatStatus = "assigned"
-	CustomerStateSeatStatusUnassigned CustomerStateSeatStatus = "unassigned"
-)
-
-func NewCustomerStateSeatStatusFromString(s string) (CustomerStateSeatStatus, error) {
-	switch s {
-	case "assigned":
-		return CustomerStateSeatStatusAssigned, nil
-	case "unassigned":
-		return CustomerStateSeatStatusUnassigned, nil
-	}
-	var t CustomerStateSeatStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerStateSeatStatus) Ptr() *CustomerStateSeatStatus {
-	return &c
-}
-
-type CustomerStateSeats struct {
-	Total      int                  `json:"total" url:"total"`
-	Assigned   int                  `json:"assigned" url:"assigned"`
-	Unassigned int                  `json:"unassigned" url:"unassigned"`
-	Data       []*CustomerStateSeat `json:"data" url:"data"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerStateSeats) GetTotal() int {
-	if c == nil {
-		return 0
-	}
-	return c.Total
-}
-
-func (c *CustomerStateSeats) GetAssigned() int {
-	if c == nil {
-		return 0
-	}
-	return c.Assigned
-}
-
-func (c *CustomerStateSeats) GetUnassigned() int {
-	if c == nil {
-		return 0
-	}
-	return c.Unassigned
-}
-
-func (c *CustomerStateSeats) GetData() []*CustomerStateSeat {
-	if c == nil {
-		return nil
-	}
-	return c.Data
-}
-
-func (c *CustomerStateSeats) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerStateSeats) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerStateSeats
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerStateSeats(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerStateSeats) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// Customer status: churned when the customer is marked as churned, active otherwise.
-type CustomerStatus string
-
-const (
-	CustomerStatusActive  CustomerStatus = "active"
-	CustomerStatusChurned CustomerStatus = "churned"
-)
-
-func NewCustomerStatusFromString(s string) (CustomerStatus, error) {
-	switch s {
-	case "active":
-		return CustomerStatusActive, nil
-	case "churned":
-		return CustomerStatusChurned, nil
-	}
-	var t CustomerStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerStatus) Ptr() *CustomerStatus {
-	return &c
-}
-
-type CustomerUnit struct {
-	// Paid's id for the unit (`cu_…`), unique within the organization and stable across renames of the customer. For reference only: no unit route accepts it, and routes and signals name a unit by its `externalId`.
-	ID string `json:"id" url:"id"`
-	// Your own id for the unit, unique within the customer; the identifier every unit route takes.
-	ExternalID string `json:"externalId" url:"externalId"`
-	// Paid's id of the customer the unit belongs to (`cus_…`). `null` only for a legacy customer that has no Paid id; `customerExternalId` still names it.
-	CustomerID *string `json:"customerId,omitempty" url:"customerId,omitempty"`
-	// Your external id of that customer, when it has one.
-	CustomerExternalID *string `json:"customerExternalId,omitempty" url:"customerExternalId,omitempty"`
-	// Display name. Never used to address the unit.
-	Name string `json:"name" url:"name"`
-	// Your structural vocabulary for the unit.
-	ExternalType *string `json:"externalType,omitempty" url:"externalType,omitempty"`
-	// ACTIVE, or DELETED after a soft delete (one-way).
-	Status CustomerUnitStatus `json:"status" url:"status"`
-	// `externalId` of the parent unit; `null` only on the customer's root unit.
-	ParentExternalID *string `json:"parentExternalId,omitempty" url:"parentExternalId,omitempty"`
-	// Whether this unit is the customer's root: the one unit without a parent. Derived from the missing parent, not stored. At most one active root per customer; the root cannot be moved, and once deleted a new root can be created.
-	IsRoot bool `json:"isRoot" url:"isRoot"`
-	// The unit's own setting, as last created or updated: `false` marks it, and every unit under it, non-billable. Always `true` on the root. `effectiveBillable` says whether the unit is billable once its ancestors are counted. Usage on a non-billable unit is still recorded but not billed: it burns no credits, adds nothing to invoices or overage, and counts toward no cap, on a price whose usage comes from a meter (read from your events when the invoice closes) too. A meter's derived signal, and a correlation-window meter's window, follow the source event they take their unit from (the window's closing event, else its opening event): they are not billed when that event was not. Usage is still billed when it is sent with a customer API key, and on cost-plus pricing, which bills from costs that carry no unit. Only signals sent to `/api/v2/signals` that resolve to an active unit, by its key or through an alias on it, can be non-billable, and a change applies to signals received afterwards.
-	Billable bool `json:"billable" url:"billable"`
-	// Read-only. Whether the unit is billable in effect: `false` when the unit or any unit above it has `billable: false`. A unit cannot make itself billable under a non-billable ancestor, and moving a unit under one makes it non-billable.
-	EffectiveBillable bool                   `json:"effectiveBillable" url:"effectiveBillable"`
-	Metadata          map[string]interface{} `json:"metadata,omitempty" url:"metadata,omitempty"`
-	CreatedAt         time.Time              `json:"createdAt" url:"createdAt"`
-	UpdatedAt         time.Time              `json:"updatedAt" url:"updatedAt"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnit) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CustomerUnit) GetExternalID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ExternalID
-}
-
-func (c *CustomerUnit) GetCustomerID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerID
-}
-
-func (c *CustomerUnit) GetCustomerExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerExternalID
-}
-
-func (c *CustomerUnit) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CustomerUnit) GetExternalType() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ExternalType
-}
-
-func (c *CustomerUnit) GetStatus() CustomerUnitStatus {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *CustomerUnit) GetParentExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ParentExternalID
-}
-
-func (c *CustomerUnit) GetIsRoot() bool {
-	if c == nil {
-		return false
-	}
-	return c.IsRoot
-}
-
-func (c *CustomerUnit) GetBillable() bool {
-	if c == nil {
-		return false
-	}
-	return c.Billable
-}
-
-func (c *CustomerUnit) GetEffectiveBillable() bool {
-	if c == nil {
-		return false
-	}
-	return c.EffectiveBillable
-}
-
-func (c *CustomerUnit) GetMetadata() map[string]interface{} {
-	if c == nil {
-		return nil
-	}
-	return c.Metadata
-}
-
-func (c *CustomerUnit) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomerUnit) GetUpdatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.UpdatedAt
-}
-
-func (c *CustomerUnit) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnit) UnmarshalJSON(data []byte) error {
-	type embed CustomerUnit
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerUnit(unmarshaler.embed)
-	c.CreatedAt = unmarshaler.CreatedAt.Time()
-	c.UpdatedAt = unmarshaler.UpdatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnit) MarshalJSON() ([]byte, error) {
-	type embed CustomerUnit
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed:     embed(*c),
-		CreatedAt: internal.NewDateTime(c.CreatedAt),
-		UpdatedAt: internal.NewDateTime(c.UpdatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerUnit) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// A customer unit as the organization-level routes return it: the customer-scoped unit shape without Paid's unit id.
-type CustomerUnitByKey struct {
-	// Your own id for the unit, unique within the customer; the identifier every unit route takes.
-	ExternalID string `json:"externalId" url:"externalId"`
-	// Paid's id of the customer the unit belongs to (`cus_…`). `null` only for a legacy customer that has no Paid id; `customerExternalId` still names it.
-	CustomerID *string `json:"customerId,omitempty" url:"customerId,omitempty"`
-	// Your external id of that customer, when it has one.
-	CustomerExternalID *string `json:"customerExternalId,omitempty" url:"customerExternalId,omitempty"`
-	// Display name. Never used to address the unit.
-	Name string `json:"name" url:"name"`
-	// Your structural vocabulary for the unit.
-	ExternalType *string `json:"externalType,omitempty" url:"externalType,omitempty"`
-	// ACTIVE, or DELETED after a soft delete (one-way).
-	Status CustomerUnitByKeyStatus `json:"status" url:"status"`
-	// `externalId` of the parent unit; `null` only on the customer's root unit.
-	ParentExternalID *string `json:"parentExternalId,omitempty" url:"parentExternalId,omitempty"`
-	// Whether this unit is the customer's root: the one unit without a parent. Derived from the missing parent, not stored. At most one active root per customer; the root cannot be moved, and once deleted a new root can be created.
-	IsRoot bool `json:"isRoot" url:"isRoot"`
-	// The unit's own setting, as last created or updated: `false` marks it, and every unit under it, non-billable. Always `true` on the root. `effectiveBillable` says whether the unit is billable once its ancestors are counted. Usage on a non-billable unit is still recorded but not billed: it burns no credits, adds nothing to invoices or overage, and counts toward no cap, on a price whose usage comes from a meter (read from your events when the invoice closes) too. A meter's derived signal, and a correlation-window meter's window, follow the source event they take their unit from (the window's closing event, else its opening event): they are not billed when that event was not. Usage is still billed when it is sent with a customer API key, and on cost-plus pricing, which bills from costs that carry no unit. Only signals sent to `/api/v2/signals` that resolve to an active unit, by its key or through an alias on it, can be non-billable, and a change applies to signals received afterwards.
-	Billable bool `json:"billable" url:"billable"`
-	// Read-only. Whether the unit is billable in effect: `false` when the unit or any unit above it has `billable: false`. A unit cannot make itself billable under a non-billable ancestor, and moving a unit under one makes it non-billable.
-	EffectiveBillable bool                   `json:"effectiveBillable" url:"effectiveBillable"`
-	Metadata          map[string]interface{} `json:"metadata,omitempty" url:"metadata,omitempty"`
-	CreatedAt         time.Time              `json:"createdAt" url:"createdAt"`
-	UpdatedAt         time.Time              `json:"updatedAt" url:"updatedAt"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitByKey) GetExternalID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ExternalID
-}
-
-func (c *CustomerUnitByKey) GetCustomerID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerID
-}
-
-func (c *CustomerUnitByKey) GetCustomerExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerExternalID
-}
-
-func (c *CustomerUnitByKey) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CustomerUnitByKey) GetExternalType() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ExternalType
-}
-
-func (c *CustomerUnitByKey) GetStatus() CustomerUnitByKeyStatus {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *CustomerUnitByKey) GetParentExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ParentExternalID
-}
-
-func (c *CustomerUnitByKey) GetIsRoot() bool {
-	if c == nil {
-		return false
-	}
-	return c.IsRoot
-}
-
-func (c *CustomerUnitByKey) GetBillable() bool {
-	if c == nil {
-		return false
-	}
-	return c.Billable
-}
-
-func (c *CustomerUnitByKey) GetEffectiveBillable() bool {
-	if c == nil {
-		return false
-	}
-	return c.EffectiveBillable
-}
-
-func (c *CustomerUnitByKey) GetMetadata() map[string]interface{} {
-	if c == nil {
-		return nil
-	}
-	return c.Metadata
-}
-
-func (c *CustomerUnitByKey) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomerUnitByKey) GetUpdatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.UpdatedAt
-}
-
-func (c *CustomerUnitByKey) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitByKey) UnmarshalJSON(data []byte) error {
-	type embed CustomerUnitByKey
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerUnitByKey(unmarshaler.embed)
-	c.CreatedAt = unmarshaler.CreatedAt.Time()
-	c.UpdatedAt = unmarshaler.UpdatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitByKey) MarshalJSON() ([]byte, error) {
-	type embed CustomerUnitByKey
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed:     embed(*c),
-		CreatedAt: internal.NewDateTime(c.CreatedAt),
-		UpdatedAt: internal.NewDateTime(c.UpdatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerUnitByKey) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// ACTIVE, or DELETED after a soft delete (one-way).
-type CustomerUnitByKeyStatus string
-
-const (
-	CustomerUnitByKeyStatusActive  CustomerUnitByKeyStatus = "ACTIVE"
-	CustomerUnitByKeyStatusDeleted CustomerUnitByKeyStatus = "DELETED"
-)
-
-func NewCustomerUnitByKeyStatusFromString(s string) (CustomerUnitByKeyStatus, error) {
-	switch s {
-	case "ACTIVE":
-		return CustomerUnitByKeyStatusActive, nil
-	case "DELETED":
-		return CustomerUnitByKeyStatusDeleted, nil
-	}
-	var t CustomerUnitByKeyStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerUnitByKeyStatus) Ptr() *CustomerUnitByKeyStatus {
-	return &c
-}
-
-type CustomerUnitCapEndResponse struct {
-	// Your own id for the unit (its `externalId`), the identifier the unit and cap routes take.
-	ExternalCustomerUnitID string `json:"externalCustomerUnitId" url:"externalCustomerUnitId"`
-	// The Paid display id of the customer the unit belongs to.
-	CustomerID string `json:"customerId" url:"customerId"`
-	// The credits currency this cap limits. The cap's `amount` is in this currency's credits.
-	CreditsCurrencyID string                      `json:"creditsCurrencyId" url:"creditsCurrencyId"`
-	Policy            *CustomerUnitCapEndedPolicy `json:"policy,omitempty" url:"policy,omitempty"`
-	// How many versions were closed by this call: the one in force, older overlapping versions still open, and scheduled versions. At least 1.
-	EndedVersions int `json:"endedVersions" url:"endedVersions"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCapEndResponse) GetExternalCustomerUnitID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ExternalCustomerUnitID
-}
-
-func (c *CustomerUnitCapEndResponse) GetCustomerID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CustomerID
-}
-
-func (c *CustomerUnitCapEndResponse) GetCreditsCurrencyID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CreditsCurrencyID
-}
-
-func (c *CustomerUnitCapEndResponse) GetPolicy() *CustomerUnitCapEndedPolicy {
-	if c == nil {
-		return nil
-	}
-	return c.Policy
-}
-
-func (c *CustomerUnitCapEndResponse) GetEndedVersions() int {
-	if c == nil {
-		return 0
-	}
-	return c.EndedVersions
-}
-
-func (c *CustomerUnitCapEndResponse) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCapEndResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitCapEndResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerUnitCapEndResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCapEndResponse) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// The cap version that was in force at the time of the call, now ended (`effectiveUntil` set). `null` when no version was in force — only scheduled versions were ended.
-type CustomerUnitCapEndedPolicy struct {
-	// The cap, in credits of the currency. JSON number; exact within ±2^53.
-	Amount float64 `json:"amount" url:"amount"`
-	// Monthly UTC periods, with boundaries defined by `schedule`.
-	Frequency CustomerUnitCapEndedPolicyFrequency `json:"frequency" url:"frequency"`
-	Schedule  *CustomerUnitCapSchedule            `json:"schedule" url:"schedule"`
-	// When this cap version started applying. The schedule independently defines its spend window.
-	EffectiveFrom time.Time `json:"effectiveFrom" url:"effectiveFrom"`
-	// When this cap version stopped applying (exclusive).
-	EffectiveUntil time.Time `json:"effectiveUntil" url:"effectiveUntil"`
-	// When this cap version was set.
-	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
-	// Where this cap version was set from.
-	Source string `json:"source" url:"source"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCapEndedPolicy) GetAmount() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Amount
-}
-
-func (c *CustomerUnitCapEndedPolicy) GetFrequency() CustomerUnitCapEndedPolicyFrequency {
-	if c == nil {
-		return ""
-	}
-	return c.Frequency
-}
-
-func (c *CustomerUnitCapEndedPolicy) GetSchedule() *CustomerUnitCapSchedule {
-	if c == nil {
-		return nil
-	}
-	return c.Schedule
-}
-
-func (c *CustomerUnitCapEndedPolicy) GetEffectiveFrom() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.EffectiveFrom
-}
-
-func (c *CustomerUnitCapEndedPolicy) GetEffectiveUntil() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.EffectiveUntil
-}
-
-func (c *CustomerUnitCapEndedPolicy) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomerUnitCapEndedPolicy) GetSource() string {
-	if c == nil {
-		return ""
-	}
-	return c.Source
-}
-
-func (c *CustomerUnitCapEndedPolicy) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCapEndedPolicy) UnmarshalJSON(data []byte) error {
-	type embed CustomerUnitCapEndedPolicy
-	var unmarshaler = struct {
-		embed
-		EffectiveFrom  *internal.DateTime `json:"effectiveFrom"`
-		EffectiveUntil *internal.DateTime `json:"effectiveUntil"`
-		CreatedAt      *internal.DateTime `json:"createdAt"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerUnitCapEndedPolicy(unmarshaler.embed)
-	c.EffectiveFrom = unmarshaler.EffectiveFrom.Time()
-	c.EffectiveUntil = unmarshaler.EffectiveUntil.Time()
-	c.CreatedAt = unmarshaler.CreatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCapEndedPolicy) MarshalJSON() ([]byte, error) {
-	type embed CustomerUnitCapEndedPolicy
-	var marshaler = struct {
-		embed
-		EffectiveFrom  *internal.DateTime `json:"effectiveFrom"`
-		EffectiveUntil *internal.DateTime `json:"effectiveUntil"`
-		CreatedAt      *internal.DateTime `json:"createdAt"`
-	}{
-		embed:          embed(*c),
-		EffectiveFrom:  internal.NewDateTime(c.EffectiveFrom),
-		EffectiveUntil: internal.NewDateTime(c.EffectiveUntil),
-		CreatedAt:      internal.NewDateTime(c.CreatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerUnitCapEndedPolicy) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// Monthly UTC periods, with boundaries defined by `schedule`.
-type CustomerUnitCapEndedPolicyFrequency string
-
-const (
-	CustomerUnitCapEndedPolicyFrequencyMonthly CustomerUnitCapEndedPolicyFrequency = "MONTHLY"
-)
-
-func NewCustomerUnitCapEndedPolicyFrequencyFromString(s string) (CustomerUnitCapEndedPolicyFrequency, error) {
-	switch s {
-	case "MONTHLY":
-		return CustomerUnitCapEndedPolicyFrequencyMonthly, nil
-	}
-	var t CustomerUnitCapEndedPolicyFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerUnitCapEndedPolicyFrequency) Ptr() *CustomerUnitCapEndedPolicyFrequency {
-	return &c
-}
-
-// The cap version in force now.
-type CustomerUnitCapPolicy struct {
-	// The cap, in credits of the currency. JSON number; exact within ±2^53.
-	Amount float64 `json:"amount" url:"amount"`
-	// Monthly UTC periods, with boundaries defined by `schedule`.
-	Frequency CustomerUnitCapPolicyFrequency `json:"frequency" url:"frequency"`
-	Schedule  *CustomerUnitCapSchedule       `json:"schedule" url:"schedule"`
-	// When this cap version started applying. The schedule independently defines its spend window.
-	EffectiveFrom time.Time `json:"effectiveFrom" url:"effectiveFrom"`
-	// When this cap version stopped applying (exclusive). `null` while it is open.
-	EffectiveUntil *time.Time `json:"effectiveUntil,omitempty" url:"effectiveUntil,omitempty"`
-	// When this cap version was set.
-	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
-	// Where this cap version was set from.
-	Source string `json:"source" url:"source"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCapPolicy) GetAmount() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Amount
-}
-
-func (c *CustomerUnitCapPolicy) GetFrequency() CustomerUnitCapPolicyFrequency {
-	if c == nil {
-		return ""
-	}
-	return c.Frequency
-}
-
-func (c *CustomerUnitCapPolicy) GetSchedule() *CustomerUnitCapSchedule {
-	if c == nil {
-		return nil
-	}
-	return c.Schedule
-}
-
-func (c *CustomerUnitCapPolicy) GetEffectiveFrom() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.EffectiveFrom
-}
-
-func (c *CustomerUnitCapPolicy) GetEffectiveUntil() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.EffectiveUntil
-}
-
-func (c *CustomerUnitCapPolicy) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomerUnitCapPolicy) GetSource() string {
-	if c == nil {
-		return ""
-	}
-	return c.Source
-}
-
-func (c *CustomerUnitCapPolicy) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCapPolicy) UnmarshalJSON(data []byte) error {
-	type embed CustomerUnitCapPolicy
-	var unmarshaler = struct {
-		embed
-		EffectiveFrom  *internal.DateTime `json:"effectiveFrom"`
-		EffectiveUntil *internal.DateTime `json:"effectiveUntil,omitempty"`
-		CreatedAt      *internal.DateTime `json:"createdAt"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerUnitCapPolicy(unmarshaler.embed)
-	c.EffectiveFrom = unmarshaler.EffectiveFrom.Time()
-	c.EffectiveUntil = unmarshaler.EffectiveUntil.TimePtr()
-	c.CreatedAt = unmarshaler.CreatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCapPolicy) MarshalJSON() ([]byte, error) {
-	type embed CustomerUnitCapPolicy
-	var marshaler = struct {
-		embed
-		EffectiveFrom  *internal.DateTime `json:"effectiveFrom"`
-		EffectiveUntil *internal.DateTime `json:"effectiveUntil,omitempty"`
-		CreatedAt      *internal.DateTime `json:"createdAt"`
-	}{
-		embed:          embed(*c),
-		EffectiveFrom:  internal.NewDateTime(c.EffectiveFrom),
-		EffectiveUntil: internal.NewOptionalDateTime(c.EffectiveUntil),
-		CreatedAt:      internal.NewDateTime(c.CreatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerUnitCapPolicy) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// Monthly UTC periods, with boundaries defined by `schedule`.
-type CustomerUnitCapPolicyFrequency string
-
-const (
-	CustomerUnitCapPolicyFrequencyMonthly CustomerUnitCapPolicyFrequency = "MONTHLY"
-)
-
-func NewCustomerUnitCapPolicyFrequencyFromString(s string) (CustomerUnitCapPolicyFrequency, error) {
-	switch s {
-	case "MONTHLY":
-		return CustomerUnitCapPolicyFrequencyMonthly, nil
-	}
-	var t CustomerUnitCapPolicyFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerUnitCapPolicyFrequency) Ptr() *CustomerUnitCapPolicyFrequency {
-	return &c
-}
-
-type CustomerUnitCapResponse struct {
-	// Your own id for the unit (its `externalId`), the identifier the unit and cap routes take.
-	ExternalCustomerUnitID string `json:"externalCustomerUnitId" url:"externalCustomerUnitId"`
-	// The Paid display id of the customer the unit belongs to.
-	CustomerID string `json:"customerId" url:"customerId"`
-	// The credits currency this response is about: the requested `creditsCurrencyId`, or the organization's only credits currency when it was omitted.
-	CreditsCurrencyID string                        `json:"creditsCurrencyId" url:"creditsCurrencyId"`
-	Policy            *CustomerUnitCapPolicy        `json:"policy" url:"policy"`
-	CurrentPeriod     *CustomerUnitCapCurrentPeriod `json:"currentPeriod,omitempty" url:"currentPeriod,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCapResponse) GetExternalCustomerUnitID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ExternalCustomerUnitID
-}
-
-func (c *CustomerUnitCapResponse) GetCustomerID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CustomerID
-}
-
-func (c *CustomerUnitCapResponse) GetCreditsCurrencyID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CreditsCurrencyID
-}
-
-func (c *CustomerUnitCapResponse) GetPolicy() *CustomerUnitCapPolicy {
-	if c == nil {
-		return nil
-	}
-	return c.Policy
-}
-
-func (c *CustomerUnitCapResponse) GetCurrentPeriod() *CustomerUnitCapCurrentPeriod {
-	if c == nil {
-		return nil
-	}
-	return c.CurrentPeriod
-}
-
-func (c *CustomerUnitCapResponse) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCapResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitCapResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerUnitCapResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCapResponse) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// The new version, or the existing version covering the requested effectiveFrom when changed is false. New versions are open; an existing version may have a finite end.
-type CustomerUnitCapSavedPolicy struct {
-	// The cap, in credits of the currency. JSON number; exact within ±2^53.
-	Amount float64 `json:"amount" url:"amount"`
-	// Monthly UTC periods, with boundaries defined by `schedule`.
-	Frequency CustomerUnitCapSavedPolicyFrequency `json:"frequency" url:"frequency"`
-	Schedule  *CustomerUnitCapSchedule            `json:"schedule" url:"schedule"`
-	// When this cap version started applying. The schedule independently defines its spend window.
-	EffectiveFrom time.Time `json:"effectiveFrom" url:"effectiveFrom"`
-	// When this cap version stopped applying (exclusive). `null` while it is open.
-	EffectiveUntil *time.Time `json:"effectiveUntil,omitempty" url:"effectiveUntil,omitempty"`
-	// When this cap version was set.
-	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
-	// Where this cap version was set from.
-	Source string `json:"source" url:"source"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCapSavedPolicy) GetAmount() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Amount
-}
-
-func (c *CustomerUnitCapSavedPolicy) GetFrequency() CustomerUnitCapSavedPolicyFrequency {
-	if c == nil {
-		return ""
-	}
-	return c.Frequency
-}
-
-func (c *CustomerUnitCapSavedPolicy) GetSchedule() *CustomerUnitCapSchedule {
-	if c == nil {
-		return nil
-	}
-	return c.Schedule
-}
-
-func (c *CustomerUnitCapSavedPolicy) GetEffectiveFrom() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.EffectiveFrom
-}
-
-func (c *CustomerUnitCapSavedPolicy) GetEffectiveUntil() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.EffectiveUntil
-}
-
-func (c *CustomerUnitCapSavedPolicy) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomerUnitCapSavedPolicy) GetSource() string {
-	if c == nil {
-		return ""
-	}
-	return c.Source
-}
-
-func (c *CustomerUnitCapSavedPolicy) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCapSavedPolicy) UnmarshalJSON(data []byte) error {
-	type embed CustomerUnitCapSavedPolicy
-	var unmarshaler = struct {
-		embed
-		EffectiveFrom  *internal.DateTime `json:"effectiveFrom"`
-		EffectiveUntil *internal.DateTime `json:"effectiveUntil,omitempty"`
-		CreatedAt      *internal.DateTime `json:"createdAt"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerUnitCapSavedPolicy(unmarshaler.embed)
-	c.EffectiveFrom = unmarshaler.EffectiveFrom.Time()
-	c.EffectiveUntil = unmarshaler.EffectiveUntil.TimePtr()
-	c.CreatedAt = unmarshaler.CreatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCapSavedPolicy) MarshalJSON() ([]byte, error) {
-	type embed CustomerUnitCapSavedPolicy
-	var marshaler = struct {
-		embed
-		EffectiveFrom  *internal.DateTime `json:"effectiveFrom"`
-		EffectiveUntil *internal.DateTime `json:"effectiveUntil,omitempty"`
-		CreatedAt      *internal.DateTime `json:"createdAt"`
-	}{
-		embed:          embed(*c),
-		EffectiveFrom:  internal.NewDateTime(c.EffectiveFrom),
-		EffectiveUntil: internal.NewOptionalDateTime(c.EffectiveUntil),
-		CreatedAt:      internal.NewDateTime(c.CreatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerUnitCapSavedPolicy) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// Monthly UTC periods, with boundaries defined by `schedule`.
-type CustomerUnitCapSavedPolicyFrequency string
-
-const (
-	CustomerUnitCapSavedPolicyFrequencyMonthly CustomerUnitCapSavedPolicyFrequency = "MONTHLY"
-)
-
-func NewCustomerUnitCapSavedPolicyFrequencyFromString(s string) (CustomerUnitCapSavedPolicyFrequency, error) {
-	switch s {
-	case "MONTHLY":
-		return CustomerUnitCapSavedPolicyFrequencyMonthly, nil
-	}
-	var t CustomerUnitCapSavedPolicyFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerUnitCapSavedPolicyFrequency) Ptr() *CustomerUnitCapSavedPolicyFrequency {
-	return &c
-}
-
-// Omit to inherit the schedule in force at effectiveFrom. If none applies, use the creation-time UTC day. An explicit change counts spend from the new schedule’s ordinary period start, including earlier spend.
-type CustomerUnitCapScheduleInput struct {
-	CustomerUnitCapScheduleInputAnchorDay *CustomerUnitCapScheduleInputAnchorDay
-	CustomerUnitCapScheduleInputOne       *CustomerUnitCapScheduleInputOne
-
-	typ string
-}
-
-func (c *CustomerUnitCapScheduleInput) GetCustomerUnitCapScheduleInputAnchorDay() *CustomerUnitCapScheduleInputAnchorDay {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerUnitCapScheduleInputAnchorDay
-}
-
-func (c *CustomerUnitCapScheduleInput) GetCustomerUnitCapScheduleInputOne() *CustomerUnitCapScheduleInputOne {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerUnitCapScheduleInputOne
-}
-
-func (c *CustomerUnitCapScheduleInput) UnmarshalJSON(data []byte) error {
-	valueCustomerUnitCapScheduleInputAnchorDay := new(CustomerUnitCapScheduleInputAnchorDay)
-	if err := json.Unmarshal(data, &valueCustomerUnitCapScheduleInputAnchorDay); err == nil {
-		c.typ = "CustomerUnitCapScheduleInputAnchorDay"
-		c.CustomerUnitCapScheduleInputAnchorDay = valueCustomerUnitCapScheduleInputAnchorDay
-		return nil
-	}
-	valueCustomerUnitCapScheduleInputOne := new(CustomerUnitCapScheduleInputOne)
-	if err := json.Unmarshal(data, &valueCustomerUnitCapScheduleInputOne); err == nil {
-		c.typ = "CustomerUnitCapScheduleInputOne"
-		c.CustomerUnitCapScheduleInputOne = valueCustomerUnitCapScheduleInputOne
+	var valueUnknownOptional interface{}
+	if err := json.Unmarshal(data, &valueUnknownOptional); err == nil {
+		c.typ = "UnknownOptional"
+		c.UnknownOptional = valueUnknownOptional
 		return nil
 	}
 	return fmt.Errorf("%s cannot be deserialized as a %T", data, c)
 }
 
-func (c CustomerUnitCapScheduleInput) MarshalJSON() ([]byte, error) {
-	if c.typ == "CustomerUnitCapScheduleInputAnchorDay" || c.CustomerUnitCapScheduleInputAnchorDay != nil {
-		return json.Marshal(c.CustomerUnitCapScheduleInputAnchorDay)
+func (c CustomerParent) MarshalJSON() ([]byte, error) {
+	if c.typ == "String" || c.String != "" {
+		return json.Marshal(c.String)
 	}
-	if c.typ == "CustomerUnitCapScheduleInputOne" || c.CustomerUnitCapScheduleInputOne != nil {
-		return json.Marshal(c.CustomerUnitCapScheduleInputOne)
+	if c.typ == "Customer" || c.Customer != nil {
+		return json.Marshal(c.Customer)
+	}
+	if c.typ == "UnknownOptional" || c.UnknownOptional != nil {
+		return json.Marshal(c.UnknownOptional)
 	}
 	return nil, fmt.Errorf("type %T does not include a non-empty union type", c)
 }
 
-type CustomerUnitCapScheduleInputVisitor interface {
-	VisitCustomerUnitCapScheduleInputAnchorDay(*CustomerUnitCapScheduleInputAnchorDay) error
-	VisitCustomerUnitCapScheduleInputOne(*CustomerUnitCapScheduleInputOne) error
+type CustomerParentVisitor interface {
+	VisitString(string) error
+	VisitCustomer(*Customer) error
+	VisitUnknownOptional(interface{}) error
 }
 
-func (c *CustomerUnitCapScheduleInput) Accept(visitor CustomerUnitCapScheduleInputVisitor) error {
-	if c.typ == "CustomerUnitCapScheduleInputAnchorDay" || c.CustomerUnitCapScheduleInputAnchorDay != nil {
-		return visitor.VisitCustomerUnitCapScheduleInputAnchorDay(c.CustomerUnitCapScheduleInputAnchorDay)
+func (c *CustomerParent) Accept(visitor CustomerParentVisitor) error {
+	if c.typ == "String" || c.String != "" {
+		return visitor.VisitString(c.String)
 	}
-	if c.typ == "CustomerUnitCapScheduleInputOne" || c.CustomerUnitCapScheduleInputOne != nil {
-		return visitor.VisitCustomerUnitCapScheduleInputOne(c.CustomerUnitCapScheduleInputOne)
+	if c.typ == "Customer" || c.Customer != nil {
+		return visitor.VisitCustomer(c.Customer)
+	}
+	if c.typ == "UnknownOptional" || c.UnknownOptional != nil {
+		return visitor.VisitUnknownOptional(c.UnknownOptional)
 	}
 	return fmt.Errorf("type %T does not include a non-empty union type", c)
 }
 
-type CustomerUnitCapScheduleInputAnchorDay struct {
-	Type CustomerUnitCapScheduleInputAnchorDayType `json:"type" url:"type"`
-	// UTC day of month, clamped to the last day in shorter months.
-	AnchorDay int `json:"anchorDay" url:"anchorDay"`
+// `none`: taxed as usual. `exempt`: invoices carry no tax, and the tax provider is told the customer is exempt. `reverse`: reverse charge, for a business customer that accounts for VAT itself; the customer's VAT number is sent to the tax provider, which applies reverse charge where the rules allow, and the customer needs a VAT entry in `taxIds`. GST reverse charge is not supported yet. A change applies to invoices issued afterwards. More values may be added.
+type CustomerTaxExemptStatus string
+
+const (
+	CustomerTaxExemptStatusNone    CustomerTaxExemptStatus = "none"
+	CustomerTaxExemptStatusExempt  CustomerTaxExemptStatus = "exempt"
+	CustomerTaxExemptStatusReverse CustomerTaxExemptStatus = "reverse"
+)
+
+func NewCustomerTaxExemptStatusFromString(s string) (CustomerTaxExemptStatus, error) {
+	switch s {
+	case "none":
+		return CustomerTaxExemptStatusNone, nil
+	case "exempt":
+		return CustomerTaxExemptStatusExempt, nil
+	case "reverse":
+		return CustomerTaxExemptStatusReverse, nil
+	}
+	var t CustomerTaxExemptStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (c CustomerTaxExemptStatus) Ptr() *CustomerTaxExemptStatus {
+	return &c
+}
+
+// A tax ID shown on the customer's invoices.
+type CustomerTaxID struct {
+	// The kind of tax ID, e.g. `euVat`, `gbVat` or `usEin`.
+	Type CustomerTaxIDType `json:"type" url:"type"`
+	// The ID as the tax authority issued it.
+	Value string `json:"value" url:"value"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (c *CustomerUnitCapScheduleInputAnchorDay) GetType() CustomerUnitCapScheduleInputAnchorDayType {
+func (c *CustomerTaxID) GetType() CustomerTaxIDType {
 	if c == nil {
 		return ""
 	}
 	return c.Type
 }
 
-func (c *CustomerUnitCapScheduleInputAnchorDay) GetAnchorDay() int {
+func (c *CustomerTaxID) GetValue() string {
 	if c == nil {
-		return 0
+		return ""
 	}
-	return c.AnchorDay
+	return c.Value
 }
 
-func (c *CustomerUnitCapScheduleInputAnchorDay) GetExtraProperties() map[string]interface{} {
+func (c *CustomerTaxID) GetExtraProperties() map[string]interface{} {
 	return c.extraProperties
 }
 
-func (c *CustomerUnitCapScheduleInputAnchorDay) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitCapScheduleInputAnchorDay
+func (c *CustomerTaxID) UnmarshalJSON(data []byte) error {
+	type unmarshaler CustomerTaxID
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*c = CustomerUnitCapScheduleInputAnchorDay(value)
+	*c = CustomerTaxID(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *c)
 	if err != nil {
 		return err
@@ -4788,7 +699,7 @@ func (c *CustomerUnitCapScheduleInputAnchorDay) UnmarshalJSON(data []byte) error
 	return nil
 }
 
-func (c *CustomerUnitCapScheduleInputAnchorDay) String() string {
+func (c *CustomerTaxID) String() string {
 	if len(c.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
 			return value
@@ -4800,50 +711,42 @@ func (c *CustomerUnitCapScheduleInputAnchorDay) String() string {
 	return fmt.Sprintf("%#v", c)
 }
 
-type CustomerUnitCapScheduleInputAnchorDayType string
-
-const (
-	CustomerUnitCapScheduleInputAnchorDayTypeAnchored CustomerUnitCapScheduleInputAnchorDayType = "ANCHORED"
-)
-
-func NewCustomerUnitCapScheduleInputAnchorDayTypeFromString(s string) (CustomerUnitCapScheduleInputAnchorDayType, error) {
-	switch s {
-	case "ANCHORED":
-		return CustomerUnitCapScheduleInputAnchorDayTypeAnchored, nil
-	}
-	var t CustomerUnitCapScheduleInputAnchorDayType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerUnitCapScheduleInputAnchorDayType) Ptr() *CustomerUnitCapScheduleInputAnchorDayType {
-	return &c
-}
-
-type CustomerUnitCapScheduleInputOne struct {
-	Type CustomerUnitCapScheduleInputOneType `json:"type" url:"type"`
+// A tax ID shown on the customer's invoices.
+type CustomerTaxIDStored struct {
+	// The kind of tax ID, e.g. `euVat`, `gbVat` or `usEin`.
+	Type CustomerTaxIDStoredType `json:"type" url:"type"`
+	// The ID as the tax authority issued it.
+	Value string `json:"value" url:"value"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (c *CustomerUnitCapScheduleInputOne) GetType() CustomerUnitCapScheduleInputOneType {
+func (c *CustomerTaxIDStored) GetType() CustomerTaxIDStoredType {
 	if c == nil {
 		return ""
 	}
 	return c.Type
 }
 
-func (c *CustomerUnitCapScheduleInputOne) GetExtraProperties() map[string]interface{} {
+func (c *CustomerTaxIDStored) GetValue() string {
+	if c == nil {
+		return ""
+	}
+	return c.Value
+}
+
+func (c *CustomerTaxIDStored) GetExtraProperties() map[string]interface{} {
 	return c.extraProperties
 }
 
-func (c *CustomerUnitCapScheduleInputOne) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitCapScheduleInputOne
+func (c *CustomerTaxIDStored) UnmarshalJSON(data []byte) error {
+	type unmarshaler CustomerTaxIDStored
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*c = CustomerUnitCapScheduleInputOne(value)
+	*c = CustomerTaxIDStored(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *c)
 	if err != nil {
 		return err
@@ -4853,7 +756,7 @@ func (c *CustomerUnitCapScheduleInputOne) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (c *CustomerUnitCapScheduleInputOne) String() string {
+func (c *CustomerTaxIDStored) String() string {
 	if len(c.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
 			return value
@@ -4865,1366 +768,172 @@ func (c *CustomerUnitCapScheduleInputOne) String() string {
 	return fmt.Sprintf("%#v", c)
 }
 
-type CustomerUnitCapScheduleInputOneType string
+// The kind of tax ID, e.g. `euVat`, `gbVat` or `usEin`.
+type CustomerTaxIDStoredType string
 
 const (
-	CustomerUnitCapScheduleInputOneTypeCalendar CustomerUnitCapScheduleInputOneType = "CALENDAR"
+	CustomerTaxIDStoredTypeAuAbn  CustomerTaxIDStoredType = "auAbn"
+	CustomerTaxIDStoredTypeBrCnpj CustomerTaxIDStoredType = "brCnpj"
+	CustomerTaxIDStoredTypeCaBn   CustomerTaxIDStoredType = "caBn"
+	CustomerTaxIDStoredTypeChVat  CustomerTaxIDStoredType = "chVat"
+	CustomerTaxIDStoredTypeEuVat  CustomerTaxIDStoredType = "euVat"
+	CustomerTaxIDStoredTypeGbVat  CustomerTaxIDStoredType = "gbVat"
+	CustomerTaxIDStoredTypeInGst  CustomerTaxIDStoredType = "inGst"
+	CustomerTaxIDStoredTypeJpCn   CustomerTaxIDStoredType = "jpCn"
+	CustomerTaxIDStoredTypeMxRfc  CustomerTaxIDStoredType = "mxRfc"
+	CustomerTaxIDStoredTypeNoVat  CustomerTaxIDStoredType = "noVat"
+	CustomerTaxIDStoredTypeNzGst  CustomerTaxIDStoredType = "nzGst"
+	CustomerTaxIDStoredTypeSgGst  CustomerTaxIDStoredType = "sgGst"
+	CustomerTaxIDStoredTypeUsEin  CustomerTaxIDStoredType = "usEin"
 )
 
-func NewCustomerUnitCapScheduleInputOneTypeFromString(s string) (CustomerUnitCapScheduleInputOneType, error) {
+func NewCustomerTaxIDStoredTypeFromString(s string) (CustomerTaxIDStoredType, error) {
 	switch s {
-	case "CALENDAR":
-		return CustomerUnitCapScheduleInputOneTypeCalendar, nil
+	case "auAbn":
+		return CustomerTaxIDStoredTypeAuAbn, nil
+	case "brCnpj":
+		return CustomerTaxIDStoredTypeBrCnpj, nil
+	case "caBn":
+		return CustomerTaxIDStoredTypeCaBn, nil
+	case "chVat":
+		return CustomerTaxIDStoredTypeChVat, nil
+	case "euVat":
+		return CustomerTaxIDStoredTypeEuVat, nil
+	case "gbVat":
+		return CustomerTaxIDStoredTypeGbVat, nil
+	case "inGst":
+		return CustomerTaxIDStoredTypeInGst, nil
+	case "jpCn":
+		return CustomerTaxIDStoredTypeJpCn, nil
+	case "mxRfc":
+		return CustomerTaxIDStoredTypeMxRfc, nil
+	case "noVat":
+		return CustomerTaxIDStoredTypeNoVat, nil
+	case "nzGst":
+		return CustomerTaxIDStoredTypeNzGst, nil
+	case "sgGst":
+		return CustomerTaxIDStoredTypeSgGst, nil
+	case "usEin":
+		return CustomerTaxIDStoredTypeUsEin, nil
 	}
-	var t CustomerUnitCapScheduleInputOneType
+	var t CustomerTaxIDStoredType
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (c CustomerUnitCapScheduleInputOneType) Ptr() *CustomerUnitCapScheduleInputOneType {
+func (c CustomerTaxIDStoredType) Ptr() *CustomerTaxIDStoredType {
 	return &c
 }
 
-type CustomerUnitCapSet struct {
-	// The cap, in credits of the currency, per period. Must be positive.
-	Amount float64 `json:"amount" url:"amount"`
-	// Monthly UTC periods, with boundaries defined by `schedule`.
-	Frequency *CustomerUnitCapSetFrequency  `json:"frequency,omitempty" url:"frequency,omitempty"`
-	Schedule  *CustomerUnitCapScheduleInput `json:"schedule,omitempty" url:"schedule,omitempty"`
-	// The credits currency to cap. Omit it only when the organization has exactly one credits currency, which is then used; otherwise it is required.
-	CreditsCurrencyID *string `json:"creditsCurrencyId,omitempty" url:"creditsCurrencyId,omitempty"`
-	// ISO 8601 timestamp. When the cap starts applying, independently of its schedule. Defaults to now. Spend earlier in the schedule’s current period still counts.
-	EffectiveFrom *time.Time `json:"effectiveFrom,omitempty" url:"effectiveFrom,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCapSet) GetAmount() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Amount
-}
-
-func (c *CustomerUnitCapSet) GetFrequency() *CustomerUnitCapSetFrequency {
-	if c == nil {
-		return nil
-	}
-	return c.Frequency
-}
-
-func (c *CustomerUnitCapSet) GetSchedule() *CustomerUnitCapScheduleInput {
-	if c == nil {
-		return nil
-	}
-	return c.Schedule
-}
-
-func (c *CustomerUnitCapSet) GetCreditsCurrencyID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CreditsCurrencyID
-}
-
-func (c *CustomerUnitCapSet) GetEffectiveFrom() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.EffectiveFrom
-}
-
-func (c *CustomerUnitCapSet) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCapSet) UnmarshalJSON(data []byte) error {
-	type embed CustomerUnitCapSet
-	var unmarshaler = struct {
-		embed
-		EffectiveFrom *internal.DateTime `json:"effectiveFrom,omitempty"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerUnitCapSet(unmarshaler.embed)
-	c.EffectiveFrom = unmarshaler.EffectiveFrom.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCapSet) MarshalJSON() ([]byte, error) {
-	type embed CustomerUnitCapSet
-	var marshaler = struct {
-		embed
-		EffectiveFrom *internal.DateTime `json:"effectiveFrom,omitempty"`
-	}{
-		embed:         embed(*c),
-		EffectiveFrom: internal.NewOptionalDateTime(c.EffectiveFrom),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerUnitCapSet) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// Monthly UTC periods, with boundaries defined by `schedule`.
-type CustomerUnitCapSetFrequency string
+// The kind of tax ID, e.g. `euVat`, `gbVat` or `usEin`.
+type CustomerTaxIDType string
 
 const (
-	CustomerUnitCapSetFrequencyMonthly CustomerUnitCapSetFrequency = "MONTHLY"
+	CustomerTaxIDTypeAuAbn  CustomerTaxIDType = "auAbn"
+	CustomerTaxIDTypeBrCnpj CustomerTaxIDType = "brCnpj"
+	CustomerTaxIDTypeCaBn   CustomerTaxIDType = "caBn"
+	CustomerTaxIDTypeChVat  CustomerTaxIDType = "chVat"
+	CustomerTaxIDTypeEuVat  CustomerTaxIDType = "euVat"
+	CustomerTaxIDTypeGbVat  CustomerTaxIDType = "gbVat"
+	CustomerTaxIDTypeInGst  CustomerTaxIDType = "inGst"
+	CustomerTaxIDTypeJpCn   CustomerTaxIDType = "jpCn"
+	CustomerTaxIDTypeMxRfc  CustomerTaxIDType = "mxRfc"
+	CustomerTaxIDTypeNoVat  CustomerTaxIDType = "noVat"
+	CustomerTaxIDTypeNzGst  CustomerTaxIDType = "nzGst"
+	CustomerTaxIDTypeSgGst  CustomerTaxIDType = "sgGst"
+	CustomerTaxIDTypeUsEin  CustomerTaxIDType = "usEin"
 )
 
-func NewCustomerUnitCapSetFrequencyFromString(s string) (CustomerUnitCapSetFrequency, error) {
+func NewCustomerTaxIDTypeFromString(s string) (CustomerTaxIDType, error) {
 	switch s {
-	case "MONTHLY":
-		return CustomerUnitCapSetFrequencyMonthly, nil
+	case "auAbn":
+		return CustomerTaxIDTypeAuAbn, nil
+	case "brCnpj":
+		return CustomerTaxIDTypeBrCnpj, nil
+	case "caBn":
+		return CustomerTaxIDTypeCaBn, nil
+	case "chVat":
+		return CustomerTaxIDTypeChVat, nil
+	case "euVat":
+		return CustomerTaxIDTypeEuVat, nil
+	case "gbVat":
+		return CustomerTaxIDTypeGbVat, nil
+	case "inGst":
+		return CustomerTaxIDTypeInGst, nil
+	case "jpCn":
+		return CustomerTaxIDTypeJpCn, nil
+	case "mxRfc":
+		return CustomerTaxIDTypeMxRfc, nil
+	case "noVat":
+		return CustomerTaxIDTypeNoVat, nil
+	case "nzGst":
+		return CustomerTaxIDTypeNzGst, nil
+	case "sgGst":
+		return CustomerTaxIDTypeSgGst, nil
+	case "usEin":
+		return CustomerTaxIDTypeUsEin, nil
 	}
-	var t CustomerUnitCapSetFrequency
+	var t CustomerTaxIDType
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (c CustomerUnitCapSetFrequency) Ptr() *CustomerUnitCapSetFrequency {
+func (c CustomerTaxIDType) Ptr() *CustomerTaxIDType {
 	return &c
 }
 
-type CustomerUnitCapSetResponse struct {
-	// Your own id for the unit (its `externalId`), the identifier the unit and cap routes take.
-	ExternalCustomerUnitID string `json:"externalCustomerUnitId" url:"externalCustomerUnitId"`
-	// The Paid display id of the customer the unit belongs to.
-	CustomerID string `json:"customerId" url:"customerId"`
-	// The credits currency the cap was set on: the requested `creditsCurrencyId`, or the organization's only credits currency when it was omitted.
-	CreditsCurrencyID string `json:"creditsCurrencyId" url:"creditsCurrencyId"`
-	// Whether this save created a policy version. False when the effective timeline was already identical.
-	Changed       bool                          `json:"changed" url:"changed"`
-	Policy        *CustomerUnitCapSavedPolicy   `json:"policy" url:"policy"`
-	CurrentPeriod *CustomerUnitCapCurrentPeriod `json:"currentPeriod,omitempty" url:"currentPeriod,omitempty"`
+// One condition on a field of the customers searched.
+type SearchCustomersCondition struct {
+	// The field to compare, with the operators it takes:
+	// - `name` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The customer's `name`. Every operator ignores case.
+	// - `legalName` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The customer's `legalName`. Every operator ignores case. A customer whose `legalName` is null has none.
+	// - `email` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The billing `email`. Every operator ignores case; `eq` and `in` match as the list's filter does. A customer with no email has none.
+	// - `externalId` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): Your `externalId` for the customer. Every operator ignores case; `eq` and `in` match as the list's filter does. Aliases aren't matched. A customer whose `externalId` is null has none.
+	// - `parent` (`eq`, `ne`, `in`, `notIn`): The parent customer: its `cus_` ID, your `externalId` or one of its aliases, as the list's filter takes it. A value that names nothing is refused with `reference_not_found` before the search runs. A customer with no parent has none.
+	// - `segments` (`eq`, `in`): The customer's `segments`: `eq` matches customers in the segment named, `in` customers in any of those listed. A value is a segment's key or its `seg_` ID, as the list's `segment` filter takes it (a value starting `seg_` is tried as an ID first). A value that names nothing is refused with `reference_not_found` before the search runs. An archived segment has no customers, so it matches none. A customer in no segment matches no condition. A search naming `segments` needs `Paid-Beta: segments=v1` as well as `customers=v1`, as the list's `segment` filter does, and can name at most 1,000 different values.
+	// - `createdAt` (`gt`, `gte`, `lt`, `lte`): When the customer was created.
+	// - `updatedAt` (`gt`, `gte`, `lt`, `lte`): When the customer was last changed.
+	// - `metadata.<key>` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The value stored under `<key>` in the object's `metadata`, everything after `metadata.` taken whole as the key (dots included, up to 255 characters, no NUL). Only a value stored as a string counts: a number or boolean saved through the legacy API has no value for search, even where the object returns it as a string. `eq`, `ne`, `in` and `notIn` compare exactly, case included.
+	Field string `json:"field" url:"field"`
+	// How to compare. `eq` and `ne` take one value, `in` and `notIn` a list. `gt`, `gte`, `lt` and `lte` compare a number or a timestamp with one value. `startsWith` matches the start of a text field's value and `contains` any part of it, both ignoring case, with one value; `contains` needs at least 3 characters. Each field takes only the operators listed against it. A field with no value (null on the object returned) matches no condition, `ne` and `notIn` included.
+	Op SearchCustomersConditionOp `json:"op" url:"op"`
+	// The values to compare with, as strings, 1 to 100 of 1 to 500 characters each, without the NUL character; exactly one for every operator but `in` and `notIn`. An amount is an optional `-` and 1 to 18 digits of minor units (`"100000"`), a timestamp ISO 8601 UTC ending in `Z` with at most 3 fractional-second digits, a boolean `"true"` or `"false"`, a currency a lowercase ISO 4217 code.
+	Values []string `json:"values" url:"values"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (c *CustomerUnitCapSetResponse) GetExternalCustomerUnitID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ExternalCustomerUnitID
-}
-
-func (c *CustomerUnitCapSetResponse) GetCustomerID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CustomerID
-}
-
-func (c *CustomerUnitCapSetResponse) GetCreditsCurrencyID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CreditsCurrencyID
-}
-
-func (c *CustomerUnitCapSetResponse) GetChanged() bool {
-	if c == nil {
-		return false
-	}
-	return c.Changed
-}
-
-func (c *CustomerUnitCapSetResponse) GetPolicy() *CustomerUnitCapSavedPolicy {
-	if c == nil {
-		return nil
-	}
-	return c.Policy
-}
-
-func (c *CustomerUnitCapSetResponse) GetCurrentPeriod() *CustomerUnitCapCurrentPeriod {
-	if c == nil {
-		return nil
-	}
-	return c.CurrentPeriod
-}
-
-func (c *CustomerUnitCapSetResponse) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCapSetResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitCapSetResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerUnitCapSetResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCapSetResponse) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerUnitCreate struct {
-	// Your own id for the unit: required, immutable, at most 255 characters, and unique within the organization: no other customer's unit id, external id or alias may be the same, ignoring letter case. Every unit route addresses the unit by it (percent-encode it in the path), and so do signals (`customerUnit.externalCustomerUnitId`). Cannot be `.` or `..`.
-	ExternalID string `json:"externalId" url:"externalId"`
-	// Display name (defaults to the external ID).
-	Name *string `json:"name,omitempty" url:"name,omitempty"`
-	// Your structural vocabulary for the unit (`department`, `tenant`, `team`, ...). Free text; filterable; Paid never branches on it.
-	ExternalType *string `json:"externalType,omitempty" url:"externalType,omitempty"`
-	// Your external ID of the parent unit; omit it to create the root unit.
-	ParentExternalID *string `json:"parentExternalId,omitempty" url:"parentExternalId,omitempty"`
-	// Freeform JSON for your own use.
-	Metadata map[string]interface{} `json:"metadata,omitempty" url:"metadata,omitempty"`
-	// `false` makes the unit non-billable, together with every unit under it (a dev or QA environment, say). Defaults to `true`. The root unit is always billable (`409 ROOT_UNIT_ALWAYS_BILLABLE`): a customer that should never be billed simply has no order. Sending `false` needs non-billable units enabled for your organization (`403 FEATURE_NOT_ENABLED` otherwise). Usage on a non-billable unit is still recorded but not billed: it burns no credits, adds nothing to invoices or overage, and counts toward no cap, on a price whose usage comes from a meter (read from your events when the invoice closes) too. A meter's derived signal, and a correlation-window meter's window, follow the source event they take their unit from (the window's closing event, else its opening event): they are not billed when that event was not. Usage is still billed when it is sent with a customer API key, and on cost-plus pricing, which bills from costs that carry no unit. Only signals sent to `/api/v2/signals` that resolve to an active unit, by its key or through an alias on it, can be non-billable, and a change applies to signals received afterwards.
-	Billable *bool `json:"billable,omitempty" url:"billable,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCreate) GetExternalID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ExternalID
-}
-
-func (c *CustomerUnitCreate) GetName() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Name
-}
-
-func (c *CustomerUnitCreate) GetExternalType() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ExternalType
-}
-
-func (c *CustomerUnitCreate) GetParentExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ParentExternalID
-}
-
-func (c *CustomerUnitCreate) GetMetadata() map[string]interface{} {
-	if c == nil {
-		return nil
-	}
-	return c.Metadata
-}
-
-func (c *CustomerUnitCreate) GetBillable() *bool {
-	if c == nil {
-		return nil
-	}
-	return c.Billable
-}
-
-func (c *CustomerUnitCreate) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCreate) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitCreate
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerUnitCreate(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCreate) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerUnitCreatedUnderParent struct {
-	// Your own id for the unit, unique within the customer; the identifier every unit route takes.
-	ExternalID string `json:"externalId" url:"externalId"`
-	// Paid's id of the customer the unit belongs to (`cus_…`). `null` only for a legacy customer that has no Paid id; `customerExternalId` still names it.
-	CustomerID *string `json:"customerId,omitempty" url:"customerId,omitempty"`
-	// Your external id of that customer, when it has one.
-	CustomerExternalID *string `json:"customerExternalId,omitempty" url:"customerExternalId,omitempty"`
-	// Display name. Never used to address the unit.
-	Name string `json:"name" url:"name"`
-	// Your structural vocabulary for the unit.
-	ExternalType *string `json:"externalType,omitempty" url:"externalType,omitempty"`
-	// ACTIVE, or DELETED after a soft delete (one-way).
-	Status CustomerUnitCreatedUnderParentStatus `json:"status" url:"status"`
-	// `externalId` of the parent unit; `null` only on the customer's root unit.
-	ParentExternalID *string `json:"parentExternalId,omitempty" url:"parentExternalId,omitempty"`
-	// Whether this unit is the customer's root: the one unit without a parent. Derived from the missing parent, not stored. At most one active root per customer; the root cannot be moved, and once deleted a new root can be created.
-	IsRoot bool `json:"isRoot" url:"isRoot"`
-	// The unit's own setting, as last created or updated: `false` marks it, and every unit under it, non-billable. Always `true` on the root. `effectiveBillable` says whether the unit is billable once its ancestors are counted. Usage on a non-billable unit is still recorded but not billed: it burns no credits, adds nothing to invoices or overage, and counts toward no cap, on a price whose usage comes from a meter (read from your events when the invoice closes) too. A meter's derived signal, and a correlation-window meter's window, follow the source event they take their unit from (the window's closing event, else its opening event): they are not billed when that event was not. Usage is still billed when it is sent with a customer API key, and on cost-plus pricing, which bills from costs that carry no unit. Only signals sent to `/api/v2/signals` that resolve to an active unit, by its key or through an alias on it, can be non-billable, and a change applies to signals received afterwards.
-	Billable bool `json:"billable" url:"billable"`
-	// Read-only. Whether the unit is billable in effect: `false` when the unit or any unit above it has `billable: false`. A unit cannot make itself billable under a non-billable ancestor, and moving a unit under one makes it non-billable.
-	EffectiveBillable bool                   `json:"effectiveBillable" url:"effectiveBillable"`
-	Metadata          map[string]interface{} `json:"metadata,omitempty" url:"metadata,omitempty"`
-	CreatedAt         time.Time              `json:"createdAt" url:"createdAt"`
-	UpdatedAt         time.Time              `json:"updatedAt" url:"updatedAt"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetExternalID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ExternalID
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetCustomerID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerID
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetCustomerExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerExternalID
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetExternalType() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ExternalType
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetStatus() CustomerUnitCreatedUnderParentStatus {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetParentExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ParentExternalID
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetIsRoot() bool {
-	if c == nil {
-		return false
-	}
-	return c.IsRoot
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetBillable() bool {
-	if c == nil {
-		return false
-	}
-	return c.Billable
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetEffectiveBillable() bool {
-	if c == nil {
-		return false
-	}
-	return c.EffectiveBillable
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetMetadata() map[string]interface{} {
-	if c == nil {
-		return nil
-	}
-	return c.Metadata
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetUpdatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.UpdatedAt
-}
-
-func (c *CustomerUnitCreatedUnderParent) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCreatedUnderParent) UnmarshalJSON(data []byte) error {
-	type embed CustomerUnitCreatedUnderParent
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerUnitCreatedUnderParent(unmarshaler.embed)
-	c.CreatedAt = unmarshaler.CreatedAt.Time()
-	c.UpdatedAt = unmarshaler.UpdatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCreatedUnderParent) MarshalJSON() ([]byte, error) {
-	type embed CustomerUnitCreatedUnderParent
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed:     embed(*c),
-		CreatedAt: internal.NewDateTime(c.CreatedAt),
-		UpdatedAt: internal.NewDateTime(c.UpdatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerUnitCreatedUnderParent) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// ACTIVE, or DELETED after a soft delete (one-way).
-type CustomerUnitCreatedUnderParentStatus string
-
-const (
-	CustomerUnitCreatedUnderParentStatusActive  CustomerUnitCreatedUnderParentStatus = "ACTIVE"
-	CustomerUnitCreatedUnderParentStatusDeleted CustomerUnitCreatedUnderParentStatus = "DELETED"
-)
-
-func NewCustomerUnitCreatedUnderParentStatusFromString(s string) (CustomerUnitCreatedUnderParentStatus, error) {
-	switch s {
-	case "ACTIVE":
-		return CustomerUnitCreatedUnderParentStatusActive, nil
-	case "DELETED":
-		return CustomerUnitCreatedUnderParentStatusDeleted, nil
-	}
-	var t CustomerUnitCreatedUnderParentStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerUnitCreatedUnderParentStatus) Ptr() *CustomerUnitCreatedUnderParentStatus {
-	return &c
-}
-
-type CustomerUnitListResponse struct {
-	// Flat list ordered by creation time; assemble the tree client-side from `parentExternalId` (`null` on the root).
-	Data       []*CustomerUnit `json:"data" url:"data"`
-	Pagination *Pagination     `json:"pagination" url:"pagination"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitListResponse) GetData() []*CustomerUnit {
-	if c == nil {
-		return nil
-	}
-	return c.Data
-}
-
-func (c *CustomerUnitListResponse) GetPagination() *Pagination {
-	if c == nil {
-		return nil
-	}
-	return c.Pagination
-}
-
-func (c *CustomerUnitListResponse) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitListResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerUnitListResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitListResponse) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerUnitSpendResponse struct {
-	// Your own id for the unit (its `externalId`), the identifier the unit and cap routes take.
-	ExternalCustomerUnitID string `json:"externalCustomerUnitId" url:"externalCustomerUnitId"`
-	// The Paid display id of the customer the unit belongs to.
-	CustomerID string `json:"customerId" url:"customerId"`
-	// The credits currency this response is about: the requested `creditsCurrencyId`, or the organization's only credits currency when it was omitted.
-	CreditsCurrencyID string                   `json:"creditsCurrencyId" url:"creditsCurrencyId"`
-	Window            *CustomerUnitSpendWindow `json:"window" url:"window"`
-	// Credits of this currency spent by this unit and every unit beneath it during the window, net of reversals. Counted whether or not the unit has a cap. JSON number; exact within ±2^53.
-	Spent float64 `json:"spent" url:"spent"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitSpendResponse) GetExternalCustomerUnitID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ExternalCustomerUnitID
-}
-
-func (c *CustomerUnitSpendResponse) GetCustomerID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CustomerID
-}
-
-func (c *CustomerUnitSpendResponse) GetCreditsCurrencyID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CreditsCurrencyID
-}
-
-func (c *CustomerUnitSpendResponse) GetWindow() *CustomerUnitSpendWindow {
-	if c == nil {
-		return nil
-	}
-	return c.Window
-}
-
-func (c *CustomerUnitSpendResponse) GetSpent() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Spent
-}
-
-func (c *CustomerUnitSpendResponse) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitSpendResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitSpendResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerUnitSpendResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitSpendResponse) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// The window `spent` covers: the one requested, or the current calendar month (UTC) when none was given.
-type CustomerUnitSpendWindow struct {
-	// Inclusive start of the window, UTC.
-	Start time.Time `json:"start" url:"start"`
-	// Exclusive end of the window, UTC.
-	End time.Time `json:"end" url:"end"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitSpendWindow) GetStart() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.Start
-}
-
-func (c *CustomerUnitSpendWindow) GetEnd() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.End
-}
-
-func (c *CustomerUnitSpendWindow) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitSpendWindow) UnmarshalJSON(data []byte) error {
-	type embed CustomerUnitSpendWindow
-	var unmarshaler = struct {
-		embed
-		Start *internal.DateTime `json:"start"`
-		End   *internal.DateTime `json:"end"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerUnitSpendWindow(unmarshaler.embed)
-	c.Start = unmarshaler.Start.Time()
-	c.End = unmarshaler.End.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitSpendWindow) MarshalJSON() ([]byte, error) {
-	type embed CustomerUnitSpendWindow
-	var marshaler = struct {
-		embed
-		Start *internal.DateTime `json:"start"`
-		End   *internal.DateTime `json:"end"`
-	}{
-		embed: embed(*c),
-		Start: internal.NewDateTime(c.Start),
-		End:   internal.NewDateTime(c.End),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerUnitSpendWindow) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// ACTIVE, or DELETED after a soft delete (one-way).
-type CustomerUnitStatus string
-
-const (
-	CustomerUnitStatusActive  CustomerUnitStatus = "ACTIVE"
-	CustomerUnitStatusDeleted CustomerUnitStatus = "DELETED"
-)
-
-func NewCustomerUnitStatusFromString(s string) (CustomerUnitStatus, error) {
-	switch s {
-	case "ACTIVE":
-		return CustomerUnitStatusActive, nil
-	case "DELETED":
-		return CustomerUnitStatusDeleted, nil
-	}
-	var t CustomerUnitStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerUnitStatus) Ptr() *CustomerUnitStatus {
-	return &c
-}
-
-type CustomerUnitUpdate struct {
-	// Display name. Never used to address the unit.
-	Name *string `json:"name,omitempty" url:"name,omitempty"`
-	// Your structural vocabulary for the unit (`department`, `tenant`, `team`, ...). Free text; filterable; Paid never branches on it.
-	ExternalType *string `json:"externalType,omitempty" url:"externalType,omitempty"`
-	// Your external ID of the new parent unit; moves the unit and its subtree.
-	ParentExternalID *string `json:"parentExternalId,omitempty" url:"parentExternalId,omitempty"`
-	// Freeform JSON for your own use.
-	Metadata map[string]interface{} `json:"metadata,omitempty" url:"metadata,omitempty"`
-	// Flips the unit's own setting either way. Under a non-billable ancestor the unit stays non-billable in effect (`effectiveBillable`) whatever its own value. Refused on the root unit, which is always billable (`409 ROOT_UNIT_ALWAYS_BILLABLE`). Sending `false` needs non-billable units enabled for your organization (`403 FEATURE_NOT_ENABLED` otherwise). Usage on a non-billable unit is still recorded but not billed: it burns no credits, adds nothing to invoices or overage, and counts toward no cap, on a price whose usage comes from a meter (read from your events when the invoice closes) too. A meter's derived signal, and a correlation-window meter's window, follow the source event they take their unit from (the window's closing event, else its opening event): they are not billed when that event was not. Usage is still billed when it is sent with a customer API key, and on cost-plus pricing, which bills from costs that carry no unit. Only signals sent to `/api/v2/signals` that resolve to an active unit, by its key or through an alias on it, can be non-billable, and a change applies to signals received afterwards.
-	Billable *bool `json:"billable,omitempty" url:"billable,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitUpdate) GetName() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Name
-}
-
-func (c *CustomerUnitUpdate) GetExternalType() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ExternalType
-}
-
-func (c *CustomerUnitUpdate) GetParentExternalID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ParentExternalID
-}
-
-func (c *CustomerUnitUpdate) GetMetadata() map[string]interface{} {
-	if c == nil {
-		return nil
-	}
-	return c.Metadata
-}
-
-func (c *CustomerUnitUpdate) GetBillable() *bool {
-	if c == nil {
-		return nil
-	}
-	return c.Billable
-}
-
-func (c *CustomerUnitUpdate) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitUpdate) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitUpdate
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerUnitUpdate(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitUpdate) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerUser struct {
-	ID                 string                 `json:"id" url:"id"`
-	ExternalID         string                 `json:"externalId" url:"externalId"`
-	CustomerExternalID string                 `json:"customerExternalId" url:"customerExternalId"`
-	Name               *string                `json:"name,omitempty" url:"name,omitempty"`
-	Email              *string                `json:"email,omitempty" url:"email,omitempty"`
-	Metadata           map[string]interface{} `json:"metadata,omitempty" url:"metadata,omitempty"`
-	Status             CustomerUserStatus     `json:"status" url:"status"`
-	Created            bool                   `json:"created" url:"created"`
-	CreatedAt          time.Time              `json:"createdAt" url:"createdAt"`
-	UpdatedAt          time.Time              `json:"updatedAt" url:"updatedAt"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUser) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CustomerUser) GetExternalID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ExternalID
-}
-
-func (c *CustomerUser) GetCustomerExternalID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CustomerExternalID
-}
-
-func (c *CustomerUser) GetName() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Name
-}
-
-func (c *CustomerUser) GetEmail() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Email
-}
-
-func (c *CustomerUser) GetMetadata() map[string]interface{} {
-	if c == nil {
-		return nil
-	}
-	return c.Metadata
-}
-
-func (c *CustomerUser) GetStatus() CustomerUserStatus {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *CustomerUser) GetCreated() bool {
-	if c == nil {
-		return false
-	}
-	return c.Created
-}
-
-func (c *CustomerUser) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomerUser) GetUpdatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.UpdatedAt
-}
-
-func (c *CustomerUser) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUser) UnmarshalJSON(data []byte) error {
-	type embed CustomerUser
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CustomerUser(unmarshaler.embed)
-	c.CreatedAt = unmarshaler.CreatedAt.Time()
-	c.UpdatedAt = unmarshaler.UpdatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUser) MarshalJSON() ([]byte, error) {
-	type embed CustomerUser
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed:     embed(*c),
-		CreatedAt: internal.NewDateTime(c.CreatedAt),
-		UpdatedAt: internal.NewDateTime(c.UpdatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (c *CustomerUser) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerUserStatus string
-
-const (
-	CustomerUserStatusActive      CustomerUserStatus = "active"
-	CustomerUserStatusDeactivated CustomerUserStatus = "deactivated"
-)
-
-func NewCustomerUserStatusFromString(s string) (CustomerUserStatus, error) {
-	switch s {
-	case "active":
-		return CustomerUserStatusActive, nil
-	case "deactivated":
-		return CustomerUserStatusDeactivated, nil
-	}
-	var t CustomerUserStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomerUserStatus) Ptr() *CustomerUserStatus {
-	return &c
-}
-
-type GrantCustomerCreditsResponse struct {
-	// True when this request created a new grant. False when an earlier request with the same idempotencyKey already created it.
-	Created        bool                 `json:"created" url:"created"`
-	Customer       *CreditGrantCustomer `json:"customer" url:"customer"`
-	CreditCurrency *CreditGrantCurrency `json:"creditCurrency" url:"creditCurrency"`
-	Grant          *CreditGrantResult   `json:"grant" url:"grant"`
-	CreatedAt      time.Time            `json:"createdAt" url:"createdAt"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (g *GrantCustomerCreditsResponse) GetCreated() bool {
-	if g == nil {
-		return false
-	}
-	return g.Created
-}
-
-func (g *GrantCustomerCreditsResponse) GetCustomer() *CreditGrantCustomer {
-	if g == nil {
-		return nil
-	}
-	return g.Customer
-}
-
-func (g *GrantCustomerCreditsResponse) GetCreditCurrency() *CreditGrantCurrency {
-	if g == nil {
-		return nil
-	}
-	return g.CreditCurrency
-}
-
-func (g *GrantCustomerCreditsResponse) GetGrant() *CreditGrantResult {
-	if g == nil {
-		return nil
-	}
-	return g.Grant
-}
-
-func (g *GrantCustomerCreditsResponse) GetCreatedAt() time.Time {
-	if g == nil {
-		return time.Time{}
-	}
-	return g.CreatedAt
-}
-
-func (g *GrantCustomerCreditsResponse) GetExtraProperties() map[string]interface{} {
-	return g.extraProperties
-}
-
-func (g *GrantCustomerCreditsResponse) UnmarshalJSON(data []byte) error {
-	type embed GrantCustomerCreditsResponse
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed: embed(*g),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*g = GrantCustomerCreditsResponse(unmarshaler.embed)
-	g.CreatedAt = unmarshaler.CreatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *g)
-	if err != nil {
-		return err
-	}
-	g.extraProperties = extraProperties
-	g.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (g *GrantCustomerCreditsResponse) MarshalJSON() ([]byte, error) {
-	type embed GrantCustomerCreditsResponse
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed:     embed(*g),
-		CreatedAt: internal.NewDateTime(g.CreatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (g *GrantCustomerCreditsResponse) String() string {
-	if len(g.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(g.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(g); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", g)
-}
-
-type PendingCreditConsumption struct {
-	// Whole-credit projection of the credits consumed, truncated toward zero. May be 0 for a sub-unit consumption. Exact for values within ±2^53; see creditsDecimal for the exact value at any magnitude. This is not a monetary amount.
-	Credits int `json:"credits" url:"credits"`
-	// Exact number of credits consumed, as a decimal string. Exact at any magnitude, and at the full 6 decimal places.
-	CreditsDecimal string                            `json:"creditsDecimal" url:"creditsDecimal"`
-	CreditCurrency *PendingCreditConsumptionCurrency `json:"creditCurrency,omitempty" url:"creditCurrency,omitempty"`
-	// Paid order display ID the consumption belongs to, if any.
-	OrderID *string `json:"orderId,omitempty" url:"orderId,omitempty"`
-	// Usage event that produced the consumption.
-	EventName *string `json:"eventName,omitempty" url:"eventName,omitempty"`
-	// When the usage actually happened.
-	OccurredAt time.Time `json:"occurredAt" url:"occurredAt"`
-	// When the consumption was recorded as pending.
-	RecordedAt time.Time `json:"recordedAt" url:"recordedAt"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *PendingCreditConsumption) GetCredits() int {
-	if p == nil {
-		return 0
-	}
-	return p.Credits
-}
-
-func (p *PendingCreditConsumption) GetCreditsDecimal() string {
-	if p == nil {
-		return ""
-	}
-	return p.CreditsDecimal
-}
-
-func (p *PendingCreditConsumption) GetCreditCurrency() *PendingCreditConsumptionCurrency {
-	if p == nil {
-		return nil
-	}
-	return p.CreditCurrency
-}
-
-func (p *PendingCreditConsumption) GetOrderID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.OrderID
-}
-
-func (p *PendingCreditConsumption) GetEventName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.EventName
-}
-
-func (p *PendingCreditConsumption) GetOccurredAt() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.OccurredAt
-}
-
-func (p *PendingCreditConsumption) GetRecordedAt() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.RecordedAt
-}
-
-func (p *PendingCreditConsumption) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *PendingCreditConsumption) UnmarshalJSON(data []byte) error {
-	type embed PendingCreditConsumption
-	var unmarshaler = struct {
-		embed
-		OccurredAt *internal.DateTime `json:"occurredAt"`
-		RecordedAt *internal.DateTime `json:"recordedAt"`
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = PendingCreditConsumption(unmarshaler.embed)
-	p.OccurredAt = unmarshaler.OccurredAt.Time()
-	p.RecordedAt = unmarshaler.RecordedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PendingCreditConsumption) MarshalJSON() ([]byte, error) {
-	type embed PendingCreditConsumption
-	var marshaler = struct {
-		embed
-		OccurredAt *internal.DateTime `json:"occurredAt"`
-		RecordedAt *internal.DateTime `json:"recordedAt"`
-	}{
-		embed:      embed(*p),
-		OccurredAt: internal.NewDateTime(p.OccurredAt),
-		RecordedAt: internal.NewDateTime(p.RecordedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (p *PendingCreditConsumption) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// Credit currency the consumption is scoped to. Null when the usage may draw from any credit pool.
-type PendingCreditConsumptionCurrency struct {
-	// Stable machine-readable key for this credit currency.
-	Key string `json:"key" url:"key"`
-	// Human-readable name for this credit currency.
-	Name string `json:"name" url:"name"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *PendingCreditConsumptionCurrency) GetKey() string {
-	if p == nil {
-		return ""
-	}
-	return p.Key
-}
-
-func (p *PendingCreditConsumptionCurrency) GetName() string {
-	if p == nil {
-		return ""
-	}
-	return p.Name
-}
-
-func (p *PendingCreditConsumptionCurrency) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *PendingCreditConsumptionCurrency) UnmarshalJSON(data []byte) error {
-	type unmarshaler PendingCreditConsumptionCurrency
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = PendingCreditConsumptionCurrency(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PendingCreditConsumptionCurrency) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type PendingCreditConsumptionListResponse struct {
-	// Pending consumption, oldest first. Entries leave this list once they are applied to a credit pool or settled.
-	Data       []*PendingCreditConsumption `json:"data" url:"data"`
-	Pagination *Pagination                 `json:"pagination" url:"pagination"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *PendingCreditConsumptionListResponse) GetData() []*PendingCreditConsumption {
-	if p == nil {
-		return nil
-	}
-	return p.Data
-}
-
-func (p *PendingCreditConsumptionListResponse) GetPagination() *Pagination {
-	if p == nil {
-		return nil
-	}
-	return p.Pagination
-}
-
-func (p *PendingCreditConsumptionListResponse) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *PendingCreditConsumptionListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler PendingCreditConsumptionListResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = PendingCreditConsumptionListResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PendingCreditConsumptionListResponse) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// Stripe customer link, or null when no Stripe gateway account is configured.
-type StripeConnection struct {
-	// Stripe customer ID.
-	CustomerID string `json:"customerId" url:"customerId"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (s *StripeConnection) GetCustomerID() string {
+func (s *SearchCustomersCondition) GetField() string {
 	if s == nil {
 		return ""
 	}
-	return s.CustomerID
+	return s.Field
 }
 
-func (s *StripeConnection) GetExtraProperties() map[string]interface{} {
+func (s *SearchCustomersCondition) GetOp() SearchCustomersConditionOp {
+	if s == nil {
+		return ""
+	}
+	return s.Op
+}
+
+func (s *SearchCustomersCondition) GetValues() []string {
+	if s == nil {
+		return nil
+	}
+	return s.Values
+}
+
+func (s *SearchCustomersCondition) GetExtraProperties() map[string]interface{} {
 	return s.extraProperties
 }
 
-func (s *StripeConnection) UnmarshalJSON(data []byte) error {
-	type unmarshaler StripeConnection
+func (s *SearchCustomersCondition) UnmarshalJSON(data []byte) error {
+	type unmarshaler SearchCustomersCondition
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*s = StripeConnection(value)
+	*s = SearchCustomersCondition(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *s)
 	if err != nil {
 		return err
@@ -6234,7 +943,7 @@ func (s *StripeConnection) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (s *StripeConnection) String() string {
+func (s *SearchCustomersCondition) String() string {
 	if len(s.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
 			return value
@@ -6246,123 +955,331 @@ func (s *StripeConnection) String() string {
 	return fmt.Sprintf("%#v", s)
 }
 
-type UpdateCustomerRequest struct {
-	Name           *string                      `json:"name,omitempty" url:"name,omitempty"`
-	LegalName      *string                      `json:"legalName,omitempty" url:"legalName,omitempty"`
-	Email          *string                      `json:"email,omitempty" url:"email,omitempty"`
-	Phone          *string                      `json:"phone,omitempty" url:"phone,omitempty"`
-	Website        *string                      `json:"website,omitempty" url:"website,omitempty"`
-	ExternalID     *string                      `json:"externalId,omitempty" url:"externalId,omitempty"`
-	BillingAddress *CustomerBillingAddressInput `json:"billingAddress,omitempty" url:"billingAddress,omitempty"`
-	CreationState  *CustomerCreationState       `json:"creationState,omitempty" url:"creationState,omitempty"`
-	ChurnDate      *time.Time                   `json:"churnDate,omitempty" url:"churnDate,omitempty"`
-	VatNumber      *string                      `json:"vatNumber,omitempty" url:"vatNumber,omitempty"`
-	Metadata       map[string]interface{}       `json:"metadata,omitempty" url:"metadata,omitempty"`
+// How to compare. `eq` and `ne` take one value, `in` and `notIn` a list. `gt`, `gte`, `lt` and `lte` compare a number or a timestamp with one value. `startsWith` matches the start of a text field's value and `contains` any part of it, both ignoring case, with one value; `contains` needs at least 3 characters. Each field takes only the operators listed against it. A field with no value (null on the object returned) matches no condition, `ne` and `notIn` included.
+type SearchCustomersConditionOp string
+
+const (
+	SearchCustomersConditionOpEq         SearchCustomersConditionOp = "eq"
+	SearchCustomersConditionOpNe         SearchCustomersConditionOp = "ne"
+	SearchCustomersConditionOpIn         SearchCustomersConditionOp = "in"
+	SearchCustomersConditionOpNotIn      SearchCustomersConditionOp = "notIn"
+	SearchCustomersConditionOpGt         SearchCustomersConditionOp = "gt"
+	SearchCustomersConditionOpGte        SearchCustomersConditionOp = "gte"
+	SearchCustomersConditionOpLt         SearchCustomersConditionOp = "lt"
+	SearchCustomersConditionOpLte        SearchCustomersConditionOp = "lte"
+	SearchCustomersConditionOpStartsWith SearchCustomersConditionOp = "startsWith"
+	SearchCustomersConditionOpContains   SearchCustomersConditionOp = "contains"
+)
+
+func NewSearchCustomersConditionOpFromString(s string) (SearchCustomersConditionOp, error) {
+	switch s {
+	case "eq":
+		return SearchCustomersConditionOpEq, nil
+	case "ne":
+		return SearchCustomersConditionOpNe, nil
+	case "in":
+		return SearchCustomersConditionOpIn, nil
+	case "notIn":
+		return SearchCustomersConditionOpNotIn, nil
+	case "gt":
+		return SearchCustomersConditionOpGt, nil
+	case "gte":
+		return SearchCustomersConditionOpGte, nil
+	case "lt":
+		return SearchCustomersConditionOpLt, nil
+	case "lte":
+		return SearchCustomersConditionOpLte, nil
+	case "startsWith":
+		return SearchCustomersConditionOpStartsWith, nil
+	case "contains":
+		return SearchCustomersConditionOpContains, nil
+	}
+	var t SearchCustomersConditionOp
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (s SearchCustomersConditionOp) Ptr() *SearchCustomersConditionOp {
+	return &s
+}
+
+// Conditions of which at least one must hold. A group holds conditions only, never another group.
+type SearchCustomersGroup struct {
+	// 1 to 10 conditions, at least one of which must hold. Groups don't nest.
+	Or []*SearchCustomersCondition `json:"or" url:"or"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (u *UpdateCustomerRequest) GetName() *string {
-	if u == nil {
+func (s *SearchCustomersGroup) GetOr() []*SearchCustomersCondition {
+	if s == nil {
 		return nil
 	}
-	return u.Name
+	return s.Or
 }
 
-func (u *UpdateCustomerRequest) GetLegalName() *string {
-	if u == nil {
-		return nil
-	}
-	return u.LegalName
+func (s *SearchCustomersGroup) GetExtraProperties() map[string]interface{} {
+	return s.extraProperties
 }
 
-func (u *UpdateCustomerRequest) GetEmail() *string {
-	if u == nil {
-		return nil
-	}
-	return u.Email
-}
-
-func (u *UpdateCustomerRequest) GetPhone() *string {
-	if u == nil {
-		return nil
-	}
-	return u.Phone
-}
-
-func (u *UpdateCustomerRequest) GetWebsite() *string {
-	if u == nil {
-		return nil
-	}
-	return u.Website
-}
-
-func (u *UpdateCustomerRequest) GetExternalID() *string {
-	if u == nil {
-		return nil
-	}
-	return u.ExternalID
-}
-
-func (u *UpdateCustomerRequest) GetBillingAddress() *CustomerBillingAddressInput {
-	if u == nil {
-		return nil
-	}
-	return u.BillingAddress
-}
-
-func (u *UpdateCustomerRequest) GetCreationState() *CustomerCreationState {
-	if u == nil {
-		return nil
-	}
-	return u.CreationState
-}
-
-func (u *UpdateCustomerRequest) GetChurnDate() *time.Time {
-	if u == nil {
-		return nil
-	}
-	return u.ChurnDate
-}
-
-func (u *UpdateCustomerRequest) GetVatNumber() *string {
-	if u == nil {
-		return nil
-	}
-	return u.VatNumber
-}
-
-func (u *UpdateCustomerRequest) GetMetadata() map[string]interface{} {
-	if u == nil {
-		return nil
-	}
-	return u.Metadata
-}
-
-func (u *UpdateCustomerRequest) GetExtraProperties() map[string]interface{} {
-	return u.extraProperties
-}
-
-func (u *UpdateCustomerRequest) UnmarshalJSON(data []byte) error {
-	type embed UpdateCustomerRequest
-	var unmarshaler = struct {
-		embed
-		ChurnDate *internal.DateTime `json:"churnDate,omitempty"`
-	}{
-		embed: embed(*u),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+func (s *SearchCustomersGroup) UnmarshalJSON(data []byte) error {
+	type unmarshaler SearchCustomersGroup
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*u = UpdateCustomerRequest(unmarshaler.embed)
-	u.ChurnDate = unmarshaler.ChurnDate.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *u)
+	*s = SearchCustomersGroup(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *s)
 	if err != nil {
 		return err
 	}
-	u.extraProperties = extraProperties
-	u.rawJSON = json.RawMessage(data)
+	s.extraProperties = extraProperties
+	s.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (s *SearchCustomersGroup) String() string {
+	if len(s.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(s); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", s)
+}
+
+// `none`: taxed as usual. `exempt`: invoices carry no tax, and the tax provider is told the customer is exempt. `reverse`: reverse charge, for a business customer that accounts for VAT itself; the customer's VAT number is sent to the tax provider, which applies reverse charge where the rules allow, and the customer needs a VAT entry in `taxIds`. GST reverse charge is not supported yet. A change applies to invoices issued afterwards. More values may be added.
+type CreateCustomerRequestTaxExemptStatus string
+
+const (
+	CreateCustomerRequestTaxExemptStatusNone    CreateCustomerRequestTaxExemptStatus = "none"
+	CreateCustomerRequestTaxExemptStatusExempt  CreateCustomerRequestTaxExemptStatus = "exempt"
+	CreateCustomerRequestTaxExemptStatusReverse CreateCustomerRequestTaxExemptStatus = "reverse"
+)
+
+func NewCreateCustomerRequestTaxExemptStatusFromString(s string) (CreateCustomerRequestTaxExemptStatus, error) {
+	switch s {
+	case "none":
+		return CreateCustomerRequestTaxExemptStatusNone, nil
+	case "exempt":
+		return CreateCustomerRequestTaxExemptStatusExempt, nil
+	case "reverse":
+		return CreateCustomerRequestTaxExemptStatusReverse, nil
+	}
+	var t CreateCustomerRequestTaxExemptStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (c CreateCustomerRequestTaxExemptStatus) Ptr() *CreateCustomerRequestTaxExemptStatus {
+	return &c
+}
+
+type ListCustomersRequestExpandItem string
+
+const (
+	ListCustomersRequestExpandItemParent                     ListCustomersRequestExpandItem = "parent"
+	ListCustomersRequestExpandItemParentDefaultPaymentMethod ListCustomersRequestExpandItem = "parent.defaultPaymentMethod"
+	ListCustomersRequestExpandItemDefaultPaymentMethod       ListCustomersRequestExpandItem = "defaultPaymentMethod"
+)
+
+func NewListCustomersRequestExpandItemFromString(s string) (ListCustomersRequestExpandItem, error) {
+	switch s {
+	case "parent":
+		return ListCustomersRequestExpandItemParent, nil
+	case "parent.defaultPaymentMethod":
+		return ListCustomersRequestExpandItemParentDefaultPaymentMethod, nil
+	case "defaultPaymentMethod":
+		return ListCustomersRequestExpandItemDefaultPaymentMethod, nil
+	}
+	var t ListCustomersRequestExpandItem
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (l ListCustomersRequestExpandItem) Ptr() *ListCustomersRequestExpandItem {
+	return &l
+}
+
+type ListCustomersRequestIncludeArchived string
+
+const (
+	ListCustomersRequestIncludeArchivedTrue  ListCustomersRequestIncludeArchived = "true"
+	ListCustomersRequestIncludeArchivedFalse ListCustomersRequestIncludeArchived = "false"
+)
+
+func NewListCustomersRequestIncludeArchivedFromString(s string) (ListCustomersRequestIncludeArchived, error) {
+	switch s {
+	case "true":
+		return ListCustomersRequestIncludeArchivedTrue, nil
+	case "false":
+		return ListCustomersRequestIncludeArchivedFalse, nil
+	}
+	var t ListCustomersRequestIncludeArchived
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (l ListCustomersRequestIncludeArchived) Ptr() *ListCustomersRequestIncludeArchived {
+	return &l
+}
+
+type RetrieveCustomersRequestExpandItem string
+
+const (
+	RetrieveCustomersRequestExpandItemParent                     RetrieveCustomersRequestExpandItem = "parent"
+	RetrieveCustomersRequestExpandItemParentDefaultPaymentMethod RetrieveCustomersRequestExpandItem = "parent.defaultPaymentMethod"
+	RetrieveCustomersRequestExpandItemDefaultPaymentMethod       RetrieveCustomersRequestExpandItem = "defaultPaymentMethod"
+)
+
+func NewRetrieveCustomersRequestExpandItemFromString(s string) (RetrieveCustomersRequestExpandItem, error) {
+	switch s {
+	case "parent":
+		return RetrieveCustomersRequestExpandItemParent, nil
+	case "parent.defaultPaymentMethod":
+		return RetrieveCustomersRequestExpandItemParentDefaultPaymentMethod, nil
+	case "defaultPaymentMethod":
+		return RetrieveCustomersRequestExpandItemDefaultPaymentMethod, nil
+	}
+	var t RetrieveCustomersRequestExpandItem
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (r RetrieveCustomersRequestExpandItem) Ptr() *RetrieveCustomersRequestExpandItem {
+	return &r
+}
+
+// A condition, or an `or` group of conditions of which at least one must hold. An entry with an `or` key is a group.
+type SearchCustomersRequestFiltersItem struct {
+	SearchCustomersCondition *SearchCustomersCondition
+	SearchCustomersGroup     *SearchCustomersGroup
+
+	typ string
+}
+
+func (s *SearchCustomersRequestFiltersItem) GetSearchCustomersCondition() *SearchCustomersCondition {
+	if s == nil {
+		return nil
+	}
+	return s.SearchCustomersCondition
+}
+
+func (s *SearchCustomersRequestFiltersItem) GetSearchCustomersGroup() *SearchCustomersGroup {
+	if s == nil {
+		return nil
+	}
+	return s.SearchCustomersGroup
+}
+
+func (s *SearchCustomersRequestFiltersItem) UnmarshalJSON(data []byte) error {
+	valueSearchCustomersCondition := new(SearchCustomersCondition)
+	if err := json.Unmarshal(data, &valueSearchCustomersCondition); err == nil {
+		s.typ = "SearchCustomersCondition"
+		s.SearchCustomersCondition = valueSearchCustomersCondition
+		return nil
+	}
+	valueSearchCustomersGroup := new(SearchCustomersGroup)
+	if err := json.Unmarshal(data, &valueSearchCustomersGroup); err == nil {
+		s.typ = "SearchCustomersGroup"
+		s.SearchCustomersGroup = valueSearchCustomersGroup
+		return nil
+	}
+	return fmt.Errorf("%s cannot be deserialized as a %T", data, s)
+}
+
+func (s SearchCustomersRequestFiltersItem) MarshalJSON() ([]byte, error) {
+	if s.typ == "SearchCustomersCondition" || s.SearchCustomersCondition != nil {
+		return json.Marshal(s.SearchCustomersCondition)
+	}
+	if s.typ == "SearchCustomersGroup" || s.SearchCustomersGroup != nil {
+		return json.Marshal(s.SearchCustomersGroup)
+	}
+	return nil, fmt.Errorf("type %T does not include a non-empty union type", s)
+}
+
+type SearchCustomersRequestFiltersItemVisitor interface {
+	VisitSearchCustomersCondition(*SearchCustomersCondition) error
+	VisitSearchCustomersGroup(*SearchCustomersGroup) error
+}
+
+func (s *SearchCustomersRequestFiltersItem) Accept(visitor SearchCustomersRequestFiltersItemVisitor) error {
+	if s.typ == "SearchCustomersCondition" || s.SearchCustomersCondition != nil {
+		return visitor.VisitSearchCustomersCondition(s.SearchCustomersCondition)
+	}
+	if s.typ == "SearchCustomersGroup" || s.SearchCustomersGroup != nil {
+		return visitor.VisitSearchCustomersGroup(s.SearchCustomersGroup)
+	}
+	return fmt.Errorf("type %T does not include a non-empty union type", s)
+}
+
+// `none`: taxed as usual. `exempt`: invoices carry no tax, and the tax provider is told the customer is exempt. `reverse`: reverse charge, for a business customer that accounts for VAT itself; the customer's VAT number is sent to the tax provider, which applies reverse charge where the rules allow, and the customer needs a VAT entry in `taxIds`. GST reverse charge is not supported yet. A change applies to invoices issued afterwards. More values may be added.
+type UpdateCustomerRequestTaxExemptStatus string
+
+const (
+	UpdateCustomerRequestTaxExemptStatusNone    UpdateCustomerRequestTaxExemptStatus = "none"
+	UpdateCustomerRequestTaxExemptStatusExempt  UpdateCustomerRequestTaxExemptStatus = "exempt"
+	UpdateCustomerRequestTaxExemptStatusReverse UpdateCustomerRequestTaxExemptStatus = "reverse"
+)
+
+func NewUpdateCustomerRequestTaxExemptStatusFromString(s string) (UpdateCustomerRequestTaxExemptStatus, error) {
+	switch s {
+	case "none":
+		return UpdateCustomerRequestTaxExemptStatusNone, nil
+	case "exempt":
+		return UpdateCustomerRequestTaxExemptStatusExempt, nil
+	case "reverse":
+		return UpdateCustomerRequestTaxExemptStatusReverse, nil
+	}
+	var t UpdateCustomerRequestTaxExemptStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (u UpdateCustomerRequestTaxExemptStatus) Ptr() *UpdateCustomerRequestTaxExemptStatus {
+	return &u
+}
+
+type UpdateCustomerRequest struct {
+	// The customer's `cus_` ID, your `externalId`, or one of its aliases.
+	Customer string        `json:"-" url:"-"`
+	Address  *AddressInput `json:"address,omitempty" url:"-"`
+	// Segments to put the customer in, by key or `seg_` ID. One it is already in is skipped, and a segment named twice counts once. Each must exist and not be archived, and the customer can be in at most 20 segments after the change.
+	AddSegments []string `json:"addSegments,omitempty" url:"-"`
+	// When the customer churned, or null to clear it.
+	ChurnedAt *time.Time `json:"churnedAt,omitempty" url:"-"`
+	// The customer's preferred currency, as a lowercase ISO 4217 code: any currency Paid supports (`currencies.list`). Used for customer-facing reporting, such as the totals in the customer portal, never to bill: each order names its own currency. Can change at any time: the customer's existing orders and invoices keep their own currency.
+	Currency *string `json:"currency,omitempty" url:"-"`
+	// A `pm_` payment method of this customer's to make the default, or null to clear it, so nothing is charged. Needs `Paid-Beta: payments=v1`.
+	DefaultPaymentMethod *string `json:"defaultPaymentMethod,omitempty" url:"-"`
+	// The customer's email of record: the buyer's email on e-invoices, the checkout prefill, and where payment receipts and value-rate verdicts are emailed. Paid doesn't send invoices to it: invoices go to the customer's contacts.
+	Email *string `json:"email,omitempty" url:"-"`
+	// A new ID of your own for the customer, or null to clear it. The old ID stays reserved as an alias of this customer, and the response carries `Paid-Warning: external_id_changed`.
+	ExternalID *string `json:"externalId,omitempty" url:"-"`
+	// Legal entity name for invoices, when it differs from `name`.
+	LegalName *string `json:"legalName,omitempty" url:"-"`
+	// Replaces the customer's metadata.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// Display name, shown on invoices and value receipts.
+	Name *string `json:"name,omitempty" url:"-"`
+	// The customer this one belongs to: its `cus_` ID, your `externalId` or one of its aliases, or null to remove it. One level only: a parent cannot have a parent. Can be set, changed or removed only while the customer has no order that hasn't ended (`customer_has_active_orders`): an order keeps billing the payer it was created with.
+	Parent *string `json:"parent,omitempty" url:"-"`
+	// The customer's phone number of record.
+	Phone *string `json:"phone,omitempty" url:"-"`
+	// Segments to take the customer out of, by key or `seg_` ID. One it is not in, or an archived one, is skipped. Each must exist, and none can also be in `addSegments`.
+	RemoveSegments []string `json:"removeSegments,omitempty" url:"-"`
+	// `none`: taxed as usual. `exempt`: invoices carry no tax, and the tax provider is told the customer is exempt. `reverse`: reverse charge, for a business customer that accounts for VAT itself; the customer's VAT number is sent to the tax provider, which applies reverse charge where the rules allow, and the customer needs a VAT entry in `taxIds`. GST reverse charge is not supported yet. A change applies to invoices issued afterwards. More values may be added.
+	TaxExemptStatus *UpdateCustomerRequestTaxExemptStatus `json:"taxExemptStatus,omitempty" url:"-"`
+	// Replaces the customer's tax IDs. Up to 5.
+	TaxIDs []*CustomerTaxID `json:"taxIds,omitempty" url:"-"`
+	// The customer's website.
+	Website *string `json:"website,omitempty" url:"-"`
+}
+
+func (u *UpdateCustomerRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler UpdateCustomerRequest
+	var body unmarshaler
+	if err := json.Unmarshal(data, &body); err != nil {
+		return err
+	}
+	*u = UpdateCustomerRequest(body)
 	return nil
 }
 
@@ -6370,310 +1287,10 @@ func (u *UpdateCustomerRequest) MarshalJSON() ([]byte, error) {
 	type embed UpdateCustomerRequest
 	var marshaler = struct {
 		embed
-		ChurnDate *internal.DateTime `json:"churnDate,omitempty"`
+		ChurnedAt *internal.DateTime `json:"churnedAt,omitempty"`
 	}{
 		embed:     embed(*u),
-		ChurnDate: internal.NewOptionalDateTime(u.ChurnDate),
+		ChurnedAt: internal.NewOptionalDateTime(u.ChurnedAt),
 	}
 	return json.Marshal(marshaler)
-}
-
-func (u *UpdateCustomerRequest) String() string {
-	if len(u.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(u.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(u); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", u)
-}
-
-type DeleteCustomerUnitAliasByExternalIDResponse struct {
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (d *DeleteCustomerUnitAliasByExternalIDResponse) GetExtraProperties() map[string]interface{} {
-	return d.extraProperties
-}
-
-func (d *DeleteCustomerUnitAliasByExternalIDResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler DeleteCustomerUnitAliasByExternalIDResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*d = DeleteCustomerUnitAliasByExternalIDResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *d)
-	if err != nil {
-		return err
-	}
-	d.extraProperties = extraProperties
-	d.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (d *DeleteCustomerUnitAliasByExternalIDResponse) String() string {
-	if len(d.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(d.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(d); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", d)
-}
-
-type DeleteCustomerUnitAliasByKeyResponse struct {
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (d *DeleteCustomerUnitAliasByKeyResponse) GetExtraProperties() map[string]interface{} {
-	return d.extraProperties
-}
-
-func (d *DeleteCustomerUnitAliasByKeyResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler DeleteCustomerUnitAliasByKeyResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*d = DeleteCustomerUnitAliasByKeyResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *d)
-	if err != nil {
-		return err
-	}
-	d.extraProperties = extraProperties
-	d.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (d *DeleteCustomerUnitAliasByKeyResponse) String() string {
-	if len(d.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(d.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(d); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", d)
-}
-
-type DeleteCustomerUnitAliasResponse struct {
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (d *DeleteCustomerUnitAliasResponse) GetExtraProperties() map[string]interface{} {
-	return d.extraProperties
-}
-
-func (d *DeleteCustomerUnitAliasResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler DeleteCustomerUnitAliasResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*d = DeleteCustomerUnitAliasResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *d)
-	if err != nil {
-		return err
-	}
-	d.extraProperties = extraProperties
-	d.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (d *DeleteCustomerUnitAliasResponse) String() string {
-	if len(d.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(d.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(d); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", d)
-}
-
-type ListCustomerUnitsByExternalIDRequestStatus string
-
-const (
-	ListCustomerUnitsByExternalIDRequestStatusActive  ListCustomerUnitsByExternalIDRequestStatus = "ACTIVE"
-	ListCustomerUnitsByExternalIDRequestStatusDeleted ListCustomerUnitsByExternalIDRequestStatus = "DELETED"
-)
-
-func NewListCustomerUnitsByExternalIDRequestStatusFromString(s string) (ListCustomerUnitsByExternalIDRequestStatus, error) {
-	switch s {
-	case "ACTIVE":
-		return ListCustomerUnitsByExternalIDRequestStatusActive, nil
-	case "DELETED":
-		return ListCustomerUnitsByExternalIDRequestStatusDeleted, nil
-	}
-	var t ListCustomerUnitsByExternalIDRequestStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (l ListCustomerUnitsByExternalIDRequestStatus) Ptr() *ListCustomerUnitsByExternalIDRequestStatus {
-	return &l
-}
-
-type ListCustomerUnitsRequestStatus string
-
-const (
-	ListCustomerUnitsRequestStatusActive  ListCustomerUnitsRequestStatus = "ACTIVE"
-	ListCustomerUnitsRequestStatusDeleted ListCustomerUnitsRequestStatus = "DELETED"
-)
-
-func NewListCustomerUnitsRequestStatusFromString(s string) (ListCustomerUnitsRequestStatus, error) {
-	switch s {
-	case "ACTIVE":
-		return ListCustomerUnitsRequestStatusActive, nil
-	case "DELETED":
-		return ListCustomerUnitsRequestStatusDeleted, nil
-	}
-	var t ListCustomerUnitsRequestStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (l ListCustomerUnitsRequestStatus) Ptr() *ListCustomerUnitsRequestStatus {
-	return &l
-}
-
-type ListCustomersRequestCreationState string
-
-const (
-	ListCustomersRequestCreationStateDraft  ListCustomersRequestCreationState = "draft"
-	ListCustomersRequestCreationStateActive ListCustomersRequestCreationState = "active"
-)
-
-func NewListCustomersRequestCreationStateFromString(s string) (ListCustomersRequestCreationState, error) {
-	switch s {
-	case "draft":
-		return ListCustomersRequestCreationStateDraft, nil
-	case "active":
-		return ListCustomersRequestCreationStateActive, nil
-	}
-	var t ListCustomersRequestCreationState
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (l ListCustomersRequestCreationState) Ptr() *ListCustomersRequestCreationState {
-	return &l
-}
-
-type ListCustomersRequestStatus string
-
-const (
-	ListCustomersRequestStatusActive  ListCustomersRequestStatus = "active"
-	ListCustomersRequestStatusChurned ListCustomersRequestStatus = "churned"
-)
-
-func NewListCustomersRequestStatusFromString(s string) (ListCustomersRequestStatus, error) {
-	switch s {
-	case "active":
-		return ListCustomersRequestStatusActive, nil
-	case "churned":
-		return ListCustomersRequestStatusChurned, nil
-	}
-	var t ListCustomersRequestStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (l ListCustomersRequestStatus) Ptr() *ListCustomersRequestStatus {
-	return &l
-}
-
-type UpdateCustomerByExternalIDRequest struct {
-	// Customer ID from the integrator's system, stored on Paid as `externalId`.
-	ExternalID string                 `json:"-" url:"-"`
-	Body       *UpdateCustomerRequest `json:"-" url:"-"`
-}
-
-func (u *UpdateCustomerByExternalIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(UpdateCustomerRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	u.Body = body
-	return nil
-}
-
-func (u *UpdateCustomerByExternalIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(u.Body)
-}
-
-type UpdateCustomerByIDRequest struct {
-	// Paid customer display id
-	ID   string                 `json:"-" url:"-"`
-	Body *UpdateCustomerRequest `json:"-" url:"-"`
-}
-
-func (u *UpdateCustomerByIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(UpdateCustomerRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	u.Body = body
-	return nil
-}
-
-func (u *UpdateCustomerByIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(u.Body)
-}
-
-type UpdateCustomerUnitRequest struct {
-	// Paid customer display id
-	ID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string              `json:"-" url:"-"`
-	Body                   *CustomerUnitUpdate `json:"-" url:"-"`
-}
-
-func (u *UpdateCustomerUnitRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerUnitUpdate)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	u.Body = body
-	return nil
-}
-
-func (u *UpdateCustomerUnitRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(u.Body)
-}
-
-type UpdateCustomerUnitByExternalIDRequest struct {
-	// Customer ID from your system, stored on Paid as the customer's `externalId`.
-	ExternalID string `json:"-" url:"-"`
-	// Your own id for the unit (its `externalId`), unique within this customer.
-	ExternalCustomerUnitID string              `json:"-" url:"-"`
-	Body                   *CustomerUnitUpdate `json:"-" url:"-"`
-}
-
-func (u *UpdateCustomerUnitByExternalIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(CustomerUnitUpdate)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	u.Body = body
-	return nil
-}
-
-func (u *UpdateCustomerUnitByExternalIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(u.Body)
-}
-
-type UpsertCustomerUserRequest struct {
-	CustomerExternalID string                 `json:"-" url:"-"`
-	UserExternalID     string                 `json:"-" url:"-"`
-	Name               *string                `json:"name,omitempty" url:"-"`
-	Email              *string                `json:"email,omitempty" url:"-"`
-	Metadata           map[string]interface{} `json:"metadata,omitempty" url:"-"`
-	Status             *CustomerUserStatus    `json:"status,omitempty" url:"-"`
 }

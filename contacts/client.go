@@ -4,10 +4,11 @@ package contacts
 
 import (
 	context "context"
-	v2 "github.com/paid-ai/paid-go/v2"
-	core "github.com/paid-ai/paid-go/v2/core"
-	internal "github.com/paid-ai/paid-go/v2/internal"
-	option "github.com/paid-ai/paid-go/v2/option"
+	fmt "fmt"
+	v3 "github.com/paid-ai/paid-go/v3"
+	core "github.com/paid-ai/paid-go/v3/core"
+	internal "github.com/paid-ai/paid-go/v3/internal"
+	option "github.com/paid-ai/paid-go/v3/option"
 	http "net/http"
 )
 
@@ -31,25 +32,22 @@ func NewClient(opts ...option.RequestOption) *Client {
 	}
 }
 
-// Get a list of contacts for the organization
-func (c *Client) ListContacts(
+// Lists contacts, newest first. Filter by `customer`, `roles` or `email`; archived contacts are left out unless `includeArchived=true`.
+func (c *Client) List(
 	ctx context.Context,
-	request *v2.ListContactsRequest,
+	request *v3.ListContactsRequest,
 	opts ...option.RequestOption,
-) (*v2.ContactListResponse, error) {
+) (*core.Page[*v3.Contact], error) {
 	options := core.NewRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
-	endpointURL := baseURL + "/contacts/"
+	endpointURL := baseURL + "/contacts"
 	queryParams, err := internal.QueryValues(request)
 	if err != nil {
 		return nil, err
-	}
-	if len(queryParams) > 0 {
-		endpointURL += "?" + queryParams.Encode()
 	}
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
@@ -57,55 +55,93 @@ func (c *Client) ListContacts(
 	)
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		404: func(apiError *core.APIError) error {
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.ContactListResponse
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
+	prepareCall := func(pageRequest *internal.PageRequest[*string]) *internal.CallParams {
+		if pageRequest.Cursor != nil {
+			queryParams.Set("cursor", fmt.Sprintf("%v", *pageRequest.Cursor))
+		}
+		nextURL := endpointURL
+		if len(queryParams) > 0 {
+			nextURL += "?" + queryParams.Encode()
+		}
+		return &internal.CallParams{
+			URL:             nextURL,
 			Method:          http.MethodGet,
 			Headers:         headers,
 			MaxAttempts:     options.MaxAttempts,
 			BodyProperties:  options.BodyProperties,
 			QueryParameters: options.QueryParameters,
 			Client:          options.HTTPClient,
-			Response:        &response,
+			Response:        pageRequest.Response,
 			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
+		}
 	}
-	return response, nil
+	readPageResponse := func(response *v3.ContactList) *internal.PageResponse[*string, *v3.Contact] {
+		var zeroValue *string
+		next := response.NextCursor
+		results := response.Data
+		return &internal.PageResponse[*string, *v3.Contact]{
+			Next:    next,
+			Results: results,
+			Done:    next == zeroValue,
+		}
+	}
+	pager := internal.NewCursorPager(
+		c.caller,
+		prepareCall,
+		readPageResponse,
+	)
+	return pager.GetPage(ctx, request.Cursor)
 }
 
-// Creates a new contact for the organization
-func (c *Client) CreateContact(
+// Adds a person who receives a customer's invoices or billing alerts. `customer` takes the `cus_` ID, your `externalId` or an alias; an archived customer is refused with `resource_archived`. An `externalId` already held by another contact, archived ones included, returns 409 `resource_exists`.
+func (c *Client) Create(
 	ctx context.Context,
-	request *v2.CreateContactRequest,
-	opts ...option.RequestOption,
-) (*v2.Contact, error) {
-	options := core.NewRequestOptions(opts...)
+	request *v3.CreateContactRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.Contact, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
-	endpointURL := baseURL + "/contacts/"
+	endpointURL := baseURL + "/contacts"
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
 		options.ToHeader(),
@@ -113,23 +149,43 @@ func (c *Client) CreateContact(
 	headers.Set("Content-Type", "application/json")
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		404: func(apiError *core.APIError) error {
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.Contact
+	var response *v3.Contact
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -150,45 +206,65 @@ func (c *Client) CreateContact(
 	return response, nil
 }
 
-// Get a contact by its ID
-func (c *Client) GetContactByID(
+// Retrieves a contact. `{contact}` takes the contact's `con_` ID or your `externalId`. A value starting `con_` is tried as a Paid ID first.
+func (c *Client) Retrieve(
 	ctx context.Context,
-	request *v2.GetContactByIDRequest,
+	request *v3.RetrieveContactsRequest,
 	opts ...option.RequestOption,
-) (*v2.Contact, error) {
+) (*v3.Contact, error) {
 	options := core.NewRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
 		baseURL+"/contacts/%v",
-		request.ID,
+		request.Contact,
 	)
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
 		options.ToHeader(),
 	)
 	errorCodes := internal.ErrorCodes{
+		400: func(apiError *core.APIError) error {
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
+				APIError: apiError,
+			}
+		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.Contact
+	var response *v3.Contact
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -208,21 +284,21 @@ func (c *Client) GetContactByID(
 	return response, nil
 }
 
-// Update a contact by its ID. A contact can move to another customer only if no orders or invoices reference it; otherwise a different `customerId` returns 400 `CONTACT_CUSTOMER_IMMUTABLE`.
-func (c *Client) UpdateContactByID(
+// Changes only the fields sent. `customer` can change only while no order or invoice names the contact (400 `resource_in_use`). An archived contact can't be changed (400 `resource_archived`). `{contact}` takes the contact's `con_` ID or your `externalId`. A value starting `con_` is tried as a Paid ID first.
+func (c *Client) Update(
 	ctx context.Context,
-	request *v2.UpdateContactByIDRequest,
-	opts ...option.RequestOption,
-) (*v2.Contact, error) {
-	options := core.NewRequestOptions(opts...)
+	request *v3.UpdateContactRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.Contact, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
 		baseURL+"/contacts/%v",
-		request.ID,
+		request.Contact,
 	)
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
@@ -231,33 +307,48 @@ func (c *Client) UpdateContactByID(
 	headers.Set("Content-Type", "application/json")
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.Contact
+	var response *v3.Contact
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
 			URL:             endpointURL,
-			Method:          http.MethodPut,
+			Method:          http.MethodPatch,
 			Headers:         headers,
 			MaxAttempts:     options.MaxAttempts,
 			BodyProperties:  options.BodyProperties,
@@ -273,241 +364,70 @@ func (c *Client) UpdateContactByID(
 	return response, nil
 }
 
-// Delete a contact by its ID. A contact referenced by an order or an unsettled invoice cannot be deleted (409 `CONTACT_HAS_ASSOCIATIONS`). Posted paid invoices, voided invoices and canceled invoices do not block deletion.
-func (c *Client) DeleteContactByID(
+// Archives a contact. It stays on the orders and invoices that name it but receives nothing more, and can't be added to new ones (`resource_archived`). An order or invoice whose named contacts are all archived sends to its customer's default recipients instead. Archiving an archived contact returns it unchanged. `{contact}` takes the contact's `con_` ID or your `externalId`. A value starting `con_` is tried as a Paid ID first.
+func (c *Client) Archive(
 	ctx context.Context,
-	request *v2.DeleteContactByIDRequest,
-	opts ...option.RequestOption,
-) (*v2.EmptyResponse, error) {
-	options := core.NewRequestOptions(opts...)
+	request *v3.ArchiveContactsRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.Contact, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
-		baseURL+"/contacts/%v",
-		request.ID,
+		baseURL+"/contacts/%v/archive",
+		request.Contact,
 	)
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
 		options.ToHeader(),
 	)
-	errorCodes := internal.ErrorCodes{
-		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
-				APIError: apiError,
-			}
-		},
-		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
-				APIError: apiError,
-			}
-		},
-		409: func(apiError *core.APIError) error {
-			return &v2.ConflictError{
-				APIError: apiError,
-			}
-		},
-		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
-				APIError: apiError,
-			}
-		},
-	}
-
-	var response *v2.EmptyResponse
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
-			Method:          http.MethodDelete,
-			Headers:         headers,
-			MaxAttempts:     options.MaxAttempts,
-			BodyProperties:  options.BodyProperties,
-			QueryParameters: options.QueryParameters,
-			Client:          options.HTTPClient,
-			Response:        &response,
-			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-// Get a contact by its external ID
-func (c *Client) GetContactByExternalID(
-	ctx context.Context,
-	request *v2.GetContactByExternalIDRequest,
-	opts ...option.RequestOption,
-) (*v2.Contact, error) {
-	options := core.NewRequestOptions(opts...)
-	baseURL := internal.ResolveBaseURL(
-		options.BaseURL,
-		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
-	)
-	endpointURL := internal.EncodeURL(
-		baseURL+"/contacts/external/%v",
-		request.ExternalID,
-	)
-	headers := internal.MergeHeaders(
-		c.header.Clone(),
-		options.ToHeader(),
-	)
-	errorCodes := internal.ErrorCodes{
-		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
-				APIError: apiError,
-			}
-		},
-		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
-				APIError: apiError,
-			}
-		},
-		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
-				APIError: apiError,
-			}
-		},
-	}
-
-	var response *v2.Contact
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
-			Method:          http.MethodGet,
-			Headers:         headers,
-			MaxAttempts:     options.MaxAttempts,
-			BodyProperties:  options.BodyProperties,
-			QueryParameters: options.QueryParameters,
-			Client:          options.HTTPClient,
-			Response:        &response,
-			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-// Update a contact by its external ID. A contact can move to another customer only if no orders or invoices reference it; otherwise a different `customerId` returns 400 `CONTACT_CUSTOMER_IMMUTABLE`.
-func (c *Client) UpdateContactByExternalID(
-	ctx context.Context,
-	request *v2.UpdateContactByExternalIDRequest,
-	opts ...option.RequestOption,
-) (*v2.Contact, error) {
-	options := core.NewRequestOptions(opts...)
-	baseURL := internal.ResolveBaseURL(
-		options.BaseURL,
-		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
-	)
-	endpointURL := internal.EncodeURL(
-		baseURL+"/contacts/external/%v",
-		request.ExternalID,
-	)
-	headers := internal.MergeHeaders(
-		c.header.Clone(),
-		options.ToHeader(),
-	)
-	headers.Set("Content-Type", "application/json")
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
-				APIError: apiError,
-			}
-		},
-		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
-				APIError: apiError,
-			}
-		},
-	}
-
-	var response *v2.Contact
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
-			Method:          http.MethodPut,
-			Headers:         headers,
-			MaxAttempts:     options.MaxAttempts,
-			BodyProperties:  options.BodyProperties,
-			QueryParameters: options.QueryParameters,
-			Client:          options.HTTPClient,
-			Request:         request,
-			Response:        &response,
-			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-// Delete a contact by its external ID. A contact referenced by an order or an unsettled invoice cannot be deleted (409 `CONTACT_HAS_ASSOCIATIONS`). Posted paid invoices, voided invoices and canceled invoices do not block deletion.
-func (c *Client) DeleteContactByExternalID(
-	ctx context.Context,
-	request *v2.DeleteContactByExternalIDRequest,
-	opts ...option.RequestOption,
-) (*v2.EmptyResponse, error) {
-	options := core.NewRequestOptions(opts...)
-	baseURL := internal.ResolveBaseURL(
-		options.BaseURL,
-		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
-	)
-	endpointURL := internal.EncodeURL(
-		baseURL+"/contacts/external/%v",
-		request.ExternalID,
-	)
-	headers := internal.MergeHeaders(
-		c.header.Clone(),
-		options.ToHeader(),
-	)
-	errorCodes := internal.ErrorCodes{
-		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
-				APIError: apiError,
-			}
-		},
-		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
 				APIError: apiError,
 			}
 		},
 		409: func(apiError *core.APIError) error {
-			return &v2.ConflictError{
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.EmptyResponse
+	var response *v3.Contact
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
 			URL:             endpointURL,
-			Method:          http.MethodDelete,
+			Method:          http.MethodPost,
 			Headers:         headers,
 			MaxAttempts:     options.MaxAttempts,
 			BodyProperties:  options.BodyProperties,

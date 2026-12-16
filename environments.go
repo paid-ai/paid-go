@@ -9,5 +9,5 @@ package api
 var Environments = struct {
 	Default string
 }{
-	Default: "https://api.agentpaid.io/api/v2",
+	Default: "https://api.paid.ai/v1",
 }

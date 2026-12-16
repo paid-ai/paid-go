@@ -20,6 +20,9 @@
 Paid is the all-in-one, drop-in Business Engine for AI Agents that handles your pricing, subscriptions, margins, billing, and renewals with just 5 lines of code. 
 The Paid Go library provides convenient access to the Paid API from Go applications. 
 
+> **Preview.** Version 3 is a beta for the new API at `api.paid.ai/v1`. It replaces 2.x's methods, so
+> code written for 2.x needs changes. To stay on 2.x, keep importing `github.com/paid-ai/paid-go/v2`.
+
 ## Documentation
 
 See the full API docs [here](https://paid.docs.buildwithfern.com/api-reference/api-reference/customers/list)
@@ -27,7 +30,7 @@ See the full API docs [here](https://paid.docs.buildwithfern.com/api-reference/a
 ## Installation
 
 ```sh
-go get -u github.com/paid-ai/paid-go
+go get github.com/paid-ai/paid-go/v3@v3.0.0-beta.1
 ```
 
 ## Usage
@@ -38,10 +41,10 @@ Instantiate and use the client with the following:
 package example
 
 import (
-    client "github.com/paid-ai/paid-go/client"
-    option "github.com/paid-ai/paid-go/option"
+    client "github.com/paid-ai/paid-go/v3/client"
+    option "github.com/paid-ai/paid-go/v3/option"
     context "context"
-    paid "github.com/paid-ai/paid-go"
+    paid "github.com/paid-ai/paid-go/v3"
 )
 
 func do() () {
@@ -52,11 +55,26 @@ func do() () {
     )
     client.Customers.Create(
         context.TODO(),
-        &paid.CustomerCreate{
+        &paid.CreateCustomerRequest{
             Name: "name",
         },
     )
 }
+```
+
+## API Version And Betas
+
+Both are optional, and can be set on the client or on one request. Without `version`, your account's
+pinned API version applies; the SDK never picks one for you. Accounts pinned to a version before
+`2026-12-16` need to name that version to call the generally available endpoints without a beta.
+Separate several betas with commas.
+
+```go
+client := client.NewClient(
+    option.WithToken("<token>"),
+    option.WithVersion(paid.String("2026-12-16")),
+    option.WithBeta(paid.String("meters=v1,metrics=v1")),
+)
 ```
 
 ## Environments
@@ -66,7 +84,7 @@ URL, which is particularly useful in test environments.
 
 ```go
 client := client.NewClient(
-    option.WithBaseURL(paid.Environments.Production),
+    option.WithBaseURL(paid.Environments.Default),
 )
 ```
 

@@ -3,34 +3,43 @@
 package client
 
 import (
-	amendments "github.com/paid-ai/paid-go/v2/amendments"
-	analytics "github.com/paid-ai/paid-go/v2/analytics"
-	analyticsexperimental "github.com/paid-ai/paid-go/v2/analyticsexperimental"
-	checkouts "github.com/paid-ai/paid-go/v2/checkouts"
-	checkoutsessions "github.com/paid-ai/paid-go/v2/checkoutsessions"
-	contacts "github.com/paid-ai/paid-go/v2/contacts"
-	core "github.com/paid-ai/paid-go/v2/core"
-	costs "github.com/paid-ai/paid-go/v2/costs"
-	credits "github.com/paid-ai/paid-go/v2/credits"
-	customerportals "github.com/paid-ai/paid-go/v2/customerportals"
-	customers "github.com/paid-ai/paid-go/v2/customers"
-	customviewsexperimental "github.com/paid-ai/paid-go/v2/customviewsexperimental"
-	deliveredvalue "github.com/paid-ai/paid-go/v2/deliveredvalue"
-	internal "github.com/paid-ai/paid-go/v2/internal"
-	invoices "github.com/paid-ai/paid-go/v2/invoices"
-	option "github.com/paid-ai/paid-go/v2/option"
-	orders "github.com/paid-ai/paid-go/v2/orders"
-	paymentallocations "github.com/paid-ai/paid-go/v2/paymentallocations"
-	paymentmethods "github.com/paid-ai/paid-go/v2/paymentmethods"
-	payments "github.com/paid-ai/paid-go/v2/payments"
-	plans "github.com/paid-ai/paid-go/v2/plans"
-	pricing "github.com/paid-ai/paid-go/v2/pricing"
-	products "github.com/paid-ai/paid-go/v2/products"
-	signals "github.com/paid-ai/paid-go/v2/signals"
-	valuemetrics "github.com/paid-ai/paid-go/v2/valuemetrics"
-	valuemodels "github.com/paid-ai/paid-go/v2/valuemodels"
-	valuereceipts "github.com/paid-ai/paid-go/v2/valuereceipts"
-	webhooks "github.com/paid-ai/paid-go/v2/webhooks"
+	alerts "github.com/paid-ai/paid-go/v3/alerts"
+	amendments "github.com/paid-ai/paid-go/v3/amendments"
+	apiversion "github.com/paid-ai/paid-go/v3/apiversion"
+	betas "github.com/paid-ai/paid-go/v3/betas"
+	contacts "github.com/paid-ai/paid-go/v3/contacts"
+	core "github.com/paid-ai/paid-go/v3/core"
+	creditbalances "github.com/paid-ai/paid-go/v3/creditbalances"
+	creditcurrencies "github.com/paid-ai/paid-go/v3/creditcurrencies"
+	creditgrants "github.com/paid-ai/paid-go/v3/creditgrants"
+	creditnotes "github.com/paid-ai/paid-go/v3/creditnotes"
+	credittransactions "github.com/paid-ai/paid-go/v3/credittransactions"
+	currencies "github.com/paid-ai/paid-go/v3/currencies"
+	customeraliases "github.com/paid-ai/paid-go/v3/customeraliases"
+	customers "github.com/paid-ai/paid-go/v3/customers"
+	customerunits "github.com/paid-ai/paid-go/v3/customerunits"
+	events "github.com/paid-ai/paid-go/v3/events"
+	internal "github.com/paid-ai/paid-go/v3/internal"
+	invoices "github.com/paid-ai/paid-go/v3/invoices"
+	meters "github.com/paid-ai/paid-go/v3/meters"
+	metrics "github.com/paid-ai/paid-go/v3/metrics"
+	migrations "github.com/paid-ai/paid-go/v3/migrations"
+	option "github.com/paid-ai/paid-go/v3/option"
+	orders "github.com/paid-ai/paid-go/v3/orders"
+	paymentallocations "github.com/paid-ai/paid-go/v3/paymentallocations"
+	paymentmethods "github.com/paid-ai/paid-go/v3/paymentmethods"
+	paymentmethodsetups "github.com/paid-ai/paid-go/v3/paymentmethodsetups"
+	payments "github.com/paid-ai/paid-go/v3/payments"
+	products "github.com/paid-ai/paid-go/v3/products"
+	ratecards "github.com/paid-ai/paid-go/v3/ratecards"
+	requestlogs "github.com/paid-ai/paid-go/v3/requestlogs"
+	segments "github.com/paid-ai/paid-go/v3/segments"
+	taxcodes "github.com/paid-ai/paid-go/v3/taxcodes"
+	taxsettings "github.com/paid-ai/paid-go/v3/taxsettings"
+	testadvances "github.com/paid-ai/paid-go/v3/testadvances"
+	webhookendpoints "github.com/paid-ai/paid-go/v3/webhookendpoints"
+	webhookevents "github.com/paid-ai/paid-go/v3/webhookevents"
+	workflows "github.com/paid-ai/paid-go/v3/workflows"
 	http "net/http"
 )
 
@@ -39,31 +48,40 @@ type Client struct {
 	caller  *internal.Caller
 	header  http.Header
 
-	Products                *products.Client
-	Plans                   *plans.Client
-	Customers               *customers.Client
-	Contacts                *contacts.Client
-	Orders                  *orders.Client
-	Invoices                *invoices.Client
-	Signals                 *signals.Client
-	Credits                 *credits.Client
-	Checkouts               *checkouts.Client
-	CheckoutSessions        *checkoutsessions.Client
-	CustomerPortals         *customerportals.Client
-	ValueReceipts           *valuereceipts.Client
-	DeliveredValue          *deliveredvalue.Client
-	Webhooks                *webhooks.Client
-	Pricing                 *pricing.Client
-	Costs                   *costs.Client
-	Analytics               *analytics.Client
-	CustomViewsExperimental *customviewsexperimental.Client
-	ValueModels             *valuemodels.Client
-	ValueMetrics            *valuemetrics.Client
-	PaymentMethods          *paymentmethods.Client
-	Payments                *payments.Client
-	PaymentAllocations      *paymentallocations.Client
-	Amendments              *amendments.Client
-	AnalyticsExperimental   *analyticsexperimental.Client
+	Betas               *betas.Client
+	APIVersion          *apiversion.Client
+	Customers           *customers.Client
+	CustomerUnits       *customerunits.Client
+	CustomerAliases     *customeraliases.Client
+	Contacts            *contacts.Client
+	Invoices            *invoices.Client
+	Orders              *orders.Client
+	Amendments          *amendments.Client
+	Products            *products.Client
+	Segments            *segments.Client
+	Alerts              *alerts.Client
+	CreditCurrencies    *creditcurrencies.Client
+	CreditBalances      *creditbalances.Client
+	CreditGrants        *creditgrants.Client
+	CreditTransactions  *credittransactions.Client
+	WebhookEndpoints    *webhookendpoints.Client
+	WebhookEvents       *webhookevents.Client
+	Events              *events.Client
+	CreditNotes         *creditnotes.Client
+	PaymentAllocations  *paymentallocations.Client
+	PaymentMethodSetups *paymentmethodsetups.Client
+	PaymentMethods      *paymentmethods.Client
+	Payments            *payments.Client
+	Workflows           *workflows.Client
+	Migrations          *migrations.Client
+	Metrics             *metrics.Client
+	Meters              *meters.Client
+	RateCards           *ratecards.Client
+	RequestLogs         *requestlogs.Client
+	TaxCodes            *taxcodes.Client
+	TaxSettings         *taxsettings.Client
+	Currencies          *currencies.Client
+	TestAdvances        *testadvances.Client
 }
 
 func NewClient(opts ...option.RequestOption) *Client {
@@ -76,31 +94,40 @@ func NewClient(opts ...option.RequestOption) *Client {
 				MaxAttempts: options.MaxAttempts,
 			},
 		),
-		header:                  options.ToHeader(),
-		Products:                products.NewClient(opts...),
-		Plans:                   plans.NewClient(opts...),
-		Customers:               customers.NewClient(opts...),
-		Contacts:                contacts.NewClient(opts...),
-		Orders:                  orders.NewClient(opts...),
-		Invoices:                invoices.NewClient(opts...),
-		Signals:                 signals.NewClient(opts...),
-		Credits:                 credits.NewClient(opts...),
-		Checkouts:               checkouts.NewClient(opts...),
-		CheckoutSessions:        checkoutsessions.NewClient(opts...),
-		CustomerPortals:         customerportals.NewClient(opts...),
-		ValueReceipts:           valuereceipts.NewClient(opts...),
-		DeliveredValue:          deliveredvalue.NewClient(opts...),
-		Webhooks:                webhooks.NewClient(opts...),
-		Pricing:                 pricing.NewClient(opts...),
-		Costs:                   costs.NewClient(opts...),
-		Analytics:               analytics.NewClient(opts...),
-		CustomViewsExperimental: customviewsexperimental.NewClient(opts...),
-		ValueModels:             valuemodels.NewClient(opts...),
-		ValueMetrics:            valuemetrics.NewClient(opts...),
-		PaymentMethods:          paymentmethods.NewClient(opts...),
-		Payments:                payments.NewClient(opts...),
-		PaymentAllocations:      paymentallocations.NewClient(opts...),
-		Amendments:              amendments.NewClient(opts...),
-		AnalyticsExperimental:   analyticsexperimental.NewClient(opts...),
+		header:              options.ToHeader(),
+		Betas:               betas.NewClient(opts...),
+		APIVersion:          apiversion.NewClient(opts...),
+		Customers:           customers.NewClient(opts...),
+		CustomerUnits:       customerunits.NewClient(opts...),
+		CustomerAliases:     customeraliases.NewClient(opts...),
+		Contacts:            contacts.NewClient(opts...),
+		Invoices:            invoices.NewClient(opts...),
+		Orders:              orders.NewClient(opts...),
+		Amendments:          amendments.NewClient(opts...),
+		Products:            products.NewClient(opts...),
+		Segments:            segments.NewClient(opts...),
+		Alerts:              alerts.NewClient(opts...),
+		CreditCurrencies:    creditcurrencies.NewClient(opts...),
+		CreditBalances:      creditbalances.NewClient(opts...),
+		CreditGrants:        creditgrants.NewClient(opts...),
+		CreditTransactions:  credittransactions.NewClient(opts...),
+		WebhookEndpoints:    webhookendpoints.NewClient(opts...),
+		WebhookEvents:       webhookevents.NewClient(opts...),
+		Events:              events.NewClient(opts...),
+		CreditNotes:         creditnotes.NewClient(opts...),
+		PaymentAllocations:  paymentallocations.NewClient(opts...),
+		PaymentMethodSetups: paymentmethodsetups.NewClient(opts...),
+		PaymentMethods:      paymentmethods.NewClient(opts...),
+		Payments:            payments.NewClient(opts...),
+		Workflows:           workflows.NewClient(opts...),
+		Migrations:          migrations.NewClient(opts...),
+		Metrics:             metrics.NewClient(opts...),
+		Meters:              meters.NewClient(opts...),
+		RateCards:           ratecards.NewClient(opts...),
+		RequestLogs:         requestlogs.NewClient(opts...),
+		TaxCodes:            taxcodes.NewClient(opts...),
+		TaxSettings:         taxsettings.NewClient(opts...),
+		Currencies:          currencies.NewClient(opts...),
+		TestAdvances:        testadvances.NewClient(opts...),
 	}
 }

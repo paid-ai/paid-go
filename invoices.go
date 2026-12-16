@@ -5,83 +5,231 @@ package api
 import (
 	json "encoding/json"
 	fmt "fmt"
-	internal "github.com/paid-ai/paid-go/v2/internal"
+	internal "github.com/paid-ai/paid-go/v3/internal"
 	time "time"
 )
 
-type GetInvoiceByIDRequest struct {
-	ID string `json:"-" url:"-"`
+type CreateInvoiceRequest struct {
+	// The currency the invoice bills in, as a lowercase ISO 4217 code, e.g. `usd`. Must be one of the account's active currencies.
+	Currency string `json:"currency" url:"-"`
+	// The customer to bill: its `cus_` ID, your `externalId`, or one of its aliases.
+	Customer string `json:"customer" url:"-"`
+	// The lines, 1 to 250.
+	Lines []*ManualInvoiceLineInput `json:"lines,omitempty" url:"-"`
+	// `con_` contacts of the customer who receive it. Defaults to the customer's billing contacts. Another customer's contact is `customer_mismatch` and an archived one `resource_archived`, both with `param: billingContacts[i]`.
+	BillingContacts []string `json:"billingContacts,omitempty" url:"-"`
+	// When payment is due, overriding `paymentTerms`. Must be on or after now.
+	DueAt *time.Time `json:"dueAt,omitempty" url:"-"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// Defaults to `net30`.
+	PaymentTerms *CreateInvoiceRequestPaymentTerms `json:"paymentTerms,omitempty" url:"-"`
+	// Printed on the document.
+	PurchaseOrderNumber *string `json:"purchaseOrderNumber,omitempty" url:"-"`
 }
 
-type GetInvoiceLinesRequest struct {
-	ID     string `json:"-" url:"-"`
-	Limit  *int   `json:"-" url:"limit,omitempty"`
-	Offset *int   `json:"-" url:"offset,omitempty"`
+func (c *CreateInvoiceRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreateInvoiceRequest
+	var body unmarshaler
+	if err := json.Unmarshal(data, &body); err != nil {
+		return err
+	}
+	*c = CreateInvoiceRequest(body)
+	return nil
+}
+
+func (c *CreateInvoiceRequest) MarshalJSON() ([]byte, error) {
+	type embed CreateInvoiceRequest
+	var marshaler = struct {
+		embed
+		DueAt *internal.DateTime `json:"dueAt,omitempty"`
+	}{
+		embed: embed(*c),
+		DueAt: internal.NewOptionalDateTime(c.DueAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+type FinalizeInvoiceRequest struct {
+	// The invoice's `inv_` ID.
+	Invoice string `json:"-" url:"-"`
+	// Email it to `billingContacts` once finalized. Omit it to follow the order's `invoiceSettings.autoSend` (`false` for manual invoices).
+	Send *bool `json:"send,omitempty" url:"-"`
 }
 
 type ListInvoicesRequest struct {
-	Limit  *int `json:"-" url:"limit,omitempty"`
-	Offset *int `json:"-" url:"offset,omitempty"`
-	// Filter by customer ID.
-	CustomerID *string `json:"-" url:"customerId,omitempty"`
-	// Filter by customer external ID.
-	ExternalCustomerID *string `json:"-" url:"externalCustomerId,omitempty"`
-	// Filter by the order this invoice was generated from.
-	OrderID *string `json:"-" url:"orderId,omitempty"`
-	// Filter by invoice status.
-	Status *ListInvoicesRequestStatus `json:"-" url:"status,omitempty"`
-	// Filter by payment status.
-	PaymentStatus *ListInvoicesRequestPaymentStatus `json:"-" url:"paymentStatus,omitempty"`
-	// Only invoices whose issue date is on or after this date. Accepts an ISO 8601 date or date-time. Date-only values (e.g. 2026-06-30) are treated as UTC; date-times without an explicit timezone offset are ambiguous, so include one (e.g. 2026-06-30T00:00:00-05:00) when precision matters.
-	IssueDateFrom *string `json:"-" url:"issueDateFrom,omitempty"`
-	// Only invoices whose issue date is on or before this date. Accepts an ISO 8601 date or date-time. Date-only values (e.g. 2026-06-30) are treated as UTC; date-times without an explicit timezone offset are ambiguous, so include one (e.g. 2026-06-30T00:00:00-05:00) when precision matters.
-	IssueDateTo *string `json:"-" url:"issueDateTo,omitempty"`
-	// Only invoices whose due date is on or after this date. Invoices without a due date are not matched. Accepts an ISO 8601 date or date-time. Date-only values (e.g. 2026-06-30) are treated as UTC; date-times without an explicit timezone offset are ambiguous, so include one (e.g. 2026-06-30T00:00:00-05:00) when precision matters.
-	DueDateFrom *string `json:"-" url:"dueDateFrom,omitempty"`
-	// Only invoices whose due date is on or before this date. Invoices without a due date are not matched. Accepts an ISO 8601 date or date-time. Date-only values (e.g. 2026-06-30) are treated as UTC; date-times without an explicit timezone offset are ambiguous, so include one (e.g. 2026-06-30T00:00:00-05:00) when precision matters.
-	DueDateTo *string `json:"-" url:"dueDateTo,omitempty"`
-	// Filter by the invoice number shown on the invoice, whether draft or posted (exact match).
-	DisplayNumber *string `json:"-" url:"displayNumber,omitempty"`
-	// Filter by purchase order reference (exact match, whitespace-sensitive).
-	PurchaseOrderReference *string `json:"-" url:"purchaseOrderReference,omitempty"`
-	// Filter by invoice currency code (case-insensitive, e.g. USD).
+	// Only invoices with a line carrying this `adj_` adjustment's money, drafts included. Requires `Paid-Beta: adjustments=v1`.
+	Adjustment *string `json:"-" url:"adjustment,omitempty"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`. Must be enabled on your account.
 	Currency *string `json:"-" url:"currency,omitempty"`
+	// The `nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// Only this customer's invoices: its `cus_` ID, your `externalId`, or one of its aliases.
+	Customer *string `json:"-" url:"customer,omitempty"`
+	// Due at or after this time.
+	DueAtGte *time.Time `json:"-" url:"dueAt[gte],omitempty"`
+	// Due before this time.
+	DueAtLt *time.Time `json:"-" url:"dueAt[lt],omitempty"`
+	// Issued at or after this time.
+	IssuedAtGte *time.Time `json:"-" url:"issuedAt[gte],omitempty"`
+	// Issued before this time.
+	IssuedAtLt *time.Time `json:"-" url:"issuedAt[lt],omitempty"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"-" url:"limit,omitempty"`
+	// The invoice with this number.
+	Number *string `json:"-" url:"number,omitempty"`
+	// Only this `ord_` order's invoices.
+	Order *string `json:"-" url:"order,omitempty"`
+	// `true` for overdue invoices only, `false` to omit them.
+	Overdue *ListInvoicesRequestOverdue `json:"-" url:"overdue,omitempty"`
+	// `paid` once nothing is owed, by payments or credit notes. `partiallyPaid` only once a payment was received: credit notes alone leave it `unpaid`, and show in `amounts.credited`. Expect new values.
+	PaymentStatus *ListInvoicesRequestPaymentStatus `json:"-" url:"paymentStatus,omitempty"`
+	// Invoices with this purchase order number.
+	PurchaseOrderNumber *string `json:"-" url:"purchaseOrderNumber,omitempty"`
+	// `order` when the billing run, an activation or an amendment built it from an order, `manual` when it was created with `invoices.create`.
+	Source *ListInvoicesRequestSource `json:"-" url:"source,omitempty"`
+	// `building` while a billing run adds its lines, then `draft` until finalized, then `finalized`. `uncollectible` once written off, `voided` once voided; `voided` is final. A `building` invoice can't be changed. Payment is `paymentStatus`, not this. Expect new values.
+	Status *ListInvoicesRequestStatus `json:"-" url:"status,omitempty"`
 }
 
+type ListLineagesInvoicesRequest struct {
+	// The `nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// Only lines on this customer's invoices. One of `invoice`, `customer` or `order` is required: its `cus_` ID, your `externalId`, or one of its aliases.
+	Customer *string `json:"-" url:"customer,omitempty"`
+	// End of the window, exclusive: a midnight in the account's billing timezone, after `startsAt`.
+	EndsAt *time.Time `json:"-" url:"endsAt,omitempty"`
+	// Only this `inv_` invoice's lines. One of `invoice`, `customer` or `order` is required.
+	Invoice *string `json:"-" url:"invoice,omitempty"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"-" url:"limit,omitempty"`
+	// Only lines this `ord_` order produced. With `customer`, the order must be the customer's.
+	Order *string `json:"-" url:"order,omitempty"`
+	// Start of the window, inclusive: a midnight in the account's billing timezone. A line is in the window when its `servicePeriod.startsAt` is in [`startsAt`, `endsAt`); a line whose days aren't recorded is in no window. Required, with `endsAt`, unless `invoice` is set.
+	StartsAt *time.Time `json:"-" url:"startsAt,omitempty"`
+}
+
+type ListLinesInvoicesRequest struct {
+	// The invoice's `inv_` ID.
+	Invoice string `json:"-" url:"-"`
+	// The `nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// References to return as full objects instead of IDs. Repeat it for several, up to 4. A reference that cannot be read with this key stays an ID.
+	Expand []*ListLinesInvoicesRequestExpandItem `json:"-" url:"expand,omitempty"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"-" url:"limit,omitempty"`
+	// Only charges billing this stored usage line. Requires Paid-Beta: invoices=v1, enrollment and the seller org’s completed usage line identity backfill; until then this filter returns 400 invalid_request.
+	UsageLine *string `json:"-" url:"usageLine,omitempty"`
+}
+
+type MarkUncollectibleInvoicesRequest struct {
+	// The invoice's `inv_` ID.
+	Invoice string `json:"-" url:"-"`
+}
+
+type PayInvoiceRequest struct {
+	// The invoice's `inv_` ID.
+	Invoice string `json:"-" url:"-"`
+	// The `pm_` card to charge. It must belong to the customer the invoice charges. Defaults to that customer's default payment method.
+	PaymentMethod *string `json:"paymentMethod,omitempty" url:"-"`
+}
+
+type PreviewInvoicesRequest struct {
+	// The `ord_` order whose next invoice to preview.
+	Order string `json:"-" url:"order"`
+	// References to return as full objects instead of IDs. Repeat it for several, up to 4. A reference that cannot be read with this key stays an ID.
+	Expand []*PreviewInvoicesRequestExpandItem `json:"-" url:"expand,omitempty"`
+}
+
+type PreviewInvoiceFromUsageRequest struct {
+	// The `ord_` draft order whose first invoices to preview.
+	Order string `json:"order" url:"-"`
+	// The usage to price, 1 to 1000 readings. Nothing is recorded.
+	Usage []*InvoicePreviewUsage `json:"usage,omitempty" url:"-"`
+}
+
+type RegenerateInvoicesRequest struct {
+	// The invoice's `inv_` ID.
+	Invoice string `json:"-" url:"-"`
+}
+
+type RetrieveInvoicesRequest struct {
+	// The invoice's `inv_` ID.
+	Invoice string `json:"-" url:"-"`
+}
+
+type SearchInvoicesRequest struct {
+	// The `nextCursor` of the previous page, sent with the same `filters`. Leave it out, or send null, for the first page.
+	Cursor *string `json:"cursor,omitempty" url:"-"`
+	// Up to 20 entries, every one of which must hold: a condition `{ field, op, values }`, or a group `{ "or": [conditions] }` that holds when at least one of its conditions does. Leave it out, or send `[]`, to match every object, as the list does.
+	Filters []*SearchInvoicesRequestFiltersItem `json:"filters,omitempty" url:"-"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"limit,omitempty" url:"-"`
+}
+
+type SendInvoiceRequest struct {
+	// The invoice's `inv_` ID.
+	Invoice string `json:"-" url:"-"`
+	// Up to 10 addresses to send it to instead of `billingContacts`.
+	To []string `json:"to,omitempty" url:"-"`
+}
+
+// A bill to one customer, in one currency, for what its order charged over a period, or for the lines of a manual invoice.
 type Invoice struct {
-	ID                       string                 `json:"id" url:"id"`
-	DisplayNumber            *string                `json:"displayNumber,omitempty" url:"displayNumber,omitempty"`
-	OrderID                  *string                `json:"orderId,omitempty" url:"orderId,omitempty"`
-	CustomerID               string                 `json:"customerId" url:"customerId"`
-	Status                   InvoiceStatus          `json:"status" url:"status"`
-	PaymentStatus            InvoicePaymentStatus   `json:"paymentStatus" url:"paymentStatus"`
-	Source                   InvoiceSource          `json:"source" url:"source"`
-	StartDate                time.Time              `json:"startDate" url:"startDate"`
-	EndDate                  *time.Time             `json:"endDate,omitempty" url:"endDate,omitempty"`
-	IssueDate                time.Time              `json:"issueDate" url:"issueDate"`
-	PostedDate               *time.Time             `json:"postedDate,omitempty" url:"postedDate,omitempty"`
-	DueDate                  *time.Time             `json:"dueDate,omitempty" url:"dueDate,omitempty"`
-	Currency                 string                 `json:"currency" url:"currency"`
-	TaxAmount                float64                `json:"taxAmount" url:"taxAmount"`
-	TaxRate                  float64                `json:"taxRate" url:"taxRate"`
-	TaxStatus                InvoiceTaxStatus       `json:"taxStatus" url:"taxStatus"`
-	InvoiceTotalExcludingTax float64                `json:"invoiceTotalExcludingTax" url:"invoiceTotalExcludingTax"`
-	InvoiceTotal             float64                `json:"invoiceTotal" url:"invoiceTotal"`
-	AmountDue                float64                `json:"amountDue" url:"amountDue"`
-	AmountPaid               float64                `json:"amountPaid" url:"amountPaid"`
-	AmountRemaining          float64                `json:"amountRemaining" url:"amountRemaining"`
-	CreditNotesTotal         float64                `json:"creditNotesTotal" url:"creditNotesTotal"`
-	Metadata                 map[string]interface{} `json:"metadata,omitempty" url:"metadata,omitempty"`
-	CreatedAt                time.Time              `json:"createdAt" url:"createdAt"`
-	UpdatedAt                time.Time              `json:"updatedAt" url:"updatedAt"`
-	PaymentLink              *string                `json:"paymentLink,omitempty" url:"paymentLink,omitempty"`
-	// Always null. The disputes feature is removed. Will be removed in a future API version.
-	DisputeLink      *string `json:"disputeLink,omitempty" url:"disputeLink,omitempty"`
-	PublicURLToken   *string `json:"publicUrlToken,omitempty" url:"publicUrlToken,omitempty"`
-	TaxExempt        bool    `json:"taxExempt" url:"taxExempt"`
-	BillingContactID *string `json:"billingContactId,omitempty" url:"billingContactId,omitempty"`
-	// Purchase order reference stamped on this invoice.
-	PurchaseOrderReference *string `json:"purchaseOrderReference,omitempty" url:"purchaseOrderReference,omitempty"`
+	// The invoice's ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `invoice`.
+	Object InvoiceObject `json:"object" url:"object"`
+	// When the object was created.
+	CreatedAt time.Time       `json:"createdAt" url:"createdAt"`
+	Amounts   *InvoiceAmounts `json:"amounts" url:"amounts"`
+	// The `con_` contacts who receive the invoice. An archived contact stays listed but receives nothing; when every one is archived, the invoice goes to the customer's billing contacts.
+	BillingContacts []string `json:"billingContacts" url:"billingContacts"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+	// The customer billed, as its `cus_` ID. For order invoices, the order's `billTo`.
+	Customer  string            `json:"customer" url:"customer"`
+	Documents *InvoiceDocuments `json:"documents" url:"documents"`
+	// When payment is due. On a draft it's projected from `paymentTerms`; finalizing keeps the same gap from `issuedAt`.
+	DueAt *time.Time `json:"dueAt,omitempty" url:"dueAt,omitempty"`
+	// When it was finalized: the legal issue date.
+	IssuedAt *time.Time `json:"issuedAt,omitempty" url:"issuedAt,omitempty"`
+	// How many lines it has. Read them with `invoices.lines.list`.
+	LineCount int `json:"lineCount" url:"lineCount"`
+	// `true` for an object on a live account, `false` on a test account.
+	Livemode bool `json:"livemode" url:"livemode"`
+	// When it was written off, or `null`.
+	MarkedUncollectibleAt *time.Time `json:"markedUncollectibleAt,omitempty" url:"markedUncollectibleAt,omitempty"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata" url:"metadata"`
+	// The legal number from the account's sequence, assigned on finalize. `null` on drafts. Never reused.
+	Number *string `json:"number,omitempty" url:"number,omitempty"`
+	// The `ord_` order the invoice bills; `null` on manual ones.
+	Order *string `json:"order,omitempty" url:"order,omitempty"`
+	// `true` when `finalized`, not paid, something is still owed and `dueAt` has passed.
+	Overdue bool `json:"overdue" url:"overdue"`
+	// When `paymentStatus` became `paid`, or `null`.
+	PaidAt *time.Time `json:"paidAt,omitempty" url:"paidAt,omitempty"`
+	// `null` on drafts and voided invoices; kept on `uncollectible` ones, which can still be paid.
+	PaymentStatus *InvoicePaymentStatus `json:"paymentStatus,omitempty" url:"paymentStatus,omitempty"`
+	// From the order on order invoices; set on manual ones. `null` when a manual invoice was given only a `dueAt`.
+	PaymentTerms *InvoicePaymentTerms `json:"paymentTerms,omitempty" url:"paymentTerms,omitempty"`
+	Period       *InvoicePeriod       `json:"period" url:"period"`
+	// Printed on the document.
+	PurchaseOrderNumber *string `json:"purchaseOrderNumber,omitempty" url:"purchaseOrderNumber,omitempty"`
+	// The last time it was emailed, or `null`.
+	SentAt *time.Time `json:"sentAt,omitempty" url:"sentAt,omitempty"`
+	// `order` when the billing run, an activation or an amendment built it from an order, `manual` when it was created with `invoices.create`.
+	Source InvoiceSource `json:"source" url:"source"`
+	// `building` while a billing run adds its lines, then `draft` until finalized, then `finalized`. `uncollectible` once written off, `voided` once voided; `voided` is final. A `building` invoice can't be changed. Payment is `paymentStatus`, not this. Expect new values.
+	Status InvoiceStatus `json:"status" url:"status"`
+	Tax    *InvoiceTax   `json:"tax" url:"tax"`
+	// When the object was last changed.
+	UpdatedAt time.Time `json:"updatedAt" url:"updatedAt"`
+	// When it was voided, or `null`.
+	VoidedAt *time.Time `json:"voidedAt,omitempty" url:"voidedAt,omitempty"`
+	// On a draft, its scheduled issue date: the billing date that created it, or the date set on a manual draft. It can be in the past: a draft stays a draft until it is finalized, which issues it then and sets `issuedAt`, the legal issue date, which may be later. `null` on every other status. Only with `Paid-Beta: invoice_lineage=v1`; omitted otherwise.
+	IssuesAt *time.Time `json:"issuesAt,omitempty" url:"issuesAt,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
@@ -94,158 +242,11 @@ func (i *Invoice) GetID() string {
 	return i.ID
 }
 
-func (i *Invoice) GetDisplayNumber() *string {
-	if i == nil {
-		return nil
-	}
-	return i.DisplayNumber
-}
-
-func (i *Invoice) GetOrderID() *string {
-	if i == nil {
-		return nil
-	}
-	return i.OrderID
-}
-
-func (i *Invoice) GetCustomerID() string {
+func (i *Invoice) GetObject() InvoiceObject {
 	if i == nil {
 		return ""
 	}
-	return i.CustomerID
-}
-
-func (i *Invoice) GetStatus() InvoiceStatus {
-	if i == nil {
-		return ""
-	}
-	return i.Status
-}
-
-func (i *Invoice) GetPaymentStatus() InvoicePaymentStatus {
-	if i == nil {
-		return ""
-	}
-	return i.PaymentStatus
-}
-
-func (i *Invoice) GetSource() InvoiceSource {
-	if i == nil {
-		return ""
-	}
-	return i.Source
-}
-
-func (i *Invoice) GetStartDate() time.Time {
-	if i == nil {
-		return time.Time{}
-	}
-	return i.StartDate
-}
-
-func (i *Invoice) GetEndDate() *time.Time {
-	if i == nil {
-		return nil
-	}
-	return i.EndDate
-}
-
-func (i *Invoice) GetIssueDate() time.Time {
-	if i == nil {
-		return time.Time{}
-	}
-	return i.IssueDate
-}
-
-func (i *Invoice) GetPostedDate() *time.Time {
-	if i == nil {
-		return nil
-	}
-	return i.PostedDate
-}
-
-func (i *Invoice) GetDueDate() *time.Time {
-	if i == nil {
-		return nil
-	}
-	return i.DueDate
-}
-
-func (i *Invoice) GetCurrency() string {
-	if i == nil {
-		return ""
-	}
-	return i.Currency
-}
-
-func (i *Invoice) GetTaxAmount() float64 {
-	if i == nil {
-		return 0
-	}
-	return i.TaxAmount
-}
-
-func (i *Invoice) GetTaxRate() float64 {
-	if i == nil {
-		return 0
-	}
-	return i.TaxRate
-}
-
-func (i *Invoice) GetTaxStatus() InvoiceTaxStatus {
-	if i == nil {
-		return ""
-	}
-	return i.TaxStatus
-}
-
-func (i *Invoice) GetInvoiceTotalExcludingTax() float64 {
-	if i == nil {
-		return 0
-	}
-	return i.InvoiceTotalExcludingTax
-}
-
-func (i *Invoice) GetInvoiceTotal() float64 {
-	if i == nil {
-		return 0
-	}
-	return i.InvoiceTotal
-}
-
-func (i *Invoice) GetAmountDue() float64 {
-	if i == nil {
-		return 0
-	}
-	return i.AmountDue
-}
-
-func (i *Invoice) GetAmountPaid() float64 {
-	if i == nil {
-		return 0
-	}
-	return i.AmountPaid
-}
-
-func (i *Invoice) GetAmountRemaining() float64 {
-	if i == nil {
-		return 0
-	}
-	return i.AmountRemaining
-}
-
-func (i *Invoice) GetCreditNotesTotal() float64 {
-	if i == nil {
-		return 0
-	}
-	return i.CreditNotesTotal
-}
-
-func (i *Invoice) GetMetadata() map[string]interface{} {
-	if i == nil {
-		return nil
-	}
-	return i.Metadata
+	return i.Object
 }
 
 func (i *Invoice) GetCreatedAt() time.Time {
@@ -255,6 +256,167 @@ func (i *Invoice) GetCreatedAt() time.Time {
 	return i.CreatedAt
 }
 
+func (i *Invoice) GetAmounts() *InvoiceAmounts {
+	if i == nil {
+		return nil
+	}
+	return i.Amounts
+}
+
+func (i *Invoice) GetBillingContacts() []string {
+	if i == nil {
+		return nil
+	}
+	return i.BillingContacts
+}
+
+func (i *Invoice) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *Invoice) GetCustomer() string {
+	if i == nil {
+		return ""
+	}
+	return i.Customer
+}
+
+func (i *Invoice) GetDocuments() *InvoiceDocuments {
+	if i == nil {
+		return nil
+	}
+	return i.Documents
+}
+
+func (i *Invoice) GetDueAt() *time.Time {
+	if i == nil {
+		return nil
+	}
+	return i.DueAt
+}
+
+func (i *Invoice) GetIssuedAt() *time.Time {
+	if i == nil {
+		return nil
+	}
+	return i.IssuedAt
+}
+
+func (i *Invoice) GetLineCount() int {
+	if i == nil {
+		return 0
+	}
+	return i.LineCount
+}
+
+func (i *Invoice) GetLivemode() bool {
+	if i == nil {
+		return false
+	}
+	return i.Livemode
+}
+
+func (i *Invoice) GetMarkedUncollectibleAt() *time.Time {
+	if i == nil {
+		return nil
+	}
+	return i.MarkedUncollectibleAt
+}
+
+func (i *Invoice) GetMetadata() map[string]string {
+	if i == nil {
+		return nil
+	}
+	return i.Metadata
+}
+
+func (i *Invoice) GetNumber() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Number
+}
+
+func (i *Invoice) GetOrder() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Order
+}
+
+func (i *Invoice) GetOverdue() bool {
+	if i == nil {
+		return false
+	}
+	return i.Overdue
+}
+
+func (i *Invoice) GetPaidAt() *time.Time {
+	if i == nil {
+		return nil
+	}
+	return i.PaidAt
+}
+
+func (i *Invoice) GetPaymentStatus() *InvoicePaymentStatus {
+	if i == nil {
+		return nil
+	}
+	return i.PaymentStatus
+}
+
+func (i *Invoice) GetPaymentTerms() *InvoicePaymentTerms {
+	if i == nil {
+		return nil
+	}
+	return i.PaymentTerms
+}
+
+func (i *Invoice) GetPeriod() *InvoicePeriod {
+	if i == nil {
+		return nil
+	}
+	return i.Period
+}
+
+func (i *Invoice) GetPurchaseOrderNumber() *string {
+	if i == nil {
+		return nil
+	}
+	return i.PurchaseOrderNumber
+}
+
+func (i *Invoice) GetSentAt() *time.Time {
+	if i == nil {
+		return nil
+	}
+	return i.SentAt
+}
+
+func (i *Invoice) GetSource() InvoiceSource {
+	if i == nil {
+		return ""
+	}
+	return i.Source
+}
+
+func (i *Invoice) GetStatus() InvoiceStatus {
+	if i == nil {
+		return ""
+	}
+	return i.Status
+}
+
+func (i *Invoice) GetTax() *InvoiceTax {
+	if i == nil {
+		return nil
+	}
+	return i.Tax
+}
+
 func (i *Invoice) GetUpdatedAt() time.Time {
 	if i == nil {
 		return time.Time{}
@@ -262,46 +424,18 @@ func (i *Invoice) GetUpdatedAt() time.Time {
 	return i.UpdatedAt
 }
 
-func (i *Invoice) GetPaymentLink() *string {
+func (i *Invoice) GetVoidedAt() *time.Time {
 	if i == nil {
 		return nil
 	}
-	return i.PaymentLink
+	return i.VoidedAt
 }
 
-func (i *Invoice) GetDisputeLink() *string {
+func (i *Invoice) GetIssuesAt() *time.Time {
 	if i == nil {
 		return nil
 	}
-	return i.DisputeLink
-}
-
-func (i *Invoice) GetPublicURLToken() *string {
-	if i == nil {
-		return nil
-	}
-	return i.PublicURLToken
-}
-
-func (i *Invoice) GetTaxExempt() bool {
-	if i == nil {
-		return false
-	}
-	return i.TaxExempt
-}
-
-func (i *Invoice) GetBillingContactID() *string {
-	if i == nil {
-		return nil
-	}
-	return i.BillingContactID
-}
-
-func (i *Invoice) GetPurchaseOrderReference() *string {
-	if i == nil {
-		return nil
-	}
-	return i.PurchaseOrderReference
+	return i.IssuesAt
 }
 
 func (i *Invoice) GetExtraProperties() map[string]interface{} {
@@ -312,13 +446,15 @@ func (i *Invoice) UnmarshalJSON(data []byte) error {
 	type embed Invoice
 	var unmarshaler = struct {
 		embed
-		StartDate  *internal.DateTime `json:"startDate"`
-		EndDate    *internal.DateTime `json:"endDate,omitempty"`
-		IssueDate  *internal.DateTime `json:"issueDate"`
-		PostedDate *internal.DateTime `json:"postedDate,omitempty"`
-		DueDate    *internal.DateTime `json:"dueDate,omitempty"`
-		CreatedAt  *internal.DateTime `json:"createdAt"`
-		UpdatedAt  *internal.DateTime `json:"updatedAt"`
+		CreatedAt             *internal.DateTime `json:"createdAt"`
+		DueAt                 *internal.DateTime `json:"dueAt,omitempty"`
+		IssuedAt              *internal.DateTime `json:"issuedAt,omitempty"`
+		MarkedUncollectibleAt *internal.DateTime `json:"markedUncollectibleAt,omitempty"`
+		PaidAt                *internal.DateTime `json:"paidAt,omitempty"`
+		SentAt                *internal.DateTime `json:"sentAt,omitempty"`
+		UpdatedAt             *internal.DateTime `json:"updatedAt"`
+		VoidedAt              *internal.DateTime `json:"voidedAt,omitempty"`
+		IssuesAt              *internal.DateTime `json:"issuesAt,omitempty"`
 	}{
 		embed: embed(*i),
 	}
@@ -326,13 +462,15 @@ func (i *Invoice) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*i = Invoice(unmarshaler.embed)
-	i.StartDate = unmarshaler.StartDate.Time()
-	i.EndDate = unmarshaler.EndDate.TimePtr()
-	i.IssueDate = unmarshaler.IssueDate.Time()
-	i.PostedDate = unmarshaler.PostedDate.TimePtr()
-	i.DueDate = unmarshaler.DueDate.TimePtr()
 	i.CreatedAt = unmarshaler.CreatedAt.Time()
+	i.DueAt = unmarshaler.DueAt.TimePtr()
+	i.IssuedAt = unmarshaler.IssuedAt.TimePtr()
+	i.MarkedUncollectibleAt = unmarshaler.MarkedUncollectibleAt.TimePtr()
+	i.PaidAt = unmarshaler.PaidAt.TimePtr()
+	i.SentAt = unmarshaler.SentAt.TimePtr()
 	i.UpdatedAt = unmarshaler.UpdatedAt.Time()
+	i.VoidedAt = unmarshaler.VoidedAt.TimePtr()
+	i.IssuesAt = unmarshaler.IssuesAt.TimePtr()
 	extraProperties, err := internal.ExtractExtraProperties(data, *i)
 	if err != nil {
 		return err
@@ -346,22 +484,26 @@ func (i *Invoice) MarshalJSON() ([]byte, error) {
 	type embed Invoice
 	var marshaler = struct {
 		embed
-		StartDate  *internal.DateTime `json:"startDate"`
-		EndDate    *internal.DateTime `json:"endDate,omitempty"`
-		IssueDate  *internal.DateTime `json:"issueDate"`
-		PostedDate *internal.DateTime `json:"postedDate,omitempty"`
-		DueDate    *internal.DateTime `json:"dueDate,omitempty"`
-		CreatedAt  *internal.DateTime `json:"createdAt"`
-		UpdatedAt  *internal.DateTime `json:"updatedAt"`
+		CreatedAt             *internal.DateTime `json:"createdAt"`
+		DueAt                 *internal.DateTime `json:"dueAt,omitempty"`
+		IssuedAt              *internal.DateTime `json:"issuedAt,omitempty"`
+		MarkedUncollectibleAt *internal.DateTime `json:"markedUncollectibleAt,omitempty"`
+		PaidAt                *internal.DateTime `json:"paidAt,omitempty"`
+		SentAt                *internal.DateTime `json:"sentAt,omitempty"`
+		UpdatedAt             *internal.DateTime `json:"updatedAt"`
+		VoidedAt              *internal.DateTime `json:"voidedAt,omitempty"`
+		IssuesAt              *internal.DateTime `json:"issuesAt,omitempty"`
 	}{
-		embed:      embed(*i),
-		StartDate:  internal.NewDateTime(i.StartDate),
-		EndDate:    internal.NewOptionalDateTime(i.EndDate),
-		IssueDate:  internal.NewDateTime(i.IssueDate),
-		PostedDate: internal.NewOptionalDateTime(i.PostedDate),
-		DueDate:    internal.NewOptionalDateTime(i.DueDate),
-		CreatedAt:  internal.NewDateTime(i.CreatedAt),
-		UpdatedAt:  internal.NewDateTime(i.UpdatedAt),
+		embed:                 embed(*i),
+		CreatedAt:             internal.NewDateTime(i.CreatedAt),
+		DueAt:                 internal.NewOptionalDateTime(i.DueAt),
+		IssuedAt:              internal.NewOptionalDateTime(i.IssuedAt),
+		MarkedUncollectibleAt: internal.NewOptionalDateTime(i.MarkedUncollectibleAt),
+		PaidAt:                internal.NewOptionalDateTime(i.PaidAt),
+		SentAt:                internal.NewOptionalDateTime(i.SentAt),
+		UpdatedAt:             internal.NewDateTime(i.UpdatedAt),
+		VoidedAt:              internal.NewOptionalDateTime(i.VoidedAt),
+		IssuesAt:              internal.NewOptionalDateTime(i.IssuesAt),
 	}
 	return json.Marshal(marshaler)
 }
@@ -378,25 +520,403 @@ func (i *Invoice) String() string {
 	return fmt.Sprintf("%#v", i)
 }
 
+// Integers in minor units of the invoice's `currency`.
+type InvoiceAmounts struct {
+	// Credit notes applied to the invoice.
+	Credited int `json:"credited" url:"credited"`
+	// Discounts on every line.
+	Discounts int `json:"discounts" url:"discounts"`
+	// Payments allocated to the invoice.
+	Paid int `json:"paid" url:"paid"`
+	// What's still owed: `total` − `credited` − `paid`, never below 0. A credit note after full payment makes `paid` + `credited` exceed `total`.
+	Remaining int `json:"remaining" url:"remaining"`
+	// `subtotalBeforeDiscounts` − `discounts`. Commit drawdowns and proration credits are negative lines inside it.
+	Subtotal int `json:"subtotal" url:"subtotal"`
+	// Every line before discounts.
+	SubtotalBeforeDiscounts int `json:"subtotalBeforeDiscounts" url:"subtotalBeforeDiscounts"`
+	// Tax on `subtotal`.
+	Tax int `json:"tax" url:"tax"`
+	// `subtotal` + `tax`. Never negative on an invoice. Negative on a preview whose credits exceed its charges: billing issues a credit note for that amount instead of the invoice.
+	Total int `json:"total" url:"total"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceAmounts) GetCredited() int {
+	if i == nil {
+		return 0
+	}
+	return i.Credited
+}
+
+func (i *InvoiceAmounts) GetDiscounts() int {
+	if i == nil {
+		return 0
+	}
+	return i.Discounts
+}
+
+func (i *InvoiceAmounts) GetPaid() int {
+	if i == nil {
+		return 0
+	}
+	return i.Paid
+}
+
+func (i *InvoiceAmounts) GetRemaining() int {
+	if i == nil {
+		return 0
+	}
+	return i.Remaining
+}
+
+func (i *InvoiceAmounts) GetSubtotal() int {
+	if i == nil {
+		return 0
+	}
+	return i.Subtotal
+}
+
+func (i *InvoiceAmounts) GetSubtotalBeforeDiscounts() int {
+	if i == nil {
+		return 0
+	}
+	return i.SubtotalBeforeDiscounts
+}
+
+func (i *InvoiceAmounts) GetTax() int {
+	if i == nil {
+		return 0
+	}
+	return i.Tax
+}
+
+func (i *InvoiceAmounts) GetTotal() int {
+	if i == nil {
+		return 0
+	}
+	return i.Total
+}
+
+func (i *InvoiceAmounts) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceAmounts) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceAmounts
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceAmounts(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceAmounts) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// What a percent-of-total or cost-plus fee was a multiple of. amount is amount.amount × multiply, rounded half away from zero; quantity is 1 and unitAmount null. Absent for other fees.
+type InvoiceCalculationAppliedTo struct {
+	Amount *InvoiceCalculationAppliedToAmount `json:"amount" url:"amount"`
+	// The multiple of that amount the fee billed, as an exact non-negative decimal string of up to 30 fractional places: a percentage / 100, or the cost-plus multiplier.
+	Multiply string `json:"multiply" url:"multiply"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceCalculationAppliedTo) GetAmount() *InvoiceCalculationAppliedToAmount {
+	if i == nil {
+		return nil
+	}
+	return i.Amount
+}
+
+func (i *InvoiceCalculationAppliedTo) GetMultiply() string {
+	if i == nil {
+		return ""
+	}
+	return i.Multiply
+}
+
+func (i *InvoiceCalculationAppliedTo) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceCalculationAppliedTo) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceCalculationAppliedTo
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceCalculationAppliedTo(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceCalculationAppliedTo) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The amount the fee applied to, in exact minor units: for a percent-of-total fee, the invoice lines its percentage applied to; for a cost-plus fee, the tracked cost it marked up.
+type InvoiceCalculationAppliedToAmount struct {
+	// An exact decimal string that may be negative, up to 15 fractional places.
+	Amount string `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceCalculationAppliedToAmount) GetAmount() string {
+	if i == nil {
+		return ""
+	}
+	return i.Amount
+}
+
+func (i *InvoiceCalculationAppliedToAmount) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceCalculationAppliedToAmount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceCalculationAppliedToAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceCalculationAppliedToAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceCalculationAppliedToAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceCalculationAppliedToAmount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The quantity before minimum quantities and included units. Absent when unknown.
+type InvoiceCalculationRawQuantity struct {
+	// What `value` is measured in: a time unit such as `minute` or `month`, or what a meter counts, such as `token` or `ticket`.
+	Unit string `json:"unit" url:"unit"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceCalculationRawQuantity) GetUnit() string {
+	if i == nil {
+		return ""
+	}
+	return i.Unit
+}
+
+func (i *InvoiceCalculationRawQuantity) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoiceCalculationRawQuantity) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceCalculationRawQuantity) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceCalculationRawQuantity
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceCalculationRawQuantity(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceCalculationRawQuantity) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// Links to the issued invoice. New formats are added as fields here.
+type InvoiceDocuments struct {
+	// The customer-facing page. Anyone with the link can open it. `null` until finalized.
+	HostedURL *string `json:"hostedUrl,omitempty" url:"hostedUrl,omitempty"`
+	// The PDF. `null` until finalized.
+	PdfURL *string `json:"pdfUrl,omitempty" url:"pdfUrl,omitempty"`
+	// The UBL 2.1 e-invoice, `null` unless e-invoicing is on for the account.
+	UblURL *string `json:"ublUrl,omitempty" url:"ublUrl,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceDocuments) GetHostedURL() *string {
+	if i == nil {
+		return nil
+	}
+	return i.HostedURL
+}
+
+func (i *InvoiceDocuments) GetPdfURL() *string {
+	if i == nil {
+		return nil
+	}
+	return i.PdfURL
+}
+
+func (i *InvoiceDocuments) GetUblURL() *string {
+	if i == nil {
+		return nil
+	}
+	return i.UblURL
+}
+
+func (i *InvoiceDocuments) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceDocuments) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceDocuments
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceDocuments(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceDocuments) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// One charge on an invoice.
 type InvoiceLine struct {
-	ID                   string                   `json:"id" url:"id"`
-	OrderID              *string                  `json:"orderId,omitempty" url:"orderId,omitempty"`
-	OrderLineID          *string                  `json:"orderLineId,omitempty" url:"orderLineId,omitempty"`
-	OrderLineAttributeID *string                  `json:"orderLineAttributeId,omitempty" url:"orderLineAttributeId,omitempty"`
-	StartDate            time.Time                `json:"startDate" url:"startDate"`
-	EndDate              time.Time                `json:"endDate" url:"endDate"`
-	PaymentStatus        InvoiceLinePaymentStatus `json:"paymentStatus" url:"paymentStatus"`
-	Quantity             int                      `json:"quantity" url:"quantity"`
-	TotalPriceBeforeTax  float64                  `json:"totalPriceBeforeTax" url:"totalPriceBeforeTax"`
-	Tax                  float64                  `json:"tax" url:"tax"`
-	TaxRate              float64                  `json:"taxRate" url:"taxRate"`
-	TotalPriceAfterTax   float64                  `json:"totalPriceAfterTax" url:"totalPriceAfterTax"`
-	Currency             string                   `json:"currency" url:"currency"`
-	Description          string                   `json:"description" url:"description"`
-	BalanceAmount        float64                  `json:"balanceAmount" url:"balanceAmount"`
-	CreditedAmount       float64                  `json:"creditedAmount" url:"creditedAmount"`
-	CreatedAt            time.Time                `json:"createdAt" url:"createdAt"`
-	UpdatedAt            time.Time                `json:"updatedAt" url:"updatedAt"`
+	// The line's ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `invoiceLine`.
+	Object  InvoiceLineObject   `json:"object" url:"object"`
+	Amounts *InvoiceLineAmounts `json:"amounts" url:"amounts"`
+	// The `cmt_` commit, when the line came from one.
+	Commit *string `json:"commit,omitempty" url:"commit,omitempty"`
+	// What the buyer sees.
+	Description string `json:"description" url:"description"`
+	// Each discount applied to the line. A rate card line names each term and band that gave one.
+	Discounts []*InvoiceLineDiscountsItem `json:"discounts" url:"discounts"`
+	// The `ordl_` order line that produced it.
+	OrderLine *string `json:"orderLine,omitempty" url:"orderLine,omitempty"`
+	// How many units unitAmount prices, as a positive decimal string, including fractional rate-card blocks. Null when unitAmount is.
+	Per    *string        `json:"per,omitempty" url:"per,omitempty"`
+	Period *InvoicePeriod `json:"period" url:"period"`
+	// The `prc_` price, when the line came from one.
+	Price *string `json:"price,omitempty" url:"price,omitempty"`
+	// The `prod_` product its order line sells: on a rate card line, the rate card's product. `null` on a line with no order line, such as a manual line.
+	Product *string `json:"product,omitempty" url:"product,omitempty"`
+	// Units billed, as a decimal string. A per-unit usage line whose usage held a fraction gives its exact total ("4.5"), so quantity × `unitAmount` ÷ `per`, rounded once, is the amount before discounts; other lines give a whole number.
+	Quantity string `json:"quantity" url:"quantity"`
+	// The rate card's key, when the line came from one; the rate card API is in preview.
+	RateCard *string `json:"rateCard,omitempty" url:"rateCard,omitempty"`
+	// The tax code used.
+	TaxCode *string `json:"taxCode,omitempty" url:"taxCode,omitempty"`
+	// What kind of charge the line is. Expect new values.
+	Type InvoiceLineType `json:"type" url:"type"`
+	// The price the line was billed at, before discounts, for every `per` units: a decimal string in the currency's smallest unit (cents for USD), so it can carry a fraction of a cent (`"0.04"` is $0.0004). `null` where the line has no one unit price: tiered, graduated, cost-plus, percentage, credit-priced and proration lines. A rate card line with a stored per-unit rate shows that rate. A line billed before invoice lines kept their unit price gives its amount before discounts divided by its quantity only when that is its price (a manual line that divides evenly, or a per-unit line billed at exactly quantity × its listed price), and `null` otherwise, never an average.
+	UnitAmount *string `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
+	// The `adj_` adjustment whose money the line carries, or null. Only with `Paid-Beta: adjustments=v1`; omitted otherwise.
+	Adjustment  *string                 `json:"adjustment,omitempty" url:"adjustment,omitempty"`
+	Adjusts     *InvoiceLineAdjusts     `json:"adjusts,omitempty" url:"adjusts,omitempty"`
+	Calculation *InvoiceLineCalculation `json:"calculation,omitempty" url:"calculation,omitempty"`
+	// Why a complete calculation is unavailable, the most specific reason known: feeChangedAfterBilling (the fee was changed after this line was billed, and its pricing at billing time wasn’t recorded), orderDeletedAfterBilling (the order was deleted after billing, and the line’s pricing wasn’t recorded), priceNotRecorded (the line’s price wasn’t recorded), storedTotalNotRecorded (a one-time fee billed its stored total, which wasn’t recorded), baseNotRecorded (the total or cost a percentage or cost-plus fee applied to wasn’t recorded), quantityBasisNotRecorded (the usage before included units or a minimum wasn’t recorded), lineEdited (the line was edited after billing), recordingFailed (recording the calculation failed; the billed amount stands), rowsDoNotAddUp (the recorded rows don’t come to the billed amount), unsupportedProration, or notRecorded (incomplete historical evidence, where nothing narrower is known). Omitted when no supported reason was recorded. Expect new values.
+	CalculationUnavailableReason *string `json:"calculationUnavailableReason,omitempty" url:"calculationUnavailableReason,omitempty"`
+	// The `fee_` ID of the fee the line bills: one priced item of its order line. `null` on a line with no fee (credits overage, manual lines). Expandable: `expand=fee` on invoice lines, `expand=lines.fee` on a preview, returns the fee. Only with `Paid-Beta: adjustments=v1`; omitted otherwise.
+	Fee *string `json:"fee,omitempty" url:"fee,omitempty"`
+	// The keys of the rate card modifiers whose multipliers priced this line's usage, in the order the rate card version lists them. A rate card line is one rate at one modified price: usage priced with different modifiers is on separate lines, and `unitAmount` is the price after them. Empty on a rate card line priced at the rate's own price.
+	Modifiers []string `json:"modifiers,omitempty" url:"modifiers,omitempty"`
+	// The rate key recorded when this line was billed.
+	Rate *string `json:"rate,omitempty" url:"rate,omitempty"`
+	// The rate card version used to bill this line.
+	RateCardVersion *int                      `json:"rateCardVersion,omitempty" url:"rateCardVersion,omitempty"`
+	ServicePeriod   *InvoiceLineServicePeriod `json:"servicePeriod,omitempty" url:"servicePeriod,omitempty"`
+	Target          *InvoiceRateCardTarget    `json:"target,omitempty" url:"target,omitempty"`
+	// The stored ul_ usage line this charge bills; null on other charge types. Returned once the seller org’s usage line identity backfill is complete, on invoice reads (`invoices=v1`) and always on invoice lineage (`invoice_lineage=v1`, which refuses until then); omitted before that.
+	UsageLine *string `json:"usageLine,omitempty" url:"usageLine,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
@@ -409,88 +929,25 @@ func (i *InvoiceLine) GetID() string {
 	return i.ID
 }
 
-func (i *InvoiceLine) GetOrderID() *string {
-	if i == nil {
-		return nil
-	}
-	return i.OrderID
-}
-
-func (i *InvoiceLine) GetOrderLineID() *string {
-	if i == nil {
-		return nil
-	}
-	return i.OrderLineID
-}
-
-func (i *InvoiceLine) GetOrderLineAttributeID() *string {
-	if i == nil {
-		return nil
-	}
-	return i.OrderLineAttributeID
-}
-
-func (i *InvoiceLine) GetStartDate() time.Time {
-	if i == nil {
-		return time.Time{}
-	}
-	return i.StartDate
-}
-
-func (i *InvoiceLine) GetEndDate() time.Time {
-	if i == nil {
-		return time.Time{}
-	}
-	return i.EndDate
-}
-
-func (i *InvoiceLine) GetPaymentStatus() InvoiceLinePaymentStatus {
+func (i *InvoiceLine) GetObject() InvoiceLineObject {
 	if i == nil {
 		return ""
 	}
-	return i.PaymentStatus
+	return i.Object
 }
 
-func (i *InvoiceLine) GetQuantity() int {
+func (i *InvoiceLine) GetAmounts() *InvoiceLineAmounts {
 	if i == nil {
-		return 0
+		return nil
 	}
-	return i.Quantity
+	return i.Amounts
 }
 
-func (i *InvoiceLine) GetTotalPriceBeforeTax() float64 {
+func (i *InvoiceLine) GetCommit() *string {
 	if i == nil {
-		return 0
+		return nil
 	}
-	return i.TotalPriceBeforeTax
-}
-
-func (i *InvoiceLine) GetTax() float64 {
-	if i == nil {
-		return 0
-	}
-	return i.Tax
-}
-
-func (i *InvoiceLine) GetTaxRate() float64 {
-	if i == nil {
-		return 0
-	}
-	return i.TaxRate
-}
-
-func (i *InvoiceLine) GetTotalPriceAfterTax() float64 {
-	if i == nil {
-		return 0
-	}
-	return i.TotalPriceAfterTax
-}
-
-func (i *InvoiceLine) GetCurrency() string {
-	if i == nil {
-		return ""
-	}
-	return i.Currency
+	return i.Commit
 }
 
 func (i *InvoiceLine) GetDescription() string {
@@ -500,32 +957,158 @@ func (i *InvoiceLine) GetDescription() string {
 	return i.Description
 }
 
-func (i *InvoiceLine) GetBalanceAmount() float64 {
+func (i *InvoiceLine) GetDiscounts() []*InvoiceLineDiscountsItem {
 	if i == nil {
-		return 0
+		return nil
 	}
-	return i.BalanceAmount
+	return i.Discounts
 }
 
-func (i *InvoiceLine) GetCreditedAmount() float64 {
+func (i *InvoiceLine) GetOrderLine() *string {
 	if i == nil {
-		return 0
+		return nil
 	}
-	return i.CreditedAmount
+	return i.OrderLine
 }
 
-func (i *InvoiceLine) GetCreatedAt() time.Time {
+func (i *InvoiceLine) GetPer() *string {
 	if i == nil {
-		return time.Time{}
+		return nil
 	}
-	return i.CreatedAt
+	return i.Per
 }
 
-func (i *InvoiceLine) GetUpdatedAt() time.Time {
+func (i *InvoiceLine) GetPeriod() *InvoicePeriod {
 	if i == nil {
-		return time.Time{}
+		return nil
 	}
-	return i.UpdatedAt
+	return i.Period
+}
+
+func (i *InvoiceLine) GetPrice() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Price
+}
+
+func (i *InvoiceLine) GetProduct() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Product
+}
+
+func (i *InvoiceLine) GetQuantity() string {
+	if i == nil {
+		return ""
+	}
+	return i.Quantity
+}
+
+func (i *InvoiceLine) GetRateCard() *string {
+	if i == nil {
+		return nil
+	}
+	return i.RateCard
+}
+
+func (i *InvoiceLine) GetTaxCode() *string {
+	if i == nil {
+		return nil
+	}
+	return i.TaxCode
+}
+
+func (i *InvoiceLine) GetType() InvoiceLineType {
+	if i == nil {
+		return ""
+	}
+	return i.Type
+}
+
+func (i *InvoiceLine) GetUnitAmount() *string {
+	if i == nil {
+		return nil
+	}
+	return i.UnitAmount
+}
+
+func (i *InvoiceLine) GetAdjustment() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Adjustment
+}
+
+func (i *InvoiceLine) GetAdjusts() *InvoiceLineAdjusts {
+	if i == nil {
+		return nil
+	}
+	return i.Adjusts
+}
+
+func (i *InvoiceLine) GetCalculation() *InvoiceLineCalculation {
+	if i == nil {
+		return nil
+	}
+	return i.Calculation
+}
+
+func (i *InvoiceLine) GetCalculationUnavailableReason() *string {
+	if i == nil {
+		return nil
+	}
+	return i.CalculationUnavailableReason
+}
+
+func (i *InvoiceLine) GetFee() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Fee
+}
+
+func (i *InvoiceLine) GetModifiers() []string {
+	if i == nil {
+		return nil
+	}
+	return i.Modifiers
+}
+
+func (i *InvoiceLine) GetRate() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Rate
+}
+
+func (i *InvoiceLine) GetRateCardVersion() *int {
+	if i == nil {
+		return nil
+	}
+	return i.RateCardVersion
+}
+
+func (i *InvoiceLine) GetServicePeriod() *InvoiceLineServicePeriod {
+	if i == nil {
+		return nil
+	}
+	return i.ServicePeriod
+}
+
+func (i *InvoiceLine) GetTarget() *InvoiceRateCardTarget {
+	if i == nil {
+		return nil
+	}
+	return i.Target
+}
+
+func (i *InvoiceLine) GetUsageLine() *string {
+	if i == nil {
+		return nil
+	}
+	return i.UsageLine
 }
 
 func (i *InvoiceLine) GetExtraProperties() map[string]interface{} {
@@ -533,24 +1116,12 @@ func (i *InvoiceLine) GetExtraProperties() map[string]interface{} {
 }
 
 func (i *InvoiceLine) UnmarshalJSON(data []byte) error {
-	type embed InvoiceLine
-	var unmarshaler = struct {
-		embed
-		StartDate *internal.DateTime `json:"startDate"`
-		EndDate   *internal.DateTime `json:"endDate"`
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed: embed(*i),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+	type unmarshaler InvoiceLine
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*i = InvoiceLine(unmarshaler.embed)
-	i.StartDate = unmarshaler.StartDate.Time()
-	i.EndDate = unmarshaler.EndDate.Time()
-	i.CreatedAt = unmarshaler.CreatedAt.Time()
-	i.UpdatedAt = unmarshaler.UpdatedAt.Time()
+	*i = InvoiceLine(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *i)
 	if err != nil {
 		return err
@@ -558,24 +1129,6 @@ func (i *InvoiceLine) UnmarshalJSON(data []byte) error {
 	i.extraProperties = extraProperties
 	i.rawJSON = json.RawMessage(data)
 	return nil
-}
-
-func (i *InvoiceLine) MarshalJSON() ([]byte, error) {
-	type embed InvoiceLine
-	var marshaler = struct {
-		embed
-		StartDate *internal.DateTime `json:"startDate"`
-		EndDate   *internal.DateTime `json:"endDate"`
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-	}{
-		embed:     embed(*i),
-		StartDate: internal.NewDateTime(i.StartDate),
-		EndDate:   internal.NewDateTime(i.EndDate),
-		CreatedAt: internal.NewDateTime(i.CreatedAt),
-		UpdatedAt: internal.NewDateTime(i.UpdatedAt),
-	}
-	return json.Marshal(marshaler)
 }
 
 func (i *InvoiceLine) String() string {
@@ -590,70 +1143,236 @@ func (i *InvoiceLine) String() string {
 	return fmt.Sprintf("%#v", i)
 }
 
-type InvoiceLinePaymentStatus string
+// Set when the line corrects an earlier, already invoiced period: why, and the period it corrects. Null on every other line. Only with `Paid-Beta: invoice_lineage=v1`; omitted otherwise.
+type InvoiceLineAdjusts struct {
+	Period *InvoiceLineAdjustsPeriod `json:"period" url:"period"`
+	// `lateUsage` when the line bills usage that arrived after its period was invoiced, `voidedUsage` when it takes back usage voided after its period was invoiced. More values may be added.
+	Type InvoiceLineAdjustsType `json:"type" url:"type"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineAdjusts) GetPeriod() *InvoiceLineAdjustsPeriod {
+	if i == nil {
+		return nil
+	}
+	return i.Period
+}
+
+func (i *InvoiceLineAdjusts) GetType() InvoiceLineAdjustsType {
+	if i == nil {
+		return ""
+	}
+	return i.Type
+}
+
+func (i *InvoiceLineAdjusts) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineAdjusts) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineAdjusts
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineAdjusts(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineAdjusts) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The earlier period the usage belongs to, which is not the period this invoice bills.
+type InvoiceLineAdjustsPeriod struct {
+	// The midnight after the last day, in the account's billing timezone, exclusive.
+	EndsAt time.Time `json:"endsAt" url:"endsAt"`
+	// The first day's midnight, in the account's billing timezone.
+	StartsAt time.Time `json:"startsAt" url:"startsAt"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineAdjustsPeriod) GetEndsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.EndsAt
+}
+
+func (i *InvoiceLineAdjustsPeriod) GetStartsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.StartsAt
+}
+
+func (i *InvoiceLineAdjustsPeriod) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineAdjustsPeriod) UnmarshalJSON(data []byte) error {
+	type embed InvoiceLineAdjustsPeriod
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed: embed(*i),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*i = InvoiceLineAdjustsPeriod(unmarshaler.embed)
+	i.EndsAt = unmarshaler.EndsAt.Time()
+	i.StartsAt = unmarshaler.StartsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineAdjustsPeriod) MarshalJSON() ([]byte, error) {
+	type embed InvoiceLineAdjustsPeriod
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed:    embed(*i),
+		EndsAt:   internal.NewDateTime(i.EndsAt),
+		StartsAt: internal.NewDateTime(i.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (i *InvoiceLineAdjustsPeriod) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// `lateUsage` when the line bills usage that arrived after its period was invoiced, `voidedUsage` when it takes back usage voided after its period was invoiced. More values may be added.
+type InvoiceLineAdjustsType string
 
 const (
-	InvoiceLinePaymentStatusPending       InvoiceLinePaymentStatus = "pending"
-	InvoiceLinePaymentStatusPaid          InvoiceLinePaymentStatus = "paid"
-	InvoiceLinePaymentStatusPartiallyPaid InvoiceLinePaymentStatus = "partiallyPaid"
-	InvoiceLinePaymentStatusOverdue       InvoiceLinePaymentStatus = "overdue"
-	InvoiceLinePaymentStatusError         InvoiceLinePaymentStatus = "error"
+	InvoiceLineAdjustsTypeLateUsage   InvoiceLineAdjustsType = "lateUsage"
+	InvoiceLineAdjustsTypeVoidedUsage InvoiceLineAdjustsType = "voidedUsage"
 )
 
-func NewInvoiceLinePaymentStatusFromString(s string) (InvoiceLinePaymentStatus, error) {
+func NewInvoiceLineAdjustsTypeFromString(s string) (InvoiceLineAdjustsType, error) {
 	switch s {
-	case "pending":
-		return InvoiceLinePaymentStatusPending, nil
-	case "paid":
-		return InvoiceLinePaymentStatusPaid, nil
-	case "partiallyPaid":
-		return InvoiceLinePaymentStatusPartiallyPaid, nil
-	case "overdue":
-		return InvoiceLinePaymentStatusOverdue, nil
-	case "error":
-		return InvoiceLinePaymentStatusError, nil
+	case "lateUsage":
+		return InvoiceLineAdjustsTypeLateUsage, nil
+	case "voidedUsage":
+		return InvoiceLineAdjustsTypeVoidedUsage, nil
 	}
-	var t InvoiceLinePaymentStatus
+	var t InvoiceLineAdjustsType
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (i InvoiceLinePaymentStatus) Ptr() *InvoiceLinePaymentStatus {
+func (i InvoiceLineAdjustsType) Ptr() *InvoiceLineAdjustsType {
 	return &i
 }
 
-type InvoiceLinesResponse struct {
-	Data       []*InvoiceLine `json:"data" url:"data"`
-	Pagination *Pagination    `json:"pagination" url:"pagination"`
+// Minor units. Negative for proration credits and commit drawdowns. On a rate card line Paid computes exactly and rounds half away from zero to whole minor units. `beforeDiscounts` is the line's exact list amount rounded once, except under a contracted price above list, where it is the exact contracted amount rounded once and the `aboveList` row is that less the rounded list. Each percentage step, in stacking order, rounds the exact running amount once, and its discount row is the difference between consecutive rounded amounts, so `beforeDiscounts` minus the rows other than `aboveList` is `subtotal` exactly, and a row can differ by one minor unit from its own percentage: a list of exactly 25,000.5 with 15% then 5% off rounds to 25,001, 21,250 and 20,188, so its rows are 3,751 and 1,062, where each percentage alone would round to 3,750 and 1,063. Amount discounts come off after, rounded once per entry and order line per invoice and shared across lines as their rows say. `tax` is the tax provider's tax on the final `subtotal`. The invoice's total is the sum of its lines' `subtotal` plus tax, with nothing else rounded. A credit-priced reading takes its percentages on its exact amount, with no rounding to whole minor units, and its spend is rounded once, half away from zero to 15 decimal places.
+type InvoiceLineAmounts struct {
+	// Before discounts. On a rate card line with a contracted price above list, this includes what that price adds, shown on its `aboveList` discount row.
+	BeforeDiscounts int `json:"beforeDiscounts" url:"beforeDiscounts"`
+	// Credit notes applied to this line.
+	Credited int `json:"credited" url:"credited"`
+	// Discounts on this line.
+	Discounts int `json:"discounts" url:"discounts"`
+	// `beforeDiscounts` − `discounts`.
+	Subtotal int `json:"subtotal" url:"subtotal"`
+	// Tax on this line.
+	Tax int `json:"tax" url:"tax"`
+	// `subtotal` + `tax`.
+	Total int `json:"total" url:"total"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (i *InvoiceLinesResponse) GetData() []*InvoiceLine {
+func (i *InvoiceLineAmounts) GetBeforeDiscounts() int {
 	if i == nil {
-		return nil
+		return 0
 	}
-	return i.Data
+	return i.BeforeDiscounts
 }
 
-func (i *InvoiceLinesResponse) GetPagination() *Pagination {
+func (i *InvoiceLineAmounts) GetCredited() int {
 	if i == nil {
-		return nil
+		return 0
 	}
-	return i.Pagination
+	return i.Credited
 }
 
-func (i *InvoiceLinesResponse) GetExtraProperties() map[string]interface{} {
+func (i *InvoiceLineAmounts) GetDiscounts() int {
+	if i == nil {
+		return 0
+	}
+	return i.Discounts
+}
+
+func (i *InvoiceLineAmounts) GetSubtotal() int {
+	if i == nil {
+		return 0
+	}
+	return i.Subtotal
+}
+
+func (i *InvoiceLineAmounts) GetTax() int {
+	if i == nil {
+		return 0
+	}
+	return i.Tax
+}
+
+func (i *InvoiceLineAmounts) GetTotal() int {
+	if i == nil {
+		return 0
+	}
+	return i.Total
+}
+
+func (i *InvoiceLineAmounts) GetExtraProperties() map[string]interface{} {
 	return i.extraProperties
 }
 
-func (i *InvoiceLinesResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler InvoiceLinesResponse
+func (i *InvoiceLineAmounts) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineAmounts
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*i = InvoiceLinesResponse(value)
+	*i = InvoiceLineAmounts(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *i)
 	if err != nil {
 		return err
@@ -663,7 +1382,7 @@ func (i *InvoiceLinesResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (i *InvoiceLinesResponse) String() string {
+func (i *InvoiceLineAmounts) String() string {
 	if len(i.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
 			return value
@@ -675,39 +1394,40 @@ func (i *InvoiceLinesResponse) String() string {
 	return fmt.Sprintf("%#v", i)
 }
 
-type InvoiceListResponse struct {
-	Data       []*Invoice  `json:"data" url:"data"`
-	Pagination *Pagination `json:"pagination" url:"pagination"`
+// The recorded calculation and allocation, including historical line evidence; null when unavailable. Returned once the seller org’s usage line identity backfill is complete, on invoice reads (`invoices=v1`) and always on invoice lineage (`invoice_lineage=v1`, which refuses until then); omitted before that. No inline explanation fields are returned.
+type InvoiceLineCalculation struct {
+	PeriodTotal *InvoicePeriodTotal    `json:"periodTotal" url:"periodTotal"`
+	ThisLine    *InvoiceThisLineAmount `json:"thisLine" url:"thisLine"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (i *InvoiceListResponse) GetData() []*Invoice {
+func (i *InvoiceLineCalculation) GetPeriodTotal() *InvoicePeriodTotal {
 	if i == nil {
 		return nil
 	}
-	return i.Data
+	return i.PeriodTotal
 }
 
-func (i *InvoiceListResponse) GetPagination() *Pagination {
+func (i *InvoiceLineCalculation) GetThisLine() *InvoiceThisLineAmount {
 	if i == nil {
 		return nil
 	}
-	return i.Pagination
+	return i.ThisLine
 }
 
-func (i *InvoiceListResponse) GetExtraProperties() map[string]interface{} {
+func (i *InvoiceLineCalculation) GetExtraProperties() map[string]interface{} {
 	return i.extraProperties
 }
 
-func (i *InvoiceListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler InvoiceListResponse
+func (i *InvoiceLineCalculation) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineCalculation
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*i = InvoiceListResponse(value)
+	*i = InvoiceLineCalculation(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *i)
 	if err != nil {
 		return err
@@ -717,7 +1437,7 @@ func (i *InvoiceListResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (i *InvoiceListResponse) String() string {
+func (i *InvoiceLineCalculation) String() string {
 	if len(i.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
 			return value
@@ -729,28 +1449,2094 @@ func (i *InvoiceListResponse) String() string {
 	return fmt.Sprintf("%#v", i)
 }
 
+// A discount on one line.
+type InvoiceLineDiscount struct {
+	// Its share of the line's `amounts.discounts`.
+	Amount int `json:"amount" url:"amount"`
+	// What the buyer sees.
+	Label *string `json:"label,omitempty" url:"label,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineDiscount) GetAmount() int {
+	if i == nil {
+		return 0
+	}
+	return i.Amount
+}
+
+func (i *InvoiceLineDiscount) GetLabel() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Label
+}
+
+func (i *InvoiceLineDiscount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineDiscount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineDiscount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineDiscount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineDiscount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+type InvoiceLineDiscountsItem struct {
+	InvoiceLineDiscount     *InvoiceLineDiscount
+	InvoiceRateCardDiscount *InvoiceRateCardDiscount
+
+	typ string
+}
+
+func (i *InvoiceLineDiscountsItem) GetInvoiceLineDiscount() *InvoiceLineDiscount {
+	if i == nil {
+		return nil
+	}
+	return i.InvoiceLineDiscount
+}
+
+func (i *InvoiceLineDiscountsItem) GetInvoiceRateCardDiscount() *InvoiceRateCardDiscount {
+	if i == nil {
+		return nil
+	}
+	return i.InvoiceRateCardDiscount
+}
+
+func (i *InvoiceLineDiscountsItem) UnmarshalJSON(data []byte) error {
+	valueInvoiceLineDiscount := new(InvoiceLineDiscount)
+	if err := json.Unmarshal(data, &valueInvoiceLineDiscount); err == nil {
+		i.typ = "InvoiceLineDiscount"
+		i.InvoiceLineDiscount = valueInvoiceLineDiscount
+		return nil
+	}
+	valueInvoiceRateCardDiscount := new(InvoiceRateCardDiscount)
+	if err := json.Unmarshal(data, &valueInvoiceRateCardDiscount); err == nil {
+		i.typ = "InvoiceRateCardDiscount"
+		i.InvoiceRateCardDiscount = valueInvoiceRateCardDiscount
+		return nil
+	}
+	return fmt.Errorf("%s cannot be deserialized as a %T", data, i)
+}
+
+func (i InvoiceLineDiscountsItem) MarshalJSON() ([]byte, error) {
+	if i.typ == "InvoiceLineDiscount" || i.InvoiceLineDiscount != nil {
+		return json.Marshal(i.InvoiceLineDiscount)
+	}
+	if i.typ == "InvoiceRateCardDiscount" || i.InvoiceRateCardDiscount != nil {
+		return json.Marshal(i.InvoiceRateCardDiscount)
+	}
+	return nil, fmt.Errorf("type %T does not include a non-empty union type", i)
+}
+
+type InvoiceLineDiscountsItemVisitor interface {
+	VisitInvoiceLineDiscount(*InvoiceLineDiscount) error
+	VisitInvoiceRateCardDiscount(*InvoiceRateCardDiscount) error
+}
+
+func (i *InvoiceLineDiscountsItem) Accept(visitor InvoiceLineDiscountsItemVisitor) error {
+	if i.typ == "InvoiceLineDiscount" || i.InvoiceLineDiscount != nil {
+		return visitor.VisitInvoiceLineDiscount(i.InvoiceLineDiscount)
+	}
+	if i.typ == "InvoiceRateCardDiscount" || i.InvoiceRateCardDiscount != nil {
+		return visitor.VisitInvoiceRateCardDiscount(i.InvoiceRateCardDiscount)
+	}
+	return fmt.Errorf("type %T does not include a non-empty union type", i)
+}
+
+// The allowance billing actually applied to its post-minimum basis.
+type InvoiceLineIncluded struct {
+	// What `value` is measured in: a time unit such as `minute` or `month`, or what a meter counts, such as `token` or `ticket`.
+	Unit string `json:"unit" url:"unit"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineIncluded) GetUnit() string {
+	if i == nil {
+		return ""
+	}
+	return i.Unit
+}
+
+func (i *InvoiceLineIncluded) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoiceLineIncluded) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineIncluded) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineIncluded
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineIncluded(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineIncluded) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The included-unit term recorded as not applied.
+type InvoiceLineIncludedNotApplied struct {
+	// What `value` is measured in: a time unit such as `minute` or `month`, or what a meter counts, such as `token` or `ticket`.
+	Unit string `json:"unit" url:"unit"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineIncludedNotApplied) GetUnit() string {
+	if i == nil {
+		return ""
+	}
+	return i.Unit
+}
+
+func (i *InvoiceLineIncludedNotApplied) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoiceLineIncludedNotApplied) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineIncludedNotApplied) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineIncludedNotApplied
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineIncludedNotApplied(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineIncludedNotApplied) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// A page of an invoice's lines, in print order.
+type InvoiceLineList struct {
+	// The type of object. Always `list`.
+	Object InvoiceLineListObject `json:"object" url:"object"`
+	// The lines on this page, in the order the invoice prints them.
+	Data []*InvoiceLine `json:"data" url:"data"`
+	// Whether another page follows this one.
+	HasMore bool `json:"hasMore" url:"hasMore"`
+	// Send it as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"nextCursor,omitempty" url:"nextCursor,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineList) GetObject() InvoiceLineListObject {
+	if i == nil {
+		return ""
+	}
+	return i.Object
+}
+
+func (i *InvoiceLineList) GetData() []*InvoiceLine {
+	if i == nil {
+		return nil
+	}
+	return i.Data
+}
+
+func (i *InvoiceLineList) GetHasMore() bool {
+	if i == nil {
+		return false
+	}
+	return i.HasMore
+}
+
+func (i *InvoiceLineList) GetNextCursor() *string {
+	if i == nil {
+		return nil
+	}
+	return i.NextCursor
+}
+
+func (i *InvoiceLineList) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineList) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineList
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineList(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineList) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The type of object. Always `list`.
+type InvoiceLineListObject string
+
+const (
+	InvoiceLineListObjectList InvoiceLineListObject = "list"
+)
+
+func NewInvoiceLineListObjectFromString(s string) (InvoiceLineListObject, error) {
+	switch s {
+	case "list":
+		return InvoiceLineListObjectList, nil
+	}
+	var t InvoiceLineListObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoiceLineListObject) Ptr() *InvoiceLineListObject {
+	return &i
+}
+
+// The minimum quantity billing recorded before applying included units; minimumCharge, when present, is the monetary minimum.
+type InvoiceLineMinimum struct {
+	// What `value` is measured in: a time unit such as `minute` or `month`, or what a meter counts, such as `token` or `ticket`.
+	Unit string `json:"unit" url:"unit"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineMinimum) GetUnit() string {
+	if i == nil {
+		return ""
+	}
+	return i.Unit
+}
+
+func (i *InvoiceLineMinimum) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoiceLineMinimum) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineMinimum) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineMinimum
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineMinimum(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineMinimum) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The minimum term recorded as not applied.
+type InvoiceLineMinimumNotApplied struct {
+	// What `value` is measured in: a time unit such as `minute` or `month`, or what a meter counts, such as `token` or `ticket`.
+	Unit string `json:"unit" url:"unit"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineMinimumNotApplied) GetUnit() string {
+	if i == nil {
+		return ""
+	}
+	return i.Unit
+}
+
+func (i *InvoiceLineMinimumNotApplied) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoiceLineMinimumNotApplied) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineMinimumNotApplied) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineMinimumNotApplied
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineMinimumNotApplied(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineMinimumNotApplied) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// One combination of recorded modifiers, or one negotiated discount band billing applied to a rate-card charge.
+type InvoiceLineModifier struct {
+	Amount     *InvoiceModifierAmount     `json:"amount" url:"amount"`
+	BaseAmount *InvoiceModifierBaseAmount `json:"baseAmount" url:"baseAmount"`
+	// The modifier keys applied together; for a negotiated discount band, its entry's key.
+	Modifiers []string `json:"modifiers" url:"modifiers"`
+	// Their combined multiplier; for a discount band, 1 − percentOff / 100.
+	Multiply string                   `json:"multiply" url:"multiply"`
+	Quantity *InvoiceModifierQuantity `json:"quantity" url:"quantity"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineModifier) GetAmount() *InvoiceModifierAmount {
+	if i == nil {
+		return nil
+	}
+	return i.Amount
+}
+
+func (i *InvoiceLineModifier) GetBaseAmount() *InvoiceModifierBaseAmount {
+	if i == nil {
+		return nil
+	}
+	return i.BaseAmount
+}
+
+func (i *InvoiceLineModifier) GetModifiers() []string {
+	if i == nil {
+		return nil
+	}
+	return i.Modifiers
+}
+
+func (i *InvoiceLineModifier) GetMultiply() string {
+	if i == nil {
+		return ""
+	}
+	return i.Multiply
+}
+
+func (i *InvoiceLineModifier) GetQuantity() *InvoiceModifierQuantity {
+	if i == nil {
+		return nil
+	}
+	return i.Quantity
+}
+
+func (i *InvoiceLineModifier) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineModifier) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineModifier
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineModifier(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineModifier) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The type of object. Always `invoiceLine`.
+type InvoiceLineObject string
+
+const (
+	InvoiceLineObjectInvoiceLine InvoiceLineObject = "invoiceLine"
+)
+
+func NewInvoiceLineObjectFromString(s string) (InvoiceLineObject, error) {
+	switch s {
+	case "invoiceLine":
+		return InvoiceLineObjectInvoiceLine, nil
+	}
+	var t InvoiceLineObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoiceLineObject) Ptr() *InvoiceLineObject {
+	return &i
+}
+
+// How a partial period scaled the charge.
+type InvoiceLineProration struct {
+	Amount *InvoiceProrationAmount `json:"amount" url:"amount"`
+	// Days billed.
+	Days int `json:"days" url:"days"`
+	// The billed portion's exclusive end.
+	EndsAt time.Time `json:"endsAt" url:"endsAt"`
+	// Days in the full period.
+	PeriodDays int `json:"periodDays" url:"periodDays"`
+	// The rounding billing applied. Expect new values.
+	Rounding InvoiceLineProrationRounding `json:"rounding" url:"rounding"`
+	// The billed portion's start.
+	StartsAt   time.Time                   `json:"startsAt" url:"startsAt"`
+	FullAmount *InvoiceProrationFullAmount `json:"fullAmount,omitempty" url:"fullAmount,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineProration) GetAmount() *InvoiceProrationAmount {
+	if i == nil {
+		return nil
+	}
+	return i.Amount
+}
+
+func (i *InvoiceLineProration) GetDays() int {
+	if i == nil {
+		return 0
+	}
+	return i.Days
+}
+
+func (i *InvoiceLineProration) GetEndsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.EndsAt
+}
+
+func (i *InvoiceLineProration) GetPeriodDays() int {
+	if i == nil {
+		return 0
+	}
+	return i.PeriodDays
+}
+
+func (i *InvoiceLineProration) GetRounding() InvoiceLineProrationRounding {
+	if i == nil {
+		return ""
+	}
+	return i.Rounding
+}
+
+func (i *InvoiceLineProration) GetStartsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.StartsAt
+}
+
+func (i *InvoiceLineProration) GetFullAmount() *InvoiceProrationFullAmount {
+	if i == nil {
+		return nil
+	}
+	return i.FullAmount
+}
+
+func (i *InvoiceLineProration) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineProration) UnmarshalJSON(data []byte) error {
+	type embed InvoiceLineProration
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed: embed(*i),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*i = InvoiceLineProration(unmarshaler.embed)
+	i.EndsAt = unmarshaler.EndsAt.Time()
+	i.StartsAt = unmarshaler.StartsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineProration) MarshalJSON() ([]byte, error) {
+	type embed InvoiceLineProration
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed:    embed(*i),
+		EndsAt:   internal.NewDateTime(i.EndsAt),
+		StartsAt: internal.NewDateTime(i.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (i *InvoiceLineProration) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The rounding billing applied. Expect new values.
+type InvoiceLineProrationRounding string
+
+const (
+	InvoiceLineProrationRoundingHalfUp InvoiceLineProrationRounding = "halfUp"
+	InvoiceLineProrationRoundingDown   InvoiceLineProrationRounding = "down"
+)
+
+func NewInvoiceLineProrationRoundingFromString(s string) (InvoiceLineProrationRounding, error) {
+	switch s {
+	case "halfUp":
+		return InvoiceLineProrationRoundingHalfUp, nil
+	case "down":
+		return InvoiceLineProrationRoundingDown, nil
+	}
+	var t InvoiceLineProrationRounding
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoiceLineProrationRounding) Ptr() *InvoiceLineProrationRounding {
+	return &i
+}
+
+// The days the line pays for, or refunds when it is negative, in the account's billing timezone. `period` is the billing cycle the line was billed in; `servicePeriod` is the days it pays for. They differ on lines billed in advance and on proration lines. A manual line's are its invoice's days. `null` until billing has recorded them. Only with `Paid-Beta: invoice_lineage=v1`; omitted otherwise.
+type InvoiceLineServicePeriod struct {
+	// The midnight after the last day, in the account's billing timezone, exclusive.
+	EndsAt time.Time `json:"endsAt" url:"endsAt"`
+	// The first day's midnight, in the account's billing timezone.
+	StartsAt time.Time `json:"startsAt" url:"startsAt"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineServicePeriod) GetEndsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.EndsAt
+}
+
+func (i *InvoiceLineServicePeriod) GetStartsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.StartsAt
+}
+
+func (i *InvoiceLineServicePeriod) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineServicePeriod) UnmarshalJSON(data []byte) error {
+	type embed InvoiceLineServicePeriod
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed: embed(*i),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*i = InvoiceLineServicePeriod(unmarshaler.embed)
+	i.EndsAt = unmarshaler.EndsAt.Time()
+	i.StartsAt = unmarshaler.StartsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineServicePeriod) MarshalJSON() ([]byte, error) {
+	type embed InvoiceLineServicePeriod
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed:    embed(*i),
+		EndsAt:   internal.NewDateTime(i.EndsAt),
+		StartsAt: internal.NewDateTime(i.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (i *InvoiceLineServicePeriod) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// Recorded minimum or included terms not applied by historical billing.
+type InvoiceLineTermsNotApplied struct {
+	Included *InvoiceLineIncludedNotApplied `json:"included,omitempty" url:"included,omitempty"`
+	Minimum  *InvoiceLineMinimumNotApplied  `json:"minimum,omitempty" url:"minimum,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineTermsNotApplied) GetIncluded() *InvoiceLineIncludedNotApplied {
+	if i == nil {
+		return nil
+	}
+	return i.Included
+}
+
+func (i *InvoiceLineTermsNotApplied) GetMinimum() *InvoiceLineMinimumNotApplied {
+	if i == nil {
+		return nil
+	}
+	return i.Minimum
+}
+
+func (i *InvoiceLineTermsNotApplied) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineTermsNotApplied) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineTermsNotApplied
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineTermsNotApplied(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineTermsNotApplied) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// One reached tier of the price.
+type InvoiceLineTier struct {
+	Amount     *InvoiceTierAmount     `json:"amount" url:"amount"`
+	FlatAmount *InvoiceTierFlatAmount `json:"flatAmount,omitempty" url:"flatAmount,omitempty"`
+	// How many events or workflow instances reached this tier; null for period tiers.
+	Instances  *int                   `json:"instances,omitempty" url:"instances,omitempty"`
+	Quantity   *InvoiceTierQuantity   `json:"quantity" url:"quantity"`
+	UnitAmount *InvoiceTierUnitAmount `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
+	UpTo       *InvoiceTierUpperBound `json:"upTo,omitempty" url:"upTo,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineTier) GetAmount() *InvoiceTierAmount {
+	if i == nil {
+		return nil
+	}
+	return i.Amount
+}
+
+func (i *InvoiceLineTier) GetFlatAmount() *InvoiceTierFlatAmount {
+	if i == nil {
+		return nil
+	}
+	return i.FlatAmount
+}
+
+func (i *InvoiceLineTier) GetInstances() *int {
+	if i == nil {
+		return nil
+	}
+	return i.Instances
+}
+
+func (i *InvoiceLineTier) GetQuantity() *InvoiceTierQuantity {
+	if i == nil {
+		return nil
+	}
+	return i.Quantity
+}
+
+func (i *InvoiceLineTier) GetUnitAmount() *InvoiceTierUnitAmount {
+	if i == nil {
+		return nil
+	}
+	return i.UnitAmount
+}
+
+func (i *InvoiceLineTier) GetUpTo() *InvoiceTierUpperBound {
+	if i == nil {
+		return nil
+	}
+	return i.UpTo
+}
+
+func (i *InvoiceLineTier) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineTier) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineTier
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineTier(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineTier) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The stored tier explanation; the authoritative billed amount is unchanged by mismatches.
+type InvoiceLineTiered struct {
+	// Billing outcomes: minimumNotApplied, includedNotApplied, currentPricingEstimate, rowsDoNotAddUp, quantityMismatch, amountMismatch or prorationRoundedDown. Expect new values.
+	Cause []string `json:"cause" url:"cause"`
+	// How the price applies its tiers. Expect new values.
+	Mode       InvoiceLineTieredMode       `json:"mode" url:"mode"`
+	NotApplied *InvoiceLineTermsNotApplied `json:"notApplied,omitempty" url:"notApplied,omitempty"`
+	Per        *InvoiceTierPriceQuantity   `json:"per" url:"per"`
+	// Reached tiers, lowest first.
+	Tiers []*InvoiceLineTier `json:"tiers" url:"tiers"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineTiered) GetCause() []string {
+	if i == nil {
+		return nil
+	}
+	return i.Cause
+}
+
+func (i *InvoiceLineTiered) GetMode() InvoiceLineTieredMode {
+	if i == nil {
+		return ""
+	}
+	return i.Mode
+}
+
+func (i *InvoiceLineTiered) GetNotApplied() *InvoiceLineTermsNotApplied {
+	if i == nil {
+		return nil
+	}
+	return i.NotApplied
+}
+
+func (i *InvoiceLineTiered) GetPer() *InvoiceTierPriceQuantity {
+	if i == nil {
+		return nil
+	}
+	return i.Per
+}
+
+func (i *InvoiceLineTiered) GetTiers() []*InvoiceLineTier {
+	if i == nil {
+		return nil
+	}
+	return i.Tiers
+}
+
+func (i *InvoiceLineTiered) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineTiered) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineTiered
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineTiered(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineTiered) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// How the price applies its tiers. Expect new values.
+type InvoiceLineTieredMode string
+
+const (
+	InvoiceLineTieredModeGraduated InvoiceLineTieredMode = "graduated"
+	InvoiceLineTieredModeVolume    InvoiceLineTieredMode = "volume"
+)
+
+func NewInvoiceLineTieredModeFromString(s string) (InvoiceLineTieredMode, error) {
+	switch s {
+	case "graduated":
+		return InvoiceLineTieredModeGraduated, nil
+	case "volume":
+		return InvoiceLineTieredModeVolume, nil
+	}
+	var t InvoiceLineTieredMode
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoiceLineTieredMode) Ptr() *InvoiceLineTieredMode {
+	return &i
+}
+
+// What kind of charge the line is. Expect new values.
+type InvoiceLineType string
+
+const (
+	InvoiceLineTypeUsage          InvoiceLineType = "usage"
+	InvoiceLineTypeRecurring      InvoiceLineType = "recurring"
+	InvoiceLineTypeOneTime        InvoiceLineType = "oneTime"
+	InvoiceLineTypeSeat           InvoiceLineType = "seat"
+	InvoiceLineTypeProration      InvoiceLineType = "proration"
+	InvoiceLineTypeCommitTrueUp   InvoiceLineType = "commitTrueUp"
+	InvoiceLineTypeCommitDrawdown InvoiceLineType = "commitDrawdown"
+	InvoiceLineTypeCreditOverage  InvoiceLineType = "creditOverage"
+	InvoiceLineTypeManual         InvoiceLineType = "manual"
+)
+
+func NewInvoiceLineTypeFromString(s string) (InvoiceLineType, error) {
+	switch s {
+	case "usage":
+		return InvoiceLineTypeUsage, nil
+	case "recurring":
+		return InvoiceLineTypeRecurring, nil
+	case "oneTime":
+		return InvoiceLineTypeOneTime, nil
+	case "seat":
+		return InvoiceLineTypeSeat, nil
+	case "proration":
+		return InvoiceLineTypeProration, nil
+	case "commitTrueUp":
+		return InvoiceLineTypeCommitTrueUp, nil
+	case "commitDrawdown":
+		return InvoiceLineTypeCommitDrawdown, nil
+	case "creditOverage":
+		return InvoiceLineTypeCreditOverage, nil
+	case "manual":
+		return InvoiceLineTypeManual, nil
+	}
+	var t InvoiceLineType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoiceLineType) Ptr() *InvoiceLineType {
+	return &i
+}
+
+// One invoice line, as `GET /v1/invoices/{invoice}/lines` returns it, with the invoice, customer and order it belongs to. `calculation` says how it was priced, `usageLine` which usage it bills (its traced count is that usage line's lineage), and `adjusts` when it is late usage for an earlier period.
+type InvoiceLineageLine struct {
+	// The line's ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `invoiceLine`.
+	Object  InvoiceLineageLineObject `json:"object" url:"object"`
+	Amounts *InvoiceLineAmounts      `json:"amounts" url:"amounts"`
+	// The `cmt_` commit, when the line came from one.
+	Commit *string `json:"commit,omitempty" url:"commit,omitempty"`
+	// The currency of the line's invoice, which its amounts are in. Lines of one customer or order can be in different currencies: never add amounts across them.
+	Currency string `json:"currency" url:"currency"`
+	// The `cus_` customer the invoice bills.
+	Customer string `json:"customer" url:"customer"`
+	// What the buyer sees.
+	Description string `json:"description" url:"description"`
+	// Each discount applied to the line. A rate card line names each term and band that gave one.
+	Discounts []*InvoiceLineageLineDiscountsItem `json:"discounts" url:"discounts"`
+	// The `inv_` invoice the line is on, in any status.
+	Invoice string `json:"invoice" url:"invoice"`
+	// The `ord_` order that produced the line; null on a manual line.
+	Order *string `json:"order,omitempty" url:"order,omitempty"`
+	// The `ordl_` order line that produced it.
+	OrderLine *string `json:"orderLine,omitempty" url:"orderLine,omitempty"`
+	// How many units unitAmount prices, as a positive decimal string, including fractional rate-card blocks. Null when unitAmount is.
+	Per    *string        `json:"per,omitempty" url:"per,omitempty"`
+	Period *InvoicePeriod `json:"period" url:"period"`
+	// The `prc_` price, when the line came from one.
+	Price *string `json:"price,omitempty" url:"price,omitempty"`
+	// The `prod_` product its order line sells: on a rate card line, the rate card's product. `null` on a line with no order line, such as a manual line.
+	Product *string `json:"product,omitempty" url:"product,omitempty"`
+	// Units billed, as a decimal string. A per-unit usage line whose usage held a fraction gives its exact total ("4.5"), so quantity × `unitAmount` ÷ `per`, rounded once, is the amount before discounts; other lines give a whole number.
+	Quantity string `json:"quantity" url:"quantity"`
+	// The rate card's key, when the line came from one; the rate card API is in preview.
+	RateCard *string `json:"rateCard,omitempty" url:"rateCard,omitempty"`
+	// The tax code used.
+	TaxCode *string `json:"taxCode,omitempty" url:"taxCode,omitempty"`
+	// What kind of charge the line is. Expect new values.
+	Type InvoiceLineageLineType `json:"type" url:"type"`
+	// The price the line was billed at, before discounts, for every `per` units: a decimal string in the currency's smallest unit (cents for USD), so it can carry a fraction of a cent (`"0.04"` is $0.0004). `null` where the line has no one unit price: tiered, graduated, cost-plus, percentage, credit-priced and proration lines. A rate card line with a stored per-unit rate shows that rate. A line billed before invoice lines kept their unit price gives its amount before discounts divided by its quantity only when that is its price (a manual line that divides evenly, or a per-unit line billed at exactly quantity × its listed price), and `null` otherwise, never an average.
+	UnitAmount *string `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
+	// The `adj_` adjustment whose money the line carries, or null. Only with `Paid-Beta: adjustments=v1`; omitted otherwise.
+	Adjustment  *string                 `json:"adjustment,omitempty" url:"adjustment,omitempty"`
+	Adjusts     *InvoiceLineAdjusts     `json:"adjusts,omitempty" url:"adjusts,omitempty"`
+	Calculation *InvoiceLineCalculation `json:"calculation,omitempty" url:"calculation,omitempty"`
+	// Why a complete calculation is unavailable, the most specific reason known: feeChangedAfterBilling (the fee was changed after this line was billed, and its pricing at billing time wasn’t recorded), orderDeletedAfterBilling (the order was deleted after billing, and the line’s pricing wasn’t recorded), priceNotRecorded (the line’s price wasn’t recorded), storedTotalNotRecorded (a one-time fee billed its stored total, which wasn’t recorded), baseNotRecorded (the total or cost a percentage or cost-plus fee applied to wasn’t recorded), quantityBasisNotRecorded (the usage before included units or a minimum wasn’t recorded), lineEdited (the line was edited after billing), recordingFailed (recording the calculation failed; the billed amount stands), rowsDoNotAddUp (the recorded rows don’t come to the billed amount), unsupportedProration, or notRecorded (incomplete historical evidence, where nothing narrower is known). Omitted when no supported reason was recorded. Expect new values.
+	CalculationUnavailableReason *string `json:"calculationUnavailableReason,omitempty" url:"calculationUnavailableReason,omitempty"`
+	// The `fee_` ID of the fee the line bills: one priced item of its order line. `null` on a line with no fee (credits overage, manual lines). Expandable: `expand=fee` on invoice lines, `expand=lines.fee` on a preview, returns the fee. Only with `Paid-Beta: adjustments=v1`; omitted otherwise.
+	Fee *string `json:"fee,omitempty" url:"fee,omitempty"`
+	// The keys of the rate card modifiers whose multipliers priced this line's usage, in the order the rate card version lists them. A rate card line is one rate at one modified price: usage priced with different modifiers is on separate lines, and `unitAmount` is the price after them. Empty on a rate card line priced at the rate's own price.
+	Modifiers []string `json:"modifiers,omitempty" url:"modifiers,omitempty"`
+	// The rate key recorded when this line was billed.
+	Rate *string `json:"rate,omitempty" url:"rate,omitempty"`
+	// The rate card version used to bill this line.
+	RateCardVersion *int                      `json:"rateCardVersion,omitempty" url:"rateCardVersion,omitempty"`
+	ServicePeriod   *InvoiceLineServicePeriod `json:"servicePeriod,omitempty" url:"servicePeriod,omitempty"`
+	Target          *InvoiceRateCardTarget    `json:"target,omitempty" url:"target,omitempty"`
+	// The stored ul_ usage line this charge bills; null on other charge types. Returned once the seller org’s usage line identity backfill is complete, on invoice reads (`invoices=v1`) and always on invoice lineage (`invoice_lineage=v1`, which refuses until then); omitted before that.
+	UsageLine *string `json:"usageLine,omitempty" url:"usageLine,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineageLine) GetID() string {
+	if i == nil {
+		return ""
+	}
+	return i.ID
+}
+
+func (i *InvoiceLineageLine) GetObject() InvoiceLineageLineObject {
+	if i == nil {
+		return ""
+	}
+	return i.Object
+}
+
+func (i *InvoiceLineageLine) GetAmounts() *InvoiceLineAmounts {
+	if i == nil {
+		return nil
+	}
+	return i.Amounts
+}
+
+func (i *InvoiceLineageLine) GetCommit() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Commit
+}
+
+func (i *InvoiceLineageLine) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceLineageLine) GetCustomer() string {
+	if i == nil {
+		return ""
+	}
+	return i.Customer
+}
+
+func (i *InvoiceLineageLine) GetDescription() string {
+	if i == nil {
+		return ""
+	}
+	return i.Description
+}
+
+func (i *InvoiceLineageLine) GetDiscounts() []*InvoiceLineageLineDiscountsItem {
+	if i == nil {
+		return nil
+	}
+	return i.Discounts
+}
+
+func (i *InvoiceLineageLine) GetInvoice() string {
+	if i == nil {
+		return ""
+	}
+	return i.Invoice
+}
+
+func (i *InvoiceLineageLine) GetOrder() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Order
+}
+
+func (i *InvoiceLineageLine) GetOrderLine() *string {
+	if i == nil {
+		return nil
+	}
+	return i.OrderLine
+}
+
+func (i *InvoiceLineageLine) GetPer() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Per
+}
+
+func (i *InvoiceLineageLine) GetPeriod() *InvoicePeriod {
+	if i == nil {
+		return nil
+	}
+	return i.Period
+}
+
+func (i *InvoiceLineageLine) GetPrice() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Price
+}
+
+func (i *InvoiceLineageLine) GetProduct() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Product
+}
+
+func (i *InvoiceLineageLine) GetQuantity() string {
+	if i == nil {
+		return ""
+	}
+	return i.Quantity
+}
+
+func (i *InvoiceLineageLine) GetRateCard() *string {
+	if i == nil {
+		return nil
+	}
+	return i.RateCard
+}
+
+func (i *InvoiceLineageLine) GetTaxCode() *string {
+	if i == nil {
+		return nil
+	}
+	return i.TaxCode
+}
+
+func (i *InvoiceLineageLine) GetType() InvoiceLineageLineType {
+	if i == nil {
+		return ""
+	}
+	return i.Type
+}
+
+func (i *InvoiceLineageLine) GetUnitAmount() *string {
+	if i == nil {
+		return nil
+	}
+	return i.UnitAmount
+}
+
+func (i *InvoiceLineageLine) GetAdjustment() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Adjustment
+}
+
+func (i *InvoiceLineageLine) GetAdjusts() *InvoiceLineAdjusts {
+	if i == nil {
+		return nil
+	}
+	return i.Adjusts
+}
+
+func (i *InvoiceLineageLine) GetCalculation() *InvoiceLineCalculation {
+	if i == nil {
+		return nil
+	}
+	return i.Calculation
+}
+
+func (i *InvoiceLineageLine) GetCalculationUnavailableReason() *string {
+	if i == nil {
+		return nil
+	}
+	return i.CalculationUnavailableReason
+}
+
+func (i *InvoiceLineageLine) GetFee() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Fee
+}
+
+func (i *InvoiceLineageLine) GetModifiers() []string {
+	if i == nil {
+		return nil
+	}
+	return i.Modifiers
+}
+
+func (i *InvoiceLineageLine) GetRate() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Rate
+}
+
+func (i *InvoiceLineageLine) GetRateCardVersion() *int {
+	if i == nil {
+		return nil
+	}
+	return i.RateCardVersion
+}
+
+func (i *InvoiceLineageLine) GetServicePeriod() *InvoiceLineServicePeriod {
+	if i == nil {
+		return nil
+	}
+	return i.ServicePeriod
+}
+
+func (i *InvoiceLineageLine) GetTarget() *InvoiceRateCardTarget {
+	if i == nil {
+		return nil
+	}
+	return i.Target
+}
+
+func (i *InvoiceLineageLine) GetUsageLine() *string {
+	if i == nil {
+		return nil
+	}
+	return i.UsageLine
+}
+
+func (i *InvoiceLineageLine) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineageLine) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineageLine
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineageLine(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineageLine) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+type InvoiceLineageLineDiscountsItem struct {
+	InvoiceLineDiscount     *InvoiceLineDiscount
+	InvoiceRateCardDiscount *InvoiceRateCardDiscount
+
+	typ string
+}
+
+func (i *InvoiceLineageLineDiscountsItem) GetInvoiceLineDiscount() *InvoiceLineDiscount {
+	if i == nil {
+		return nil
+	}
+	return i.InvoiceLineDiscount
+}
+
+func (i *InvoiceLineageLineDiscountsItem) GetInvoiceRateCardDiscount() *InvoiceRateCardDiscount {
+	if i == nil {
+		return nil
+	}
+	return i.InvoiceRateCardDiscount
+}
+
+func (i *InvoiceLineageLineDiscountsItem) UnmarshalJSON(data []byte) error {
+	valueInvoiceLineDiscount := new(InvoiceLineDiscount)
+	if err := json.Unmarshal(data, &valueInvoiceLineDiscount); err == nil {
+		i.typ = "InvoiceLineDiscount"
+		i.InvoiceLineDiscount = valueInvoiceLineDiscount
+		return nil
+	}
+	valueInvoiceRateCardDiscount := new(InvoiceRateCardDiscount)
+	if err := json.Unmarshal(data, &valueInvoiceRateCardDiscount); err == nil {
+		i.typ = "InvoiceRateCardDiscount"
+		i.InvoiceRateCardDiscount = valueInvoiceRateCardDiscount
+		return nil
+	}
+	return fmt.Errorf("%s cannot be deserialized as a %T", data, i)
+}
+
+func (i InvoiceLineageLineDiscountsItem) MarshalJSON() ([]byte, error) {
+	if i.typ == "InvoiceLineDiscount" || i.InvoiceLineDiscount != nil {
+		return json.Marshal(i.InvoiceLineDiscount)
+	}
+	if i.typ == "InvoiceRateCardDiscount" || i.InvoiceRateCardDiscount != nil {
+		return json.Marshal(i.InvoiceRateCardDiscount)
+	}
+	return nil, fmt.Errorf("type %T does not include a non-empty union type", i)
+}
+
+type InvoiceLineageLineDiscountsItemVisitor interface {
+	VisitInvoiceLineDiscount(*InvoiceLineDiscount) error
+	VisitInvoiceRateCardDiscount(*InvoiceRateCardDiscount) error
+}
+
+func (i *InvoiceLineageLineDiscountsItem) Accept(visitor InvoiceLineageLineDiscountsItemVisitor) error {
+	if i.typ == "InvoiceLineDiscount" || i.InvoiceLineDiscount != nil {
+		return visitor.VisitInvoiceLineDiscount(i.InvoiceLineDiscount)
+	}
+	if i.typ == "InvoiceRateCardDiscount" || i.InvoiceRateCardDiscount != nil {
+		return visitor.VisitInvoiceRateCardDiscount(i.InvoiceRateCardDiscount)
+	}
+	return fmt.Errorf("type %T does not include a non-empty union type", i)
+}
+
+// The type of object. Always `invoiceLine`.
+type InvoiceLineageLineObject string
+
+const (
+	InvoiceLineageLineObjectInvoiceLine InvoiceLineageLineObject = "invoiceLine"
+)
+
+func NewInvoiceLineageLineObjectFromString(s string) (InvoiceLineageLineObject, error) {
+	switch s {
+	case "invoiceLine":
+		return InvoiceLineageLineObjectInvoiceLine, nil
+	}
+	var t InvoiceLineageLineObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoiceLineageLineObject) Ptr() *InvoiceLineageLineObject {
+	return &i
+}
+
+// What kind of charge the line is. Expect new values.
+type InvoiceLineageLineType string
+
+const (
+	InvoiceLineageLineTypeUsage          InvoiceLineageLineType = "usage"
+	InvoiceLineageLineTypeRecurring      InvoiceLineageLineType = "recurring"
+	InvoiceLineageLineTypeOneTime        InvoiceLineageLineType = "oneTime"
+	InvoiceLineageLineTypeSeat           InvoiceLineageLineType = "seat"
+	InvoiceLineageLineTypeProration      InvoiceLineageLineType = "proration"
+	InvoiceLineageLineTypeCommitTrueUp   InvoiceLineageLineType = "commitTrueUp"
+	InvoiceLineageLineTypeCommitDrawdown InvoiceLineageLineType = "commitDrawdown"
+	InvoiceLineageLineTypeCreditOverage  InvoiceLineageLineType = "creditOverage"
+	InvoiceLineageLineTypeManual         InvoiceLineageLineType = "manual"
+)
+
+func NewInvoiceLineageLineTypeFromString(s string) (InvoiceLineageLineType, error) {
+	switch s {
+	case "usage":
+		return InvoiceLineageLineTypeUsage, nil
+	case "recurring":
+		return InvoiceLineageLineTypeRecurring, nil
+	case "oneTime":
+		return InvoiceLineageLineTypeOneTime, nil
+	case "seat":
+		return InvoiceLineageLineTypeSeat, nil
+	case "proration":
+		return InvoiceLineageLineTypeProration, nil
+	case "commitTrueUp":
+		return InvoiceLineageLineTypeCommitTrueUp, nil
+	case "commitDrawdown":
+		return InvoiceLineageLineTypeCommitDrawdown, nil
+	case "creditOverage":
+		return InvoiceLineageLineTypeCreditOverage, nil
+	case "manual":
+		return InvoiceLineageLineTypeManual, nil
+	}
+	var t InvoiceLineageLineType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoiceLineageLineType) Ptr() *InvoiceLineageLineType {
+	return &i
+}
+
+// A page of invoice lines, oldest first.
+type InvoiceLineageList struct {
+	// The type of object. Always `list`.
+	Object InvoiceLineageListObject `json:"object" url:"object"`
+	// The lines on this page, oldest first.
+	Data []*InvoiceLineageLine `json:"data" url:"data"`
+	// Whether another page follows this one.
+	HasMore bool `json:"hasMore" url:"hasMore"`
+	// Send it as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"nextCursor,omitempty" url:"nextCursor,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceLineageList) GetObject() InvoiceLineageListObject {
+	if i == nil {
+		return ""
+	}
+	return i.Object
+}
+
+func (i *InvoiceLineageList) GetData() []*InvoiceLineageLine {
+	if i == nil {
+		return nil
+	}
+	return i.Data
+}
+
+func (i *InvoiceLineageList) GetHasMore() bool {
+	if i == nil {
+		return false
+	}
+	return i.HasMore
+}
+
+func (i *InvoiceLineageList) GetNextCursor() *string {
+	if i == nil {
+		return nil
+	}
+	return i.NextCursor
+}
+
+func (i *InvoiceLineageList) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceLineageList) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceLineageList
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceLineageList(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceLineageList) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The type of object. Always `list`.
+type InvoiceLineageListObject string
+
+const (
+	InvoiceLineageListObjectList InvoiceLineageListObject = "list"
+)
+
+func NewInvoiceLineageListObjectFromString(s string) (InvoiceLineageListObject, error) {
+	switch s {
+	case "list":
+		return InvoiceLineageListObjectList, nil
+	}
+	var t InvoiceLineageListObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoiceLineageListObject) Ptr() *InvoiceLineageListObject {
+	return &i
+}
+
+// A page of a list, newest first.
+type InvoiceList struct {
+	// The type of object. Always `list`.
+	Object InvoiceListObject `json:"object" url:"object"`
+	// The invoices on this page, newest first.
+	Data []*Invoice `json:"data" url:"data"`
+	// Whether another page follows this one.
+	HasMore bool `json:"hasMore" url:"hasMore"`
+	// Send it as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"nextCursor,omitempty" url:"nextCursor,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceList) GetObject() InvoiceListObject {
+	if i == nil {
+		return ""
+	}
+	return i.Object
+}
+
+func (i *InvoiceList) GetData() []*Invoice {
+	if i == nil {
+		return nil
+	}
+	return i.Data
+}
+
+func (i *InvoiceList) GetHasMore() bool {
+	if i == nil {
+		return false
+	}
+	return i.HasMore
+}
+
+func (i *InvoiceList) GetNextCursor() *string {
+	if i == nil {
+		return nil
+	}
+	return i.NextCursor
+}
+
+func (i *InvoiceList) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceList) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceList
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceList(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceList) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The type of object. Always `list`.
+type InvoiceListObject string
+
+const (
+	InvoiceListObjectList InvoiceListObject = "list"
+)
+
+func NewInvoiceListObjectFromString(s string) (InvoiceListObject, error) {
+	switch s {
+	case "list":
+		return InvoiceListObjectList, nil
+	}
+	var t InvoiceListObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoiceListObject) Ptr() *InvoiceListObject {
+	return &i
+}
+
+// The price’s monetary minimum as an exact non-negative decimal string in minor units, whether or not it applied. Billing prorates it for partial periods; a partial-period calculation requires complete recorded proration evidence. Omitted when the price has no monetary minimum or the historical minimum is unknown. The separate minimum field is a minimum quantity, not money.
+type InvoiceMinimumCharge struct {
+	// An exact calculated amount in minor units, up to 64 fractional places.
+	Amount string `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceMinimumCharge) GetAmount() string {
+	if i == nil {
+		return ""
+	}
+	return i.Amount
+}
+
+func (i *InvoiceMinimumCharge) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceMinimumCharge) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceMinimumCharge) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceMinimumCharge
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceMinimumCharge(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceMinimumCharge) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The amount added to reach the monetary minimum, in exact minor units. Zero when the floor did not bind; absent when unknown.
+type InvoiceMinimumChargeTopUp struct {
+	// An exact calculated amount in minor units, up to 64 fractional places.
+	Amount string `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceMinimumChargeTopUp) GetAmount() string {
+	if i == nil {
+		return ""
+	}
+	return i.Amount
+}
+
+func (i *InvoiceMinimumChargeTopUp) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceMinimumChargeTopUp) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceMinimumChargeTopUp) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceMinimumChargeTopUp
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceMinimumChargeTopUp(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceMinimumChargeTopUp) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The signed charge added or removed by these modifiers; a discount band's amount, in whole minor units, is part of the line's discounts.
+type InvoiceModifierAmount struct {
+	// An exact decimal string that may be negative, up to 15 fractional places.
+	Amount string `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceModifierAmount) GetAmount() string {
+	if i == nil {
+		return ""
+	}
+	return i.Amount
+}
+
+func (i *InvoiceModifierAmount) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceModifierAmount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceModifierAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceModifierAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceModifierAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceModifierAmount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The matching readings’ unmodified charge at the recorded rate, before proration and discounts, in exact minor units.
+type InvoiceModifierBaseAmount struct {
+	// An exact decimal string that may be negative, up to 15 fractional places.
+	Amount string `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceModifierBaseAmount) GetAmount() string {
+	if i == nil {
+		return ""
+	}
+	return i.Amount
+}
+
+func (i *InvoiceModifierBaseAmount) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceModifierBaseAmount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceModifierBaseAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceModifierBaseAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceModifierBaseAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceModifierBaseAmount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// Units to which these modifiers applied.
+type InvoiceModifierQuantity struct {
+	// What `value` is measured in: a time unit such as `minute` or `month`, or what a meter counts, such as `token` or `ticket`.
+	Unit string `json:"unit" url:"unit"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceModifierQuantity) GetUnit() string {
+	if i == nil {
+		return ""
+	}
+	return i.Unit
+}
+
+func (i *InvoiceModifierQuantity) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoiceModifierQuantity) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceModifierQuantity) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceModifierQuantity
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceModifierQuantity(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceModifierQuantity) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The source usage period.
+type InvoiceMoneyPeriod struct {
+	// When the usage period ends, exclusive.
+	EndsAt time.Time `json:"endsAt" url:"endsAt"`
+	// When the usage period starts.
+	StartsAt time.Time `json:"startsAt" url:"startsAt"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceMoneyPeriod) GetEndsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.EndsAt
+}
+
+func (i *InvoiceMoneyPeriod) GetStartsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.StartsAt
+}
+
+func (i *InvoiceMoneyPeriod) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceMoneyPeriod) UnmarshalJSON(data []byte) error {
+	type embed InvoiceMoneyPeriod
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed: embed(*i),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*i = InvoiceMoneyPeriod(unmarshaler.embed)
+	i.EndsAt = unmarshaler.EndsAt.Time()
+	i.StartsAt = unmarshaler.StartsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceMoneyPeriod) MarshalJSON() ([]byte, error) {
+	type embed InvoiceMoneyPeriod
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed:    embed(*i),
+		EndsAt:   internal.NewDateTime(i.EndsAt),
+		StartsAt: internal.NewDateTime(i.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (i *InvoiceMoneyPeriod) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The type of object. Always `invoice`.
+type InvoiceObject string
+
+const (
+	InvoiceObjectInvoice InvoiceObject = "invoice"
+)
+
+func NewInvoiceObjectFromString(s string) (InvoiceObject, error) {
+	switch s {
+	case "invoice":
+		return InvoiceObjectInvoice, nil
+	}
+	var t InvoiceObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoiceObject) Ptr() *InvoiceObject {
+	return &i
+}
+
+// `null` on drafts and voided invoices; kept on `uncollectible` ones, which can still be paid.
 type InvoicePaymentStatus string
 
 const (
-	InvoicePaymentStatusPending       InvoicePaymentStatus = "pending"
-	InvoicePaymentStatusPaid          InvoicePaymentStatus = "paid"
+	InvoicePaymentStatusUnpaid        InvoicePaymentStatus = "unpaid"
 	InvoicePaymentStatusPartiallyPaid InvoicePaymentStatus = "partiallyPaid"
-	InvoicePaymentStatusOverdue       InvoicePaymentStatus = "overdue"
-	InvoicePaymentStatusError         InvoicePaymentStatus = "error"
+	InvoicePaymentStatusPaid          InvoicePaymentStatus = "paid"
 )
 
 func NewInvoicePaymentStatusFromString(s string) (InvoicePaymentStatus, error) {
 	switch s {
-	case "pending":
-		return InvoicePaymentStatusPending, nil
-	case "paid":
-		return InvoicePaymentStatusPaid, nil
+	case "unpaid":
+		return InvoicePaymentStatusUnpaid, nil
 	case "partiallyPaid":
 		return InvoicePaymentStatusPartiallyPaid, nil
-	case "overdue":
-		return InvoicePaymentStatusOverdue, nil
-	case "error":
-		return InvoicePaymentStatusError, nil
+	case "paid":
+		return InvoicePaymentStatusPaid, nil
 	}
 	var t InvoicePaymentStatus
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
@@ -760,17 +3546,2111 @@ func (i InvoicePaymentStatus) Ptr() *InvoicePaymentStatus {
 	return &i
 }
 
+// From the order on order invoices; set on manual ones. `null` when a manual invoice was given only a `dueAt`.
+type InvoicePaymentTerms string
+
+const (
+	InvoicePaymentTermsDueOnReceipt InvoicePaymentTerms = "dueOnReceipt"
+	InvoicePaymentTermsNet15        InvoicePaymentTerms = "net15"
+	InvoicePaymentTermsNet30        InvoicePaymentTerms = "net30"
+	InvoicePaymentTermsNet45        InvoicePaymentTerms = "net45"
+	InvoicePaymentTermsNet60        InvoicePaymentTerms = "net60"
+	InvoicePaymentTermsNet90        InvoicePaymentTerms = "net90"
+)
+
+func NewInvoicePaymentTermsFromString(s string) (InvoicePaymentTerms, error) {
+	switch s {
+	case "dueOnReceipt":
+		return InvoicePaymentTermsDueOnReceipt, nil
+	case "net15":
+		return InvoicePaymentTermsNet15, nil
+	case "net30":
+		return InvoicePaymentTermsNet30, nil
+	case "net45":
+		return InvoicePaymentTermsNet45, nil
+	case "net60":
+		return InvoicePaymentTermsNet60, nil
+	case "net90":
+		return InvoicePaymentTermsNet90, nil
+	}
+	var t InvoicePaymentTerms
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoicePaymentTerms) Ptr() *InvoicePaymentTerms {
+	return &i
+}
+
+// A span of time; `endsAt` is exclusive.
+type InvoicePeriod struct {
+	// When the span ends, exclusive.
+	EndsAt time.Time `json:"endsAt" url:"endsAt"`
+	// When the span starts.
+	StartsAt time.Time `json:"startsAt" url:"startsAt"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoicePeriod) GetEndsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.EndsAt
+}
+
+func (i *InvoicePeriod) GetStartsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.StartsAt
+}
+
+func (i *InvoicePeriod) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoicePeriod) UnmarshalJSON(data []byte) error {
+	type embed InvoicePeriod
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed: embed(*i),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*i = InvoicePeriod(unmarshaler.embed)
+	i.EndsAt = unmarshaler.EndsAt.Time()
+	i.StartsAt = unmarshaler.StartsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoicePeriod) MarshalJSON() ([]byte, error) {
+	type embed InvoicePeriod
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed:    embed(*i),
+		EndsAt:   internal.NewDateTime(i.EndsAt),
+		StartsAt: internal.NewDateTime(i.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (i *InvoicePeriod) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// One recorded source-period calculation, from a stored rating or historical line evidence.
+type InvoicePeriodTotal struct {
+	Amount *InvoicePeriodTotalAmount `json:"amount" url:"amount"`
+	// All recorded billing outcomes for this period total, including currentPricingEstimate; tiered.cause repeats outcomes relevant to its tiers. Expect new values.
+	Cause    []string             `json:"cause" url:"cause"`
+	Included *InvoiceLineIncluded `json:"included,omitempty" url:"included,omitempty"`
+	Minimum  *InvoiceLineMinimum  `json:"minimum,omitempty" url:"minimum,omitempty"`
+	// Recorded modifier combinations and rate card discount bands; empty when none applied or none was recorded.
+	Modifiers  []*InvoiceLineModifier           `json:"modifiers" url:"modifiers"`
+	Per        *InvoicePeriodTotalPriceQuantity `json:"per,omitempty" url:"per,omitempty"`
+	Period     *InvoiceMoneyPeriod              `json:"period" url:"period"`
+	Proration  *InvoiceLineProration            `json:"proration,omitempty" url:"proration,omitempty"`
+	Quantity   *InvoicePeriodTotalQuantity      `json:"quantity" url:"quantity"`
+	Tiered     *InvoiceLineTiered               `json:"tiered,omitempty" url:"tiered,omitempty"`
+	UnitAmount *InvoicePeriodUnitAmount         `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
+	AppliedTo  *InvoiceCalculationAppliedTo     `json:"appliedTo,omitempty" url:"appliedTo,omitempty"`
+	// Whether the minimum quantity raised the billed quantity. minimumCharge describes money. Absent when unknown.
+	MinimumApplied     *bool                          `json:"minimumApplied,omitempty" url:"minimumApplied,omitempty"`
+	MinimumCharge      *InvoiceMinimumCharge          `json:"minimumCharge,omitempty" url:"minimumCharge,omitempty"`
+	MinimumChargeTopUp *InvoiceMinimumChargeTopUp     `json:"minimumChargeTopUp,omitempty" url:"minimumChargeTopUp,omitempty"`
+	RawQuantity        *InvoiceCalculationRawQuantity `json:"rawQuantity,omitempty" url:"rawQuantity,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoicePeriodTotal) GetAmount() *InvoicePeriodTotalAmount {
+	if i == nil {
+		return nil
+	}
+	return i.Amount
+}
+
+func (i *InvoicePeriodTotal) GetCause() []string {
+	if i == nil {
+		return nil
+	}
+	return i.Cause
+}
+
+func (i *InvoicePeriodTotal) GetIncluded() *InvoiceLineIncluded {
+	if i == nil {
+		return nil
+	}
+	return i.Included
+}
+
+func (i *InvoicePeriodTotal) GetMinimum() *InvoiceLineMinimum {
+	if i == nil {
+		return nil
+	}
+	return i.Minimum
+}
+
+func (i *InvoicePeriodTotal) GetModifiers() []*InvoiceLineModifier {
+	if i == nil {
+		return nil
+	}
+	return i.Modifiers
+}
+
+func (i *InvoicePeriodTotal) GetPer() *InvoicePeriodTotalPriceQuantity {
+	if i == nil {
+		return nil
+	}
+	return i.Per
+}
+
+func (i *InvoicePeriodTotal) GetPeriod() *InvoiceMoneyPeriod {
+	if i == nil {
+		return nil
+	}
+	return i.Period
+}
+
+func (i *InvoicePeriodTotal) GetProration() *InvoiceLineProration {
+	if i == nil {
+		return nil
+	}
+	return i.Proration
+}
+
+func (i *InvoicePeriodTotal) GetQuantity() *InvoicePeriodTotalQuantity {
+	if i == nil {
+		return nil
+	}
+	return i.Quantity
+}
+
+func (i *InvoicePeriodTotal) GetTiered() *InvoiceLineTiered {
+	if i == nil {
+		return nil
+	}
+	return i.Tiered
+}
+
+func (i *InvoicePeriodTotal) GetUnitAmount() *InvoicePeriodUnitAmount {
+	if i == nil {
+		return nil
+	}
+	return i.UnitAmount
+}
+
+func (i *InvoicePeriodTotal) GetAppliedTo() *InvoiceCalculationAppliedTo {
+	if i == nil {
+		return nil
+	}
+	return i.AppliedTo
+}
+
+func (i *InvoicePeriodTotal) GetMinimumApplied() *bool {
+	if i == nil {
+		return nil
+	}
+	return i.MinimumApplied
+}
+
+func (i *InvoicePeriodTotal) GetMinimumCharge() *InvoiceMinimumCharge {
+	if i == nil {
+		return nil
+	}
+	return i.MinimumCharge
+}
+
+func (i *InvoicePeriodTotal) GetMinimumChargeTopUp() *InvoiceMinimumChargeTopUp {
+	if i == nil {
+		return nil
+	}
+	return i.MinimumChargeTopUp
+}
+
+func (i *InvoicePeriodTotal) GetRawQuantity() *InvoiceCalculationRawQuantity {
+	if i == nil {
+		return nil
+	}
+	return i.RawQuantity
+}
+
+func (i *InvoicePeriodTotal) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoicePeriodTotal) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoicePeriodTotal
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoicePeriodTotal(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoicePeriodTotal) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The billed amount before discounts for the source period, whether whole or partial.
+type InvoicePeriodTotalAmount struct {
+	// Signed integer amount in the currency's minor units.
+	Amount int `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoicePeriodTotalAmount) GetAmount() int {
+	if i == nil {
+		return 0
+	}
+	return i.Amount
+}
+
+func (i *InvoicePeriodTotalAmount) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoicePeriodTotalAmount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoicePeriodTotalAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoicePeriodTotalAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoicePeriodTotalAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoicePeriodTotalAmount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The recorded quantity priced by unitAmount; null when unitAmount is null.
+type InvoicePeriodTotalPriceQuantity struct {
+	// What `value` is measured in: a time unit such as `minute` or `month`, or what a meter counts, such as `token` or `ticket`.
+	Unit string `json:"unit" url:"unit"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoicePeriodTotalPriceQuantity) GetUnit() string {
+	if i == nil {
+		return ""
+	}
+	return i.Unit
+}
+
+func (i *InvoicePeriodTotalPriceQuantity) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoicePeriodTotalPriceQuantity) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoicePeriodTotalPriceQuantity) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoicePeriodTotalPriceQuantity
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoicePeriodTotalPriceQuantity(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoicePeriodTotalPriceQuantity) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The full billed quantity after recorded minimum and included units.
+type InvoicePeriodTotalQuantity struct {
+	// What `value` is measured in: a time unit such as `minute` or `month`, or what a meter counts, such as `token` or `ticket`.
+	Unit string `json:"unit" url:"unit"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoicePeriodTotalQuantity) GetUnit() string {
+	if i == nil {
+		return ""
+	}
+	return i.Unit
+}
+
+func (i *InvoicePeriodTotalQuantity) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoicePeriodTotalQuantity) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoicePeriodTotalQuantity) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoicePeriodTotalQuantity
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoicePeriodTotalQuantity(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoicePeriodTotalQuantity) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The recorded minor-unit rate per per quantity; null when the total has no single unit price.
+type InvoicePeriodUnitAmount struct {
+	// An exact decimal string that may be negative, up to 15 fractional places.
+	Amount string `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoicePeriodUnitAmount) GetAmount() string {
+	if i == nil {
+		return ""
+	}
+	return i.Amount
+}
+
+func (i *InvoicePeriodUnitAmount) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoicePeriodUnitAmount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoicePeriodUnitAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoicePeriodUnitAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoicePeriodUnitAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoicePeriodUnitAmount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// What the order's next invoice would be right now. Nothing is stored, so it has no ID, number or documents.
+type InvoicePreview struct {
+	// The type of object. Always `invoicePreview`.
+	Object  InvoicePreviewObject `json:"object" url:"object"`
+	Amounts *InvoiceAmounts      `json:"amounts" url:"amounts"`
+	// The `con_` contacts who receive the invoice. An archived contact stays listed but receives nothing; when every one is archived, the invoice goes to the customer's billing contacts.
+	BillingContacts []string `json:"billingContacts" url:"billingContacts"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+	// The customer billed, as its `cus_` ID. For order invoices, the order's `billTo`.
+	Customer string `json:"customer" url:"customer"`
+	// When payment is due. On a draft it's projected from `paymentTerms`; finalizing keeps the same gap from `issuedAt`.
+	DueAt *time.Time `json:"dueAt,omitempty" url:"dueAt,omitempty"`
+	// Every line included in this invoice's totals.
+	Lines []*InvoicePreviewLine `json:"lines" url:"lines"`
+	// The `ord_` order the invoice bills; `null` on manual ones.
+	Order *string `json:"order,omitempty" url:"order,omitempty"`
+	// `true` when `finalized`, not paid, something is still owed and `dueAt` has passed.
+	Overdue bool `json:"overdue" url:"overdue"`
+	// `null` on drafts and voided invoices; kept on `uncollectible` ones, which can still be paid.
+	PaymentStatus *InvoicePreviewPaymentStatus `json:"paymentStatus,omitempty" url:"paymentStatus,omitempty"`
+	// From the order on order invoices; set on manual ones. `null` when a manual invoice was given only a `dueAt`.
+	PaymentTerms *InvoicePreviewPaymentTerms `json:"paymentTerms,omitempty" url:"paymentTerms,omitempty"`
+	Period       *InvoicePeriod              `json:"period" url:"period"`
+	// Printed on the document.
+	PurchaseOrderNumber *string `json:"purchaseOrderNumber,omitempty" url:"purchaseOrderNumber,omitempty"`
+	// `order` when the billing run, an activation or an amendment built it from an order, `manual` when it was created with `invoices.create`.
+	Source InvoicePreviewSource `json:"source" url:"source"`
+	// `building` while a billing run adds its lines, then `draft` until finalized, then `finalized`. `uncollectible` once written off, `voided` once voided; `voided` is final. A `building` invoice can't be changed. Payment is `paymentStatus`, not this. Expect new values.
+	Status InvoicePreviewStatus `json:"status" url:"status"`
+	Tax    *InvoiceTax          `json:"tax" url:"tax"`
+	// When this preview read the order usage.
+	AsOf *time.Time `json:"asOf,omitempty" url:"asOf,omitempty"`
+	// The scheduled issue date of the invoice this previews: the billing date that will create it, the same date its draft will carry in `issuesAt`. It is issued when that draft is finalized, which may be later. `null` when billing doesn't say. Always returned on a draft order's previews, which are told apart by it; on the preview of an order's next invoice, only with `Paid-Beta: invoice_lineage=v1`.
+	IssuesAt *time.Time `json:"issuesAt,omitempty" url:"issuesAt,omitempty"`
+	// Every usage line not yet invoiced that this preview does not price.
+	UsageNotIncluded []*InvoiceUsageNotIncluded `json:"usageNotIncluded,omitempty" url:"usageNotIncluded,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoicePreview) GetObject() InvoicePreviewObject {
+	if i == nil {
+		return ""
+	}
+	return i.Object
+}
+
+func (i *InvoicePreview) GetAmounts() *InvoiceAmounts {
+	if i == nil {
+		return nil
+	}
+	return i.Amounts
+}
+
+func (i *InvoicePreview) GetBillingContacts() []string {
+	if i == nil {
+		return nil
+	}
+	return i.BillingContacts
+}
+
+func (i *InvoicePreview) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoicePreview) GetCustomer() string {
+	if i == nil {
+		return ""
+	}
+	return i.Customer
+}
+
+func (i *InvoicePreview) GetDueAt() *time.Time {
+	if i == nil {
+		return nil
+	}
+	return i.DueAt
+}
+
+func (i *InvoicePreview) GetLines() []*InvoicePreviewLine {
+	if i == nil {
+		return nil
+	}
+	return i.Lines
+}
+
+func (i *InvoicePreview) GetOrder() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Order
+}
+
+func (i *InvoicePreview) GetOverdue() bool {
+	if i == nil {
+		return false
+	}
+	return i.Overdue
+}
+
+func (i *InvoicePreview) GetPaymentStatus() *InvoicePreviewPaymentStatus {
+	if i == nil {
+		return nil
+	}
+	return i.PaymentStatus
+}
+
+func (i *InvoicePreview) GetPaymentTerms() *InvoicePreviewPaymentTerms {
+	if i == nil {
+		return nil
+	}
+	return i.PaymentTerms
+}
+
+func (i *InvoicePreview) GetPeriod() *InvoicePeriod {
+	if i == nil {
+		return nil
+	}
+	return i.Period
+}
+
+func (i *InvoicePreview) GetPurchaseOrderNumber() *string {
+	if i == nil {
+		return nil
+	}
+	return i.PurchaseOrderNumber
+}
+
+func (i *InvoicePreview) GetSource() InvoicePreviewSource {
+	if i == nil {
+		return ""
+	}
+	return i.Source
+}
+
+func (i *InvoicePreview) GetStatus() InvoicePreviewStatus {
+	if i == nil {
+		return ""
+	}
+	return i.Status
+}
+
+func (i *InvoicePreview) GetTax() *InvoiceTax {
+	if i == nil {
+		return nil
+	}
+	return i.Tax
+}
+
+func (i *InvoicePreview) GetAsOf() *time.Time {
+	if i == nil {
+		return nil
+	}
+	return i.AsOf
+}
+
+func (i *InvoicePreview) GetIssuesAt() *time.Time {
+	if i == nil {
+		return nil
+	}
+	return i.IssuesAt
+}
+
+func (i *InvoicePreview) GetUsageNotIncluded() []*InvoiceUsageNotIncluded {
+	if i == nil {
+		return nil
+	}
+	return i.UsageNotIncluded
+}
+
+func (i *InvoicePreview) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoicePreview) UnmarshalJSON(data []byte) error {
+	type embed InvoicePreview
+	var unmarshaler = struct {
+		embed
+		DueAt    *internal.DateTime `json:"dueAt,omitempty"`
+		AsOf     *internal.DateTime `json:"asOf,omitempty"`
+		IssuesAt *internal.DateTime `json:"issuesAt,omitempty"`
+	}{
+		embed: embed(*i),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*i = InvoicePreview(unmarshaler.embed)
+	i.DueAt = unmarshaler.DueAt.TimePtr()
+	i.AsOf = unmarshaler.AsOf.TimePtr()
+	i.IssuesAt = unmarshaler.IssuesAt.TimePtr()
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoicePreview) MarshalJSON() ([]byte, error) {
+	type embed InvoicePreview
+	var marshaler = struct {
+		embed
+		DueAt    *internal.DateTime `json:"dueAt,omitempty"`
+		AsOf     *internal.DateTime `json:"asOf,omitempty"`
+		IssuesAt *internal.DateTime `json:"issuesAt,omitempty"`
+	}{
+		embed:    embed(*i),
+		DueAt:    internal.NewOptionalDateTime(i.DueAt),
+		AsOf:     internal.NewOptionalDateTime(i.AsOf),
+		IssuesAt: internal.NewOptionalDateTime(i.IssuesAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (i *InvoicePreview) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// One charge the receiving invoice would carry.
+type InvoicePreviewLine struct {
+	// The type of object. Always `invoicePreviewLine`.
+	Object  InvoicePreviewLineObject `json:"object" url:"object"`
+	Amounts *InvoiceLineAmounts      `json:"amounts" url:"amounts"`
+	// The `cmt_` commit, when the line came from one.
+	Commit *string `json:"commit,omitempty" url:"commit,omitempty"`
+	// What the buyer sees.
+	Description string `json:"description" url:"description"`
+	// Each discount applied to the line. A rate card line names each term and band that gave one.
+	Discounts []*InvoicePreviewLineDiscountsItem `json:"discounts" url:"discounts"`
+	// The `ordl_` order line that produced it.
+	OrderLine *string `json:"orderLine,omitempty" url:"orderLine,omitempty"`
+	// How many units unitAmount prices, as a positive decimal string, including fractional rate-card blocks. Null when unitAmount is.
+	Per    *string        `json:"per,omitempty" url:"per,omitempty"`
+	Period *InvoicePeriod `json:"period" url:"period"`
+	// The `prc_` price, when the line came from one.
+	Price *string `json:"price,omitempty" url:"price,omitempty"`
+	// The `prod_` product its order line sells: on a rate card line, the rate card's product. `null` on a line with no order line, such as a manual line.
+	Product *string `json:"product,omitempty" url:"product,omitempty"`
+	// Units billed, as a decimal string. A per-unit usage line whose usage held a fraction gives its exact total ("4.5"), so quantity × `unitAmount` ÷ `per`, rounded once, is the amount before discounts; other lines give a whole number.
+	Quantity string `json:"quantity" url:"quantity"`
+	// The rate card's key, when the line came from one; the rate card API is in preview.
+	RateCard *string `json:"rateCard,omitempty" url:"rateCard,omitempty"`
+	// The tax code used.
+	TaxCode *string `json:"taxCode,omitempty" url:"taxCode,omitempty"`
+	// What kind of charge the line is. Expect new values.
+	Type InvoicePreviewLineType `json:"type" url:"type"`
+	// The price the line was billed at, before discounts, for every `per` units: a decimal string in the currency's smallest unit (cents for USD), so it can carry a fraction of a cent (`"0.04"` is $0.0004). `null` where the line has no one unit price: tiered, graduated, cost-plus, percentage, credit-priced and proration lines. A rate card line with a stored per-unit rate shows that rate. A line billed before invoice lines kept their unit price gives its amount before discounts divided by its quantity only when that is its price (a manual line that divides evenly, or a per-unit line billed at exactly quantity × its listed price), and `null` otherwise, never an average.
+	UnitAmount  *string                 `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
+	Calculation *InvoiceLineCalculation `json:"calculation,omitempty" url:"calculation,omitempty"`
+	// Why a complete calculation is unavailable, the most specific reason known: feeChangedAfterBilling (the fee was changed after this line was billed, and its pricing at billing time wasn’t recorded), orderDeletedAfterBilling (the order was deleted after billing, and the line’s pricing wasn’t recorded), priceNotRecorded (the line’s price wasn’t recorded), storedTotalNotRecorded (a one-time fee billed its stored total, which wasn’t recorded), baseNotRecorded (the total or cost a percentage or cost-plus fee applied to wasn’t recorded), quantityBasisNotRecorded (the usage before included units or a minimum wasn’t recorded), lineEdited (the line was edited after billing), recordingFailed (recording the calculation failed; the billed amount stands), rowsDoNotAddUp (the recorded rows don’t come to the billed amount), unsupportedProration, or notRecorded (incomplete historical evidence, where nothing narrower is known). Omitted when no supported reason was recorded. Expect new values.
+	CalculationUnavailableReason *string `json:"calculationUnavailableReason,omitempty" url:"calculationUnavailableReason,omitempty"`
+	// The `fee_` ID of the fee the line bills: one priced item of its order line. `null` on a line with no fee (credits overage, manual lines). Expandable: `expand=fee` on invoice lines, `expand=lines.fee` on a preview, returns the fee. Only with `Paid-Beta: adjustments=v1`; omitted otherwise.
+	Fee *string `json:"fee,omitempty" url:"fee,omitempty"`
+	// The keys of the rate card modifiers whose multipliers priced this line's usage, in the order the rate card version lists them. A rate card line is one rate at one modified price: usage priced with different modifiers is on separate lines, and `unitAmount` is the price after them. Empty on a rate card line priced at the rate's own price.
+	Modifiers []string `json:"modifiers,omitempty" url:"modifiers,omitempty"`
+	// The rate key recorded when this line was billed.
+	Rate *string `json:"rate,omitempty" url:"rate,omitempty"`
+	// The rate card version used to bill this line.
+	RateCardVersion *int                      `json:"rateCardVersion,omitempty" url:"rateCardVersion,omitempty"`
+	ServicePeriod   *InvoiceLineServicePeriod `json:"servicePeriod,omitempty" url:"servicePeriod,omitempty"`
+	Target          *InvoiceRateCardTarget    `json:"target,omitempty" url:"target,omitempty"`
+	// The stored ul_ usage line this charge bills; null on other charge types. Returned once the seller org’s usage line identity backfill is complete, on invoice reads (`invoices=v1`) and always on invoice lineage (`invoice_lineage=v1`, which refuses until then); omitted before that.
+	UsageLine *string `json:"usageLine,omitempty" url:"usageLine,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoicePreviewLine) GetObject() InvoicePreviewLineObject {
+	if i == nil {
+		return ""
+	}
+	return i.Object
+}
+
+func (i *InvoicePreviewLine) GetAmounts() *InvoiceLineAmounts {
+	if i == nil {
+		return nil
+	}
+	return i.Amounts
+}
+
+func (i *InvoicePreviewLine) GetCommit() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Commit
+}
+
+func (i *InvoicePreviewLine) GetDescription() string {
+	if i == nil {
+		return ""
+	}
+	return i.Description
+}
+
+func (i *InvoicePreviewLine) GetDiscounts() []*InvoicePreviewLineDiscountsItem {
+	if i == nil {
+		return nil
+	}
+	return i.Discounts
+}
+
+func (i *InvoicePreviewLine) GetOrderLine() *string {
+	if i == nil {
+		return nil
+	}
+	return i.OrderLine
+}
+
+func (i *InvoicePreviewLine) GetPer() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Per
+}
+
+func (i *InvoicePreviewLine) GetPeriod() *InvoicePeriod {
+	if i == nil {
+		return nil
+	}
+	return i.Period
+}
+
+func (i *InvoicePreviewLine) GetPrice() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Price
+}
+
+func (i *InvoicePreviewLine) GetProduct() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Product
+}
+
+func (i *InvoicePreviewLine) GetQuantity() string {
+	if i == nil {
+		return ""
+	}
+	return i.Quantity
+}
+
+func (i *InvoicePreviewLine) GetRateCard() *string {
+	if i == nil {
+		return nil
+	}
+	return i.RateCard
+}
+
+func (i *InvoicePreviewLine) GetTaxCode() *string {
+	if i == nil {
+		return nil
+	}
+	return i.TaxCode
+}
+
+func (i *InvoicePreviewLine) GetType() InvoicePreviewLineType {
+	if i == nil {
+		return ""
+	}
+	return i.Type
+}
+
+func (i *InvoicePreviewLine) GetUnitAmount() *string {
+	if i == nil {
+		return nil
+	}
+	return i.UnitAmount
+}
+
+func (i *InvoicePreviewLine) GetCalculation() *InvoiceLineCalculation {
+	if i == nil {
+		return nil
+	}
+	return i.Calculation
+}
+
+func (i *InvoicePreviewLine) GetCalculationUnavailableReason() *string {
+	if i == nil {
+		return nil
+	}
+	return i.CalculationUnavailableReason
+}
+
+func (i *InvoicePreviewLine) GetFee() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Fee
+}
+
+func (i *InvoicePreviewLine) GetModifiers() []string {
+	if i == nil {
+		return nil
+	}
+	return i.Modifiers
+}
+
+func (i *InvoicePreviewLine) GetRate() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Rate
+}
+
+func (i *InvoicePreviewLine) GetRateCardVersion() *int {
+	if i == nil {
+		return nil
+	}
+	return i.RateCardVersion
+}
+
+func (i *InvoicePreviewLine) GetServicePeriod() *InvoiceLineServicePeriod {
+	if i == nil {
+		return nil
+	}
+	return i.ServicePeriod
+}
+
+func (i *InvoicePreviewLine) GetTarget() *InvoiceRateCardTarget {
+	if i == nil {
+		return nil
+	}
+	return i.Target
+}
+
+func (i *InvoicePreviewLine) GetUsageLine() *string {
+	if i == nil {
+		return nil
+	}
+	return i.UsageLine
+}
+
+func (i *InvoicePreviewLine) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoicePreviewLine) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoicePreviewLine
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoicePreviewLine(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoicePreviewLine) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+type InvoicePreviewLineDiscountsItem struct {
+	InvoiceLineDiscount     *InvoiceLineDiscount
+	InvoiceRateCardDiscount *InvoiceRateCardDiscount
+
+	typ string
+}
+
+func (i *InvoicePreviewLineDiscountsItem) GetInvoiceLineDiscount() *InvoiceLineDiscount {
+	if i == nil {
+		return nil
+	}
+	return i.InvoiceLineDiscount
+}
+
+func (i *InvoicePreviewLineDiscountsItem) GetInvoiceRateCardDiscount() *InvoiceRateCardDiscount {
+	if i == nil {
+		return nil
+	}
+	return i.InvoiceRateCardDiscount
+}
+
+func (i *InvoicePreviewLineDiscountsItem) UnmarshalJSON(data []byte) error {
+	valueInvoiceLineDiscount := new(InvoiceLineDiscount)
+	if err := json.Unmarshal(data, &valueInvoiceLineDiscount); err == nil {
+		i.typ = "InvoiceLineDiscount"
+		i.InvoiceLineDiscount = valueInvoiceLineDiscount
+		return nil
+	}
+	valueInvoiceRateCardDiscount := new(InvoiceRateCardDiscount)
+	if err := json.Unmarshal(data, &valueInvoiceRateCardDiscount); err == nil {
+		i.typ = "InvoiceRateCardDiscount"
+		i.InvoiceRateCardDiscount = valueInvoiceRateCardDiscount
+		return nil
+	}
+	return fmt.Errorf("%s cannot be deserialized as a %T", data, i)
+}
+
+func (i InvoicePreviewLineDiscountsItem) MarshalJSON() ([]byte, error) {
+	if i.typ == "InvoiceLineDiscount" || i.InvoiceLineDiscount != nil {
+		return json.Marshal(i.InvoiceLineDiscount)
+	}
+	if i.typ == "InvoiceRateCardDiscount" || i.InvoiceRateCardDiscount != nil {
+		return json.Marshal(i.InvoiceRateCardDiscount)
+	}
+	return nil, fmt.Errorf("type %T does not include a non-empty union type", i)
+}
+
+type InvoicePreviewLineDiscountsItemVisitor interface {
+	VisitInvoiceLineDiscount(*InvoiceLineDiscount) error
+	VisitInvoiceRateCardDiscount(*InvoiceRateCardDiscount) error
+}
+
+func (i *InvoicePreviewLineDiscountsItem) Accept(visitor InvoicePreviewLineDiscountsItemVisitor) error {
+	if i.typ == "InvoiceLineDiscount" || i.InvoiceLineDiscount != nil {
+		return visitor.VisitInvoiceLineDiscount(i.InvoiceLineDiscount)
+	}
+	if i.typ == "InvoiceRateCardDiscount" || i.InvoiceRateCardDiscount != nil {
+		return visitor.VisitInvoiceRateCardDiscount(i.InvoiceRateCardDiscount)
+	}
+	return fmt.Errorf("type %T does not include a non-empty union type", i)
+}
+
+// The type of object. Always `invoicePreviewLine`.
+type InvoicePreviewLineObject string
+
+const (
+	InvoicePreviewLineObjectInvoicePreviewLine InvoicePreviewLineObject = "invoicePreviewLine"
+)
+
+func NewInvoicePreviewLineObjectFromString(s string) (InvoicePreviewLineObject, error) {
+	switch s {
+	case "invoicePreviewLine":
+		return InvoicePreviewLineObjectInvoicePreviewLine, nil
+	}
+	var t InvoicePreviewLineObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoicePreviewLineObject) Ptr() *InvoicePreviewLineObject {
+	return &i
+}
+
+// What kind of charge the line is. Expect new values.
+type InvoicePreviewLineType string
+
+const (
+	InvoicePreviewLineTypeUsage          InvoicePreviewLineType = "usage"
+	InvoicePreviewLineTypeRecurring      InvoicePreviewLineType = "recurring"
+	InvoicePreviewLineTypeOneTime        InvoicePreviewLineType = "oneTime"
+	InvoicePreviewLineTypeSeat           InvoicePreviewLineType = "seat"
+	InvoicePreviewLineTypeProration      InvoicePreviewLineType = "proration"
+	InvoicePreviewLineTypeCommitTrueUp   InvoicePreviewLineType = "commitTrueUp"
+	InvoicePreviewLineTypeCommitDrawdown InvoicePreviewLineType = "commitDrawdown"
+	InvoicePreviewLineTypeCreditOverage  InvoicePreviewLineType = "creditOverage"
+	InvoicePreviewLineTypeManual         InvoicePreviewLineType = "manual"
+)
+
+func NewInvoicePreviewLineTypeFromString(s string) (InvoicePreviewLineType, error) {
+	switch s {
+	case "usage":
+		return InvoicePreviewLineTypeUsage, nil
+	case "recurring":
+		return InvoicePreviewLineTypeRecurring, nil
+	case "oneTime":
+		return InvoicePreviewLineTypeOneTime, nil
+	case "seat":
+		return InvoicePreviewLineTypeSeat, nil
+	case "proration":
+		return InvoicePreviewLineTypeProration, nil
+	case "commitTrueUp":
+		return InvoicePreviewLineTypeCommitTrueUp, nil
+	case "commitDrawdown":
+		return InvoicePreviewLineTypeCommitDrawdown, nil
+	case "creditOverage":
+		return InvoicePreviewLineTypeCreditOverage, nil
+	case "manual":
+		return InvoicePreviewLineTypeManual, nil
+	}
+	var t InvoicePreviewLineType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoicePreviewLineType) Ptr() *InvoicePreviewLineType {
+	return &i
+}
+
+// Every object in the list.
+type InvoicePreviewList struct {
+	// The type of object. Always `list`.
+	Object InvoicePreviewListObject `json:"object" url:"object"`
+	// Each invoice the draft would issue until its first billing period's usage is billed, in issue order. Empty when nothing would be billed.
+	Data []*InvoicePreview `json:"data" url:"data"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoicePreviewList) GetObject() InvoicePreviewListObject {
+	if i == nil {
+		return ""
+	}
+	return i.Object
+}
+
+func (i *InvoicePreviewList) GetData() []*InvoicePreview {
+	if i == nil {
+		return nil
+	}
+	return i.Data
+}
+
+func (i *InvoicePreviewList) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoicePreviewList) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoicePreviewList
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoicePreviewList(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoicePreviewList) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The type of object. Always `list`.
+type InvoicePreviewListObject string
+
+const (
+	InvoicePreviewListObjectList InvoicePreviewListObject = "list"
+)
+
+func NewInvoicePreviewListObjectFromString(s string) (InvoicePreviewListObject, error) {
+	switch s {
+	case "list":
+		return InvoicePreviewListObjectList, nil
+	}
+	var t InvoicePreviewListObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoicePreviewListObject) Ptr() *InvoicePreviewListObject {
+	return &i
+}
+
+// The type of object. Always `invoicePreview`.
+type InvoicePreviewObject string
+
+const (
+	InvoicePreviewObjectInvoicePreview InvoicePreviewObject = "invoicePreview"
+)
+
+func NewInvoicePreviewObjectFromString(s string) (InvoicePreviewObject, error) {
+	switch s {
+	case "invoicePreview":
+		return InvoicePreviewObjectInvoicePreview, nil
+	}
+	var t InvoicePreviewObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoicePreviewObject) Ptr() *InvoicePreviewObject {
+	return &i
+}
+
+// `null` on drafts and voided invoices; kept on `uncollectible` ones, which can still be paid.
+type InvoicePreviewPaymentStatus string
+
+const (
+	InvoicePreviewPaymentStatusUnpaid        InvoicePreviewPaymentStatus = "unpaid"
+	InvoicePreviewPaymentStatusPartiallyPaid InvoicePreviewPaymentStatus = "partiallyPaid"
+	InvoicePreviewPaymentStatusPaid          InvoicePreviewPaymentStatus = "paid"
+)
+
+func NewInvoicePreviewPaymentStatusFromString(s string) (InvoicePreviewPaymentStatus, error) {
+	switch s {
+	case "unpaid":
+		return InvoicePreviewPaymentStatusUnpaid, nil
+	case "partiallyPaid":
+		return InvoicePreviewPaymentStatusPartiallyPaid, nil
+	case "paid":
+		return InvoicePreviewPaymentStatusPaid, nil
+	}
+	var t InvoicePreviewPaymentStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoicePreviewPaymentStatus) Ptr() *InvoicePreviewPaymentStatus {
+	return &i
+}
+
+// From the order on order invoices; set on manual ones. `null` when a manual invoice was given only a `dueAt`.
+type InvoicePreviewPaymentTerms string
+
+const (
+	InvoicePreviewPaymentTermsDueOnReceipt InvoicePreviewPaymentTerms = "dueOnReceipt"
+	InvoicePreviewPaymentTermsNet15        InvoicePreviewPaymentTerms = "net15"
+	InvoicePreviewPaymentTermsNet30        InvoicePreviewPaymentTerms = "net30"
+	InvoicePreviewPaymentTermsNet45        InvoicePreviewPaymentTerms = "net45"
+	InvoicePreviewPaymentTermsNet60        InvoicePreviewPaymentTerms = "net60"
+	InvoicePreviewPaymentTermsNet90        InvoicePreviewPaymentTerms = "net90"
+)
+
+func NewInvoicePreviewPaymentTermsFromString(s string) (InvoicePreviewPaymentTerms, error) {
+	switch s {
+	case "dueOnReceipt":
+		return InvoicePreviewPaymentTermsDueOnReceipt, nil
+	case "net15":
+		return InvoicePreviewPaymentTermsNet15, nil
+	case "net30":
+		return InvoicePreviewPaymentTermsNet30, nil
+	case "net45":
+		return InvoicePreviewPaymentTermsNet45, nil
+	case "net60":
+		return InvoicePreviewPaymentTermsNet60, nil
+	case "net90":
+		return InvoicePreviewPaymentTermsNet90, nil
+	}
+	var t InvoicePreviewPaymentTerms
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoicePreviewPaymentTerms) Ptr() *InvoicePreviewPaymentTerms {
+	return &i
+}
+
+// `order` when the billing run, an activation or an amendment built it from an order, `manual` when it was created with `invoices.create`.
+type InvoicePreviewSource string
+
+const (
+	InvoicePreviewSourceOrder  InvoicePreviewSource = "order"
+	InvoicePreviewSourceManual InvoicePreviewSource = "manual"
+)
+
+func NewInvoicePreviewSourceFromString(s string) (InvoicePreviewSource, error) {
+	switch s {
+	case "order":
+		return InvoicePreviewSourceOrder, nil
+	case "manual":
+		return InvoicePreviewSourceManual, nil
+	}
+	var t InvoicePreviewSource
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoicePreviewSource) Ptr() *InvoicePreviewSource {
+	return &i
+}
+
+// `building` while a billing run adds its lines, then `draft` until finalized, then `finalized`. `uncollectible` once written off, `voided` once voided; `voided` is final. A `building` invoice can't be changed. Payment is `paymentStatus`, not this. Expect new values.
+type InvoicePreviewStatus string
+
+const (
+	InvoicePreviewStatusBuilding      InvoicePreviewStatus = "building"
+	InvoicePreviewStatusDraft         InvoicePreviewStatus = "draft"
+	InvoicePreviewStatusFinalized     InvoicePreviewStatus = "finalized"
+	InvoicePreviewStatusUncollectible InvoicePreviewStatus = "uncollectible"
+	InvoicePreviewStatusVoided        InvoicePreviewStatus = "voided"
+)
+
+func NewInvoicePreviewStatusFromString(s string) (InvoicePreviewStatus, error) {
+	switch s {
+	case "building":
+		return InvoicePreviewStatusBuilding, nil
+	case "draft":
+		return InvoicePreviewStatusDraft, nil
+	case "finalized":
+		return InvoicePreviewStatusFinalized, nil
+	case "uncollectible":
+		return InvoicePreviewStatusUncollectible, nil
+	case "voided":
+		return InvoicePreviewStatusVoided, nil
+	}
+	var t InvoicePreviewStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoicePreviewStatus) Ptr() *InvoicePreviewStatus {
+	return &i
+}
+
+// One reading of usage, priced as one event with these values would be.
+type InvoicePreviewUsage struct {
+	// The reading's event time. One of the previewed invoices must bill usage at that time: it is inside its line's dates and, in the account's billing timezone, inside the order's first billing period (for a line billed on its own dates, a cycle billed by the last of those invoices).
+	At time.Time `json:"at" url:"at"`
+	// How much of the rate's measure the reading counts.
+	Quantity string `json:"quantity" url:"quantity"`
+	// The rate's key, on the version that line pins.
+	Rate string `json:"rate" url:"rate"`
+	// The rate card's key. A line of the order must bill it.
+	RateCard string `json:"rateCard" url:"rateCard"`
+	// The dimension values the card's modifiers read, by the meter's dimension key. A dimension the rate matches on takes a value the rate matches. Left out, it is filled in when every value it could have bills on the same rate with the same modifiers, and refused when they don't.
+	Dimensions map[string]string `json:"dimensions,omitempty" url:"dimensions,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoicePreviewUsage) GetAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.At
+}
+
+func (i *InvoicePreviewUsage) GetQuantity() string {
+	if i == nil {
+		return ""
+	}
+	return i.Quantity
+}
+
+func (i *InvoicePreviewUsage) GetRate() string {
+	if i == nil {
+		return ""
+	}
+	return i.Rate
+}
+
+func (i *InvoicePreviewUsage) GetRateCard() string {
+	if i == nil {
+		return ""
+	}
+	return i.RateCard
+}
+
+func (i *InvoicePreviewUsage) GetDimensions() map[string]string {
+	if i == nil {
+		return nil
+	}
+	return i.Dimensions
+}
+
+func (i *InvoicePreviewUsage) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoicePreviewUsage) UnmarshalJSON(data []byte) error {
+	type embed InvoicePreviewUsage
+	var unmarshaler = struct {
+		embed
+		At *internal.DateTime `json:"at"`
+	}{
+		embed: embed(*i),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*i = InvoicePreviewUsage(unmarshaler.embed)
+	i.At = unmarshaler.At.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoicePreviewUsage) MarshalJSON() ([]byte, error) {
+	type embed InvoicePreviewUsage
+	var marshaler = struct {
+		embed
+		At *internal.DateTime `json:"at"`
+	}{
+		embed: embed(*i),
+		At:    internal.NewDateTime(i.At),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (i *InvoicePreviewUsage) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The signed whole-period amount less the billed amount.
+type InvoiceProrationAmount struct {
+	// Signed integer amount in the currency's minor units.
+	Amount int `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceProrationAmount) GetAmount() int {
+	if i == nil {
+		return 0
+	}
+	return i.Amount
+}
+
+func (i *InvoiceProrationAmount) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceProrationAmount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceProrationAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceProrationAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceProrationAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceProrationAmount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The exact full amount before the days / periodDays fraction, in minor units. Absent when unknown.
+type InvoiceProrationFullAmount struct {
+	// An exact calculated amount in minor units, up to 64 fractional places.
+	Amount string `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceProrationFullAmount) GetAmount() string {
+	if i == nil {
+		return ""
+	}
+	return i.Amount
+}
+
+func (i *InvoiceProrationFullAmount) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceProrationFullAmount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceProrationFullAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceProrationFullAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceProrationFullAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceProrationFullAmount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// A rate card discount recorded for one band, or the line's share of an amount discount: `entry` and `amount` only.
+type InvoiceRateCardDiscount struct {
+	// This row's discount in whole minor units, as a string. A percentage step's discount is the line's running amount rounded before the step minus the same amount rounded after it, so it can differ by one minor unit from the percentage applied on its own. A banded step's discount is shared among its band rows by largest remainder: each takes its exact share rounded down and the minor units left go one each to the largest remainders; if the rounded-down rows come to more than the step's discount, the row with the most gives one back at a time, ties to the larger exact share; any other tie goes to the entry first by `key` in byte order, then by `startsAt`, then to the lower band. An amount discount's row is the line's share of the entry's rounded amount: largest remainder over the entry's lines in proportion to the room each has left in the billing period, never above it, equal remainders to the line that comes first on the invoice: the earlier rate card version, then the rate's `key` in byte order, then the earlier stretch, then the line with fewer rate card modifiers, then by the modifiers' keys.
+	Amount string `json:"amount" url:"amount"`
+	// The negotiated pricing entry's `key` on the order. With `entryStartsAt` it names one entry: a renegotiated term keeps its key and starts again.
+	Entry string `json:"entry" url:"entry"`
+	// The negotiated pricing entry's `startsAt`, which with `entry` names the entry that gave this discount.
+	EntryStartsAt time.Time `json:"entryStartsAt" url:"entryStartsAt"`
+	// The term's `displayName` when the line was billed, as the buyer sees it. `null` when the term had none, and on lines billed before invoices recorded it.
+	Label *string `json:"label,omitempty" url:"label,omitempty"`
+	// Present on a contracted price above the rate's list price, which bills as written: `amount` is what it adds to the line, positive, and it is part of `amounts.beforeDiscounts`, not of `amounts.discounts`. So quantity × `unitAmount` ÷ `per`, rounded once, plus this row, less the other rows, is the line's `amounts.subtotal`.
+	AboveList *bool `json:"aboveList,omitempty" url:"aboveList,omitempty"`
+	// The recorded band for a rate card discount. Omitted on an amount discount's share.
+	Band *int `json:"band,omitempty" url:"band,omitempty"`
+	// The percentage this band took off the amount the steps before it left, which is the list amount only for the first step: 20% after a 10% discount takes 18 of 100. A percentage entry's own percentage is shown exactly. For a contracted price it is 100 × (1 − contracted unit price ÷ list unit price), rounded to 15 decimal places for display: the billed amount comes from the entry's contracted unit price, not from this figure. Omitted on an amount discount's share and on a contracted price above list.
+	PercentOff *string `json:"percentOff,omitempty" url:"percentOff,omitempty"`
+	// The exact quantity this band discounted. Omitted on an amount discount's share.
+	Quantity *string `json:"quantity,omitempty" url:"quantity,omitempty"`
+	// The kind of negotiated term that gave this discount: a contracted price, a percentage, a banded percentage or an amount off. Omitted on lines billed before invoices recorded it. Expect new values.
+	Type *InvoiceRateCardDiscountType `json:"type,omitempty" url:"type,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceRateCardDiscount) GetAmount() string {
+	if i == nil {
+		return ""
+	}
+	return i.Amount
+}
+
+func (i *InvoiceRateCardDiscount) GetEntry() string {
+	if i == nil {
+		return ""
+	}
+	return i.Entry
+}
+
+func (i *InvoiceRateCardDiscount) GetEntryStartsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.EntryStartsAt
+}
+
+func (i *InvoiceRateCardDiscount) GetLabel() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Label
+}
+
+func (i *InvoiceRateCardDiscount) GetAboveList() *bool {
+	if i == nil {
+		return nil
+	}
+	return i.AboveList
+}
+
+func (i *InvoiceRateCardDiscount) GetBand() *int {
+	if i == nil {
+		return nil
+	}
+	return i.Band
+}
+
+func (i *InvoiceRateCardDiscount) GetPercentOff() *string {
+	if i == nil {
+		return nil
+	}
+	return i.PercentOff
+}
+
+func (i *InvoiceRateCardDiscount) GetQuantity() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Quantity
+}
+
+func (i *InvoiceRateCardDiscount) GetType() *InvoiceRateCardDiscountType {
+	if i == nil {
+		return nil
+	}
+	return i.Type
+}
+
+func (i *InvoiceRateCardDiscount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceRateCardDiscount) UnmarshalJSON(data []byte) error {
+	type embed InvoiceRateCardDiscount
+	var unmarshaler = struct {
+		embed
+		EntryStartsAt *internal.DateTime `json:"entryStartsAt"`
+	}{
+		embed: embed(*i),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*i = InvoiceRateCardDiscount(unmarshaler.embed)
+	i.EntryStartsAt = unmarshaler.EntryStartsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceRateCardDiscount) MarshalJSON() ([]byte, error) {
+	type embed InvoiceRateCardDiscount
+	var marshaler = struct {
+		embed
+		EntryStartsAt *internal.DateTime `json:"entryStartsAt"`
+	}{
+		embed:         embed(*i),
+		EntryStartsAt: internal.NewDateTime(i.EntryStartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (i *InvoiceRateCardDiscount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The kind of negotiated term that gave this discount: a contracted price, a percentage, a banded percentage or an amount off. Omitted on lines billed before invoices recorded it. Expect new values.
+type InvoiceRateCardDiscountType string
+
+const (
+	InvoiceRateCardDiscountTypeContractedPrice  InvoiceRateCardDiscountType = "contractedPrice"
+	InvoiceRateCardDiscountTypePercentage       InvoiceRateCardDiscountType = "percentage"
+	InvoiceRateCardDiscountTypeBandedPercentage InvoiceRateCardDiscountType = "bandedPercentage"
+	InvoiceRateCardDiscountTypeAmount           InvoiceRateCardDiscountType = "amount"
+)
+
+func NewInvoiceRateCardDiscountTypeFromString(s string) (InvoiceRateCardDiscountType, error) {
+	switch s {
+	case "contractedPrice":
+		return InvoiceRateCardDiscountTypeContractedPrice, nil
+	case "percentage":
+		return InvoiceRateCardDiscountTypePercentage, nil
+	case "bandedPercentage":
+		return InvoiceRateCardDiscountTypeBandedPercentage, nil
+	case "amount":
+		return InvoiceRateCardDiscountTypeAmount, nil
+	}
+	var t InvoiceRateCardDiscountType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InvoiceRateCardDiscountType) Ptr() *InvoiceRateCardDiscountType {
+	return &i
+}
+
+// The rate’s target as recorded when this line was billed.
+type InvoiceRateCardTarget struct {
+	// The key of the measure, as recorded when the line was billed.
+	Measure string `json:"measure" url:"measure"`
+	// The key of the meter, as recorded when the line was billed.
+	Meter string `json:"meter" url:"meter"`
+	// Conditions on the meter’s dimensions.
+	Match []*InvoiceRateCardTargetCondition `json:"match,omitempty" url:"match,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceRateCardTarget) GetMeasure() string {
+	if i == nil {
+		return ""
+	}
+	return i.Measure
+}
+
+func (i *InvoiceRateCardTarget) GetMeter() string {
+	if i == nil {
+		return ""
+	}
+	return i.Meter
+}
+
+func (i *InvoiceRateCardTarget) GetMatch() []*InvoiceRateCardTargetCondition {
+	if i == nil {
+		return nil
+	}
+	return i.Match
+}
+
+func (i *InvoiceRateCardTarget) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceRateCardTarget) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceRateCardTarget
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceRateCardTarget(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceRateCardTarget) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// A condition on one dimension of the meter.
+type InvoiceRateCardTargetCondition struct {
+	Op     string
+	Eq     *InvoiceRateCardTargetConditionEq
+	Prefix *InvoiceRateCardTargetConditionPrefix
+	In     *InvoiceRateCardTargetConditionIn
+}
+
+func (i *InvoiceRateCardTargetCondition) GetOp() string {
+	if i == nil {
+		return ""
+	}
+	return i.Op
+}
+
+func (i *InvoiceRateCardTargetCondition) GetEq() *InvoiceRateCardTargetConditionEq {
+	if i == nil {
+		return nil
+	}
+	return i.Eq
+}
+
+func (i *InvoiceRateCardTargetCondition) GetPrefix() *InvoiceRateCardTargetConditionPrefix {
+	if i == nil {
+		return nil
+	}
+	return i.Prefix
+}
+
+func (i *InvoiceRateCardTargetCondition) GetIn() *InvoiceRateCardTargetConditionIn {
+	if i == nil {
+		return nil
+	}
+	return i.In
+}
+
+func (i *InvoiceRateCardTargetCondition) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Op string `json:"op"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	i.Op = unmarshaler.Op
+	if unmarshaler.Op == "" {
+		return fmt.Errorf("%T did not include discriminant op", i)
+	}
+	switch unmarshaler.Op {
+	case "eq":
+		value := new(InvoiceRateCardTargetConditionEq)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		i.Eq = value
+	case "prefix":
+		value := new(InvoiceRateCardTargetConditionPrefix)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		i.Prefix = value
+	case "in":
+		value := new(InvoiceRateCardTargetConditionIn)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		i.In = value
+	}
+	return nil
+}
+
+func (i InvoiceRateCardTargetCondition) MarshalJSON() ([]byte, error) {
+	if err := i.validate(); err != nil {
+		return nil, err
+	}
+	if i.Eq != nil {
+		return internal.MarshalJSONWithExtraProperty(i.Eq, "op", "eq")
+	}
+	if i.Prefix != nil {
+		return internal.MarshalJSONWithExtraProperty(i.Prefix, "op", "prefix")
+	}
+	if i.In != nil {
+		return internal.MarshalJSONWithExtraProperty(i.In, "op", "in")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", i)
+}
+
+type InvoiceRateCardTargetConditionVisitor interface {
+	VisitEq(*InvoiceRateCardTargetConditionEq) error
+	VisitPrefix(*InvoiceRateCardTargetConditionPrefix) error
+	VisitIn(*InvoiceRateCardTargetConditionIn) error
+}
+
+func (i *InvoiceRateCardTargetCondition) Accept(visitor InvoiceRateCardTargetConditionVisitor) error {
+	if i.Eq != nil {
+		return visitor.VisitEq(i.Eq)
+	}
+	if i.Prefix != nil {
+		return visitor.VisitPrefix(i.Prefix)
+	}
+	if i.In != nil {
+		return visitor.VisitIn(i.In)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", i)
+}
+
+func (i *InvoiceRateCardTargetCondition) validate() error {
+	if i == nil {
+		return fmt.Errorf("type %T is nil", i)
+	}
+	var fields []string
+	if i.Eq != nil {
+		fields = append(fields, "eq")
+	}
+	if i.Prefix != nil {
+		fields = append(fields, "prefix")
+	}
+	if i.In != nil {
+		fields = append(fields, "in")
+	}
+	if len(fields) == 0 {
+		if i.Op != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", i, i.Op)
+		}
+		return fmt.Errorf("type %T is empty", i)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", i, fields)
+	}
+	if i.Op != "" {
+		field := fields[0]
+		if i.Op != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				i,
+				i.Op,
+				i,
+			)
+		}
+	}
+	return nil
+}
+
+type InvoiceRateCardTargetConditionEq struct {
+	// A dimension declared by the meter.
+	Dimension string `json:"dimension" url:"dimension"`
+	// A value of the dimension.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceRateCardTargetConditionEq) GetDimension() string {
+	if i == nil {
+		return ""
+	}
+	return i.Dimension
+}
+
+func (i *InvoiceRateCardTargetConditionEq) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoiceRateCardTargetConditionEq) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceRateCardTargetConditionEq) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceRateCardTargetConditionEq
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceRateCardTargetConditionEq(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceRateCardTargetConditionEq) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+type InvoiceRateCardTargetConditionIn struct {
+	// A dimension declared by the meter.
+	Dimension string `json:"dimension" url:"dimension"`
+	// The values that match.
+	Value []string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceRateCardTargetConditionIn) GetDimension() string {
+	if i == nil {
+		return ""
+	}
+	return i.Dimension
+}
+
+func (i *InvoiceRateCardTargetConditionIn) GetValue() []string {
+	if i == nil {
+		return nil
+	}
+	return i.Value
+}
+
+func (i *InvoiceRateCardTargetConditionIn) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceRateCardTargetConditionIn) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceRateCardTargetConditionIn
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceRateCardTargetConditionIn(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceRateCardTargetConditionIn) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+type InvoiceRateCardTargetConditionPrefix struct {
+	// A dimension declared by the meter.
+	Dimension string `json:"dimension" url:"dimension"`
+	// A value of the dimension.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceRateCardTargetConditionPrefix) GetDimension() string {
+	if i == nil {
+		return ""
+	}
+	return i.Dimension
+}
+
+func (i *InvoiceRateCardTargetConditionPrefix) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoiceRateCardTargetConditionPrefix) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceRateCardTargetConditionPrefix) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceRateCardTargetConditionPrefix
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceRateCardTargetConditionPrefix(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceRateCardTargetConditionPrefix) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// `order` when the billing run, an activation or an amendment built it from an order, `manual` when it was created with `invoices.create`.
 type InvoiceSource string
 
 const (
-	InvoiceSourceOrderBased InvoiceSource = "order_based"
-	InvoiceSourceManual     InvoiceSource = "manual"
+	InvoiceSourceOrder  InvoiceSource = "order"
+	InvoiceSourceManual InvoiceSource = "manual"
 )
 
 func NewInvoiceSourceFromString(s string) (InvoiceSource, error) {
 	switch s {
-	case "order_based":
-		return InvoiceSourceOrderBased, nil
+	case "order":
+		return InvoiceSourceOrder, nil
 	case "manual":
 		return InvoiceSourceManual, nil
 	}
@@ -782,16 +5662,15 @@ func (i InvoiceSource) Ptr() *InvoiceSource {
 	return &i
 }
 
+// `building` while a billing run adds its lines, then `draft` until finalized, then `finalized`. `uncollectible` once written off, `voided` once voided; `voided` is final. A `building` invoice can't be changed. Payment is `paymentStatus`, not this. Expect new values.
 type InvoiceStatus string
 
 const (
-	InvoiceStatusBuilding InvoiceStatus = "building"
-	InvoiceStatusDraft    InvoiceStatus = "draft"
-	InvoiceStatusPending  InvoiceStatus = "pending"
-	InvoiceStatusPosted   InvoiceStatus = "posted"
-	InvoiceStatusVoided   InvoiceStatus = "voided"
-	InvoiceStatusCanceled InvoiceStatus = "canceled"
-	InvoiceStatusError    InvoiceStatus = "error"
+	InvoiceStatusBuilding      InvoiceStatus = "building"
+	InvoiceStatusDraft         InvoiceStatus = "draft"
+	InvoiceStatusFinalized     InvoiceStatus = "finalized"
+	InvoiceStatusUncollectible InvoiceStatus = "uncollectible"
+	InvoiceStatusVoided        InvoiceStatus = "voided"
 )
 
 func NewInvoiceStatusFromString(s string) (InvoiceStatus, error) {
@@ -800,16 +5679,12 @@ func NewInvoiceStatusFromString(s string) (InvoiceStatus, error) {
 		return InvoiceStatusBuilding, nil
 	case "draft":
 		return InvoiceStatusDraft, nil
-	case "pending":
-		return InvoiceStatusPending, nil
-	case "posted":
-		return InvoiceStatusPosted, nil
+	case "finalized":
+		return InvoiceStatusFinalized, nil
+	case "uncollectible":
+		return InvoiceStatusUncollectible, nil
 	case "voided":
 		return InvoiceStatusVoided, nil
-	case "canceled":
-		return InvoiceStatusCanceled, nil
-	case "error":
-		return InvoiceStatusError, nil
 	}
 	var t InvoiceStatus
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
@@ -819,28 +5694,176 @@ func (i InvoiceStatus) Ptr() *InvoiceStatus {
 	return &i
 }
 
+// Tax on the invoice.
+type InvoiceTax struct {
+	// Tax by jurisdiction. Empty until tax is calculated.
+	Breakdown []*InvoiceTaxBreakdown `json:"breakdown" url:"breakdown"`
+	// Whether the customer is tax-exempt.
+	Exempt bool `json:"exempt" url:"exempt"`
+	// `notApplicable` with no tax provider, `pending` until calculated (or after an edit), `calculated`, or `failed` when the provider refused. Expect new values.
+	Status InvoiceTaxStatus `json:"status" url:"status"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceTax) GetBreakdown() []*InvoiceTaxBreakdown {
+	if i == nil {
+		return nil
+	}
+	return i.Breakdown
+}
+
+func (i *InvoiceTax) GetExempt() bool {
+	if i == nil {
+		return false
+	}
+	return i.Exempt
+}
+
+func (i *InvoiceTax) GetStatus() InvoiceTaxStatus {
+	if i == nil {
+		return ""
+	}
+	return i.Status
+}
+
+func (i *InvoiceTax) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceTax) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceTax
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceTax(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceTax) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// One jurisdiction's share of the tax.
+type InvoiceTaxBreakdown struct {
+	// The tax, in minor units.
+	Amount int `json:"amount" url:"amount"`
+	// The level the tax is owed at, as the provider reports it, e.g. `State`.
+	Jurisdiction *string `json:"jurisdiction,omitempty" url:"jurisdiction,omitempty"`
+	// The tax's name, as the provider reports it.
+	Name *string `json:"name,omitempty" url:"name,omitempty"`
+	// The rate as a decimal percentage string.
+	Rate *string `json:"rate,omitempty" url:"rate,omitempty"`
+	// What the rate applied to, in minor units, when the provider reports it.
+	TaxableAmount *int `json:"taxableAmount,omitempty" url:"taxableAmount,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceTaxBreakdown) GetAmount() int {
+	if i == nil {
+		return 0
+	}
+	return i.Amount
+}
+
+func (i *InvoiceTaxBreakdown) GetJurisdiction() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Jurisdiction
+}
+
+func (i *InvoiceTaxBreakdown) GetName() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Name
+}
+
+func (i *InvoiceTaxBreakdown) GetRate() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Rate
+}
+
+func (i *InvoiceTaxBreakdown) GetTaxableAmount() *int {
+	if i == nil {
+		return nil
+	}
+	return i.TaxableAmount
+}
+
+func (i *InvoiceTaxBreakdown) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceTaxBreakdown) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceTaxBreakdown
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceTaxBreakdown(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceTaxBreakdown) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// `notApplicable` with no tax provider, `pending` until calculated (or after an edit), `calculated`, or `failed` when the provider refused. Expect new values.
 type InvoiceTaxStatus string
 
 const (
-	InvoiceTaxStatusNotApplicable InvoiceTaxStatus = "not_applicable"
+	InvoiceTaxStatusNotApplicable InvoiceTaxStatus = "notApplicable"
+	InvoiceTaxStatusPending       InvoiceTaxStatus = "pending"
 	InvoiceTaxStatusCalculated    InvoiceTaxStatus = "calculated"
-	InvoiceTaxStatusCommitted     InvoiceTaxStatus = "committed"
 	InvoiceTaxStatusFailed        InvoiceTaxStatus = "failed"
-	InvoiceTaxStatusVoided        InvoiceTaxStatus = "voided"
 )
 
 func NewInvoiceTaxStatusFromString(s string) (InvoiceTaxStatus, error) {
 	switch s {
-	case "not_applicable":
+	case "notApplicable":
 		return InvoiceTaxStatusNotApplicable, nil
+	case "pending":
+		return InvoiceTaxStatusPending, nil
 	case "calculated":
 		return InvoiceTaxStatusCalculated, nil
-	case "committed":
-		return InvoiceTaxStatusCommitted, nil
 	case "failed":
 		return InvoiceTaxStatusFailed, nil
-	case "voided":
-		return InvoiceTaxStatusVoided, nil
 	}
 	var t InvoiceTaxStatus
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
@@ -850,28 +5873,1408 @@ func (i InvoiceTaxStatus) Ptr() *InvoiceTaxStatus {
 	return &i
 }
 
+// Invoiced on this line: its signed before-discount allocation from the period total.
+type InvoiceThisLineAmount struct {
+	// Signed integer amount in the currency's minor units.
+	Amount int `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceThisLineAmount) GetAmount() int {
+	if i == nil {
+		return 0
+	}
+	return i.Amount
+}
+
+func (i *InvoiceThisLineAmount) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceThisLineAmount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceThisLineAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceThisLineAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceThisLineAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceThisLineAmount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The recorded charge for this reached tier, in minor units.
+type InvoiceTierAmount struct {
+	// An exact decimal string that may be negative, up to 15 fractional places.
+	Amount string `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceTierAmount) GetAmount() string {
+	if i == nil {
+		return ""
+	}
+	return i.Amount
+}
+
+func (i *InvoiceTierAmount) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceTierAmount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceTierAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceTierAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceTierAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceTierAmount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The selected flat tier price in minor units; null when the unit price was selected.
+type InvoiceTierFlatAmount struct {
+	// An exact decimal string that may be negative, up to 15 fractional places.
+	Amount string `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceTierFlatAmount) GetAmount() string {
+	if i == nil {
+		return ""
+	}
+	return i.Amount
+}
+
+func (i *InvoiceTierFlatAmount) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceTierFlatAmount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceTierFlatAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceTierFlatAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceTierFlatAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceTierFlatAmount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The quantity each tier’s unitAmount prices.
+type InvoiceTierPriceQuantity struct {
+	// What `value` is measured in: a time unit such as `minute` or `month`, or what a meter counts, such as `token` or `ticket`.
+	Unit string `json:"unit" url:"unit"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceTierPriceQuantity) GetUnit() string {
+	if i == nil {
+		return ""
+	}
+	return i.Unit
+}
+
+func (i *InvoiceTierPriceQuantity) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoiceTierPriceQuantity) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceTierPriceQuantity) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceTierPriceQuantity
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceTierPriceQuantity(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceTierPriceQuantity) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The units billed in this tier.
+type InvoiceTierQuantity struct {
+	// What `value` is measured in: a time unit such as `minute` or `month`, or what a meter counts, such as `token` or `ticket`.
+	Unit string `json:"unit" url:"unit"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceTierQuantity) GetUnit() string {
+	if i == nil {
+		return ""
+	}
+	return i.Unit
+}
+
+func (i *InvoiceTierQuantity) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoiceTierQuantity) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceTierQuantity) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceTierQuantity
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceTierQuantity(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceTierQuantity) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The selected minor-unit price per tier per quantity; null when the flat price was selected.
+type InvoiceTierUnitAmount struct {
+	// An exact decimal string that may be negative, up to 15 fractional places.
+	Amount string `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceTierUnitAmount) GetAmount() string {
+	if i == nil {
+		return ""
+	}
+	return i.Amount
+}
+
+func (i *InvoiceTierUnitAmount) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceTierUnitAmount) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceTierUnitAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceTierUnitAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceTierUnitAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceTierUnitAmount) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The tier’s upper bound; null for its open tier.
+type InvoiceTierUpperBound struct {
+	// What `value` is measured in: a time unit such as `minute` or `month`, or what a meter counts, such as `token` or `ticket`.
+	Unit string `json:"unit" url:"unit"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	Value string `json:"value" url:"value"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceTierUpperBound) GetUnit() string {
+	if i == nil {
+		return ""
+	}
+	return i.Unit
+}
+
+func (i *InvoiceTierUpperBound) GetValue() string {
+	if i == nil {
+		return ""
+	}
+	return i.Value
+}
+
+func (i *InvoiceTierUpperBound) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceTierUpperBound) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceTierUpperBound
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceTierUpperBound(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceTierUpperBound) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// Read credit spends to see what paid for this usage.
+type InvoiceUsageCredits struct {
+	// The fixed credit currency's key; null when this price can draw from any credit pool.
+	CreditCurrency *string `json:"creditCurrency,omitempty" url:"creditCurrency,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceUsageCredits) GetCreditCurrency() *string {
+	if i == nil {
+		return nil
+	}
+	return i.CreditCurrency
+}
+
+func (i *InvoiceUsageCredits) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceUsageCredits) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceUsageCredits
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceUsageCredits(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceUsageCredits) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The invoice on which this usage belongs.
+type InvoiceUsageEarlierInvoice struct {
+	// The earlier invoice, still a draft until finalized; null before the draft exists.
+	Invoice *string `json:"invoice,omitempty" url:"invoice,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceUsageEarlierInvoice) GetInvoice() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Invoice
+}
+
+func (i *InvoiceUsageEarlierInvoice) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceUsageEarlierInvoice) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceUsageEarlierInvoice
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceUsageEarlierInvoice(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceUsageEarlierInvoice) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The usage's later billing date.
+type InvoiceUsageLaterInvoice struct {
+	// When billing read this later-invoice estimate; independent of the root preview read.
+	AsOf time.Time `json:"asOf" url:"asOf"`
+	// When the usage is due to bill; preview again after this time.
+	BillsAt time.Time `json:"billsAt" url:"billsAt"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+	// Billing-priced usage so far at this later invoice's own asOf; excluded from root totals.
+	Lines []*InvoicePreviewLine `json:"lines" url:"lines"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceUsageLaterInvoice) GetAsOf() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.AsOf
+}
+
+func (i *InvoiceUsageLaterInvoice) GetBillsAt() time.Time {
+	if i == nil {
+		return time.Time{}
+	}
+	return i.BillsAt
+}
+
+func (i *InvoiceUsageLaterInvoice) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InvoiceUsageLaterInvoice) GetLines() []*InvoicePreviewLine {
+	if i == nil {
+		return nil
+	}
+	return i.Lines
+}
+
+func (i *InvoiceUsageLaterInvoice) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceUsageLaterInvoice) UnmarshalJSON(data []byte) error {
+	type embed InvoiceUsageLaterInvoice
+	var unmarshaler = struct {
+		embed
+		AsOf    *internal.DateTime `json:"asOf"`
+		BillsAt *internal.DateTime `json:"billsAt"`
+	}{
+		embed: embed(*i),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*i = InvoiceUsageLaterInvoice(unmarshaler.embed)
+	i.AsOf = unmarshaler.AsOf.Time()
+	i.BillsAt = unmarshaler.BillsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceUsageLaterInvoice) MarshalJSON() ([]byte, error) {
+	type embed InvoiceUsageLaterInvoice
+	var marshaler = struct {
+		embed
+		AsOf    *internal.DateTime `json:"asOf"`
+		BillsAt *internal.DateTime `json:"billsAt"`
+	}{
+		embed:   embed(*i),
+		AsOf:    internal.NewDateTime(i.AsOf),
+		BillsAt: internal.NewDateTime(i.BillsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (i *InvoiceUsageLaterInvoice) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The due usage line has nothing to bill.
+type InvoiceUsageNoUsage struct {
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceUsageNoUsage) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceUsageNoUsage) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceUsageNoUsage
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceUsageNoUsage(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceUsageNoUsage) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// One usage line the preview does not price, and why. Expect new types.
+type InvoiceUsageNotIncluded struct {
+	Type           string
+	LaterInvoice   *InvoiceUsageNotIncludedLaterInvoice
+	EarlierInvoice *InvoiceUsageNotIncludedEarlierInvoice
+	Credits        *InvoiceUsageNotIncludedCredits
+	NoUsage        *InvoiceUsageNotIncludedNoUsage
+}
+
+func (i *InvoiceUsageNotIncluded) GetType() string {
+	if i == nil {
+		return ""
+	}
+	return i.Type
+}
+
+func (i *InvoiceUsageNotIncluded) GetLaterInvoice() *InvoiceUsageNotIncludedLaterInvoice {
+	if i == nil {
+		return nil
+	}
+	return i.LaterInvoice
+}
+
+func (i *InvoiceUsageNotIncluded) GetEarlierInvoice() *InvoiceUsageNotIncludedEarlierInvoice {
+	if i == nil {
+		return nil
+	}
+	return i.EarlierInvoice
+}
+
+func (i *InvoiceUsageNotIncluded) GetCredits() *InvoiceUsageNotIncludedCredits {
+	if i == nil {
+		return nil
+	}
+	return i.Credits
+}
+
+func (i *InvoiceUsageNotIncluded) GetNoUsage() *InvoiceUsageNotIncludedNoUsage {
+	if i == nil {
+		return nil
+	}
+	return i.NoUsage
+}
+
+func (i *InvoiceUsageNotIncluded) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	i.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", i)
+	}
+	switch unmarshaler.Type {
+	case "laterInvoice":
+		value := new(InvoiceUsageNotIncludedLaterInvoice)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		i.LaterInvoice = value
+	case "earlierInvoice":
+		value := new(InvoiceUsageNotIncludedEarlierInvoice)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		i.EarlierInvoice = value
+	case "credits":
+		value := new(InvoiceUsageNotIncludedCredits)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		i.Credits = value
+	case "noUsage":
+		value := new(InvoiceUsageNotIncludedNoUsage)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		i.NoUsage = value
+	}
+	return nil
+}
+
+func (i InvoiceUsageNotIncluded) MarshalJSON() ([]byte, error) {
+	if err := i.validate(); err != nil {
+		return nil, err
+	}
+	if i.LaterInvoice != nil {
+		return internal.MarshalJSONWithExtraProperty(i.LaterInvoice, "type", "laterInvoice")
+	}
+	if i.EarlierInvoice != nil {
+		return internal.MarshalJSONWithExtraProperty(i.EarlierInvoice, "type", "earlierInvoice")
+	}
+	if i.Credits != nil {
+		return internal.MarshalJSONWithExtraProperty(i.Credits, "type", "credits")
+	}
+	if i.NoUsage != nil {
+		return internal.MarshalJSONWithExtraProperty(i.NoUsage, "type", "noUsage")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", i)
+}
+
+type InvoiceUsageNotIncludedVisitor interface {
+	VisitLaterInvoice(*InvoiceUsageNotIncludedLaterInvoice) error
+	VisitEarlierInvoice(*InvoiceUsageNotIncludedEarlierInvoice) error
+	VisitCredits(*InvoiceUsageNotIncludedCredits) error
+	VisitNoUsage(*InvoiceUsageNotIncludedNoUsage) error
+}
+
+func (i *InvoiceUsageNotIncluded) Accept(visitor InvoiceUsageNotIncludedVisitor) error {
+	if i.LaterInvoice != nil {
+		return visitor.VisitLaterInvoice(i.LaterInvoice)
+	}
+	if i.EarlierInvoice != nil {
+		return visitor.VisitEarlierInvoice(i.EarlierInvoice)
+	}
+	if i.Credits != nil {
+		return visitor.VisitCredits(i.Credits)
+	}
+	if i.NoUsage != nil {
+		return visitor.VisitNoUsage(i.NoUsage)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", i)
+}
+
+func (i *InvoiceUsageNotIncluded) validate() error {
+	if i == nil {
+		return fmt.Errorf("type %T is nil", i)
+	}
+	var fields []string
+	if i.LaterInvoice != nil {
+		fields = append(fields, "laterInvoice")
+	}
+	if i.EarlierInvoice != nil {
+		fields = append(fields, "earlierInvoice")
+	}
+	if i.Credits != nil {
+		fields = append(fields, "credits")
+	}
+	if i.NoUsage != nil {
+		fields = append(fields, "noUsage")
+	}
+	if len(fields) == 0 {
+		if i.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", i, i.Type)
+		}
+		return fmt.Errorf("type %T is empty", i)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", i, fields)
+	}
+	if i.Type != "" {
+		field := fields[0]
+		if i.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				i,
+				i.Type,
+				i,
+			)
+		}
+	}
+	return nil
+}
+
+type InvoiceUsageNotIncludedCredits struct {
+	Credits *InvoiceUsageCredits `json:"credits" url:"credits"`
+	// The order line that produced the usage.
+	OrderLine *string        `json:"orderLine,omitempty" url:"orderLine,omitempty"`
+	Period    *InvoicePeriod `json:"period" url:"period"`
+	// The stored usage line ID.
+	UsageLine string `json:"usageLine" url:"usageLine"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceUsageNotIncludedCredits) GetCredits() *InvoiceUsageCredits {
+	if i == nil {
+		return nil
+	}
+	return i.Credits
+}
+
+func (i *InvoiceUsageNotIncludedCredits) GetOrderLine() *string {
+	if i == nil {
+		return nil
+	}
+	return i.OrderLine
+}
+
+func (i *InvoiceUsageNotIncludedCredits) GetPeriod() *InvoicePeriod {
+	if i == nil {
+		return nil
+	}
+	return i.Period
+}
+
+func (i *InvoiceUsageNotIncludedCredits) GetUsageLine() string {
+	if i == nil {
+		return ""
+	}
+	return i.UsageLine
+}
+
+func (i *InvoiceUsageNotIncludedCredits) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceUsageNotIncludedCredits) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceUsageNotIncludedCredits
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceUsageNotIncludedCredits(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceUsageNotIncludedCredits) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+type InvoiceUsageNotIncludedEarlierInvoice struct {
+	EarlierInvoice *InvoiceUsageEarlierInvoice `json:"earlierInvoice" url:"earlierInvoice"`
+	// The order line that produced the usage.
+	OrderLine *string        `json:"orderLine,omitempty" url:"orderLine,omitempty"`
+	Period    *InvoicePeriod `json:"period" url:"period"`
+	// The stored usage line ID.
+	UsageLine string `json:"usageLine" url:"usageLine"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceUsageNotIncludedEarlierInvoice) GetEarlierInvoice() *InvoiceUsageEarlierInvoice {
+	if i == nil {
+		return nil
+	}
+	return i.EarlierInvoice
+}
+
+func (i *InvoiceUsageNotIncludedEarlierInvoice) GetOrderLine() *string {
+	if i == nil {
+		return nil
+	}
+	return i.OrderLine
+}
+
+func (i *InvoiceUsageNotIncludedEarlierInvoice) GetPeriod() *InvoicePeriod {
+	if i == nil {
+		return nil
+	}
+	return i.Period
+}
+
+func (i *InvoiceUsageNotIncludedEarlierInvoice) GetUsageLine() string {
+	if i == nil {
+		return ""
+	}
+	return i.UsageLine
+}
+
+func (i *InvoiceUsageNotIncludedEarlierInvoice) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceUsageNotIncludedEarlierInvoice) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceUsageNotIncludedEarlierInvoice
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceUsageNotIncludedEarlierInvoice(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceUsageNotIncludedEarlierInvoice) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+type InvoiceUsageNotIncludedLaterInvoice struct {
+	LaterInvoice *InvoiceUsageLaterInvoice `json:"laterInvoice" url:"laterInvoice"`
+	// The order line that produced the usage.
+	OrderLine *string        `json:"orderLine,omitempty" url:"orderLine,omitempty"`
+	Period    *InvoicePeriod `json:"period" url:"period"`
+	// The stored usage line ID.
+	UsageLine string `json:"usageLine" url:"usageLine"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceUsageNotIncludedLaterInvoice) GetLaterInvoice() *InvoiceUsageLaterInvoice {
+	if i == nil {
+		return nil
+	}
+	return i.LaterInvoice
+}
+
+func (i *InvoiceUsageNotIncludedLaterInvoice) GetOrderLine() *string {
+	if i == nil {
+		return nil
+	}
+	return i.OrderLine
+}
+
+func (i *InvoiceUsageNotIncludedLaterInvoice) GetPeriod() *InvoicePeriod {
+	if i == nil {
+		return nil
+	}
+	return i.Period
+}
+
+func (i *InvoiceUsageNotIncludedLaterInvoice) GetUsageLine() string {
+	if i == nil {
+		return ""
+	}
+	return i.UsageLine
+}
+
+func (i *InvoiceUsageNotIncludedLaterInvoice) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceUsageNotIncludedLaterInvoice) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceUsageNotIncludedLaterInvoice
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceUsageNotIncludedLaterInvoice(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceUsageNotIncludedLaterInvoice) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+type InvoiceUsageNotIncludedNoUsage struct {
+	NoUsage *InvoiceUsageNoUsage `json:"noUsage" url:"noUsage"`
+	// The order line that produced the usage.
+	OrderLine *string        `json:"orderLine,omitempty" url:"orderLine,omitempty"`
+	Period    *InvoicePeriod `json:"period" url:"period"`
+	// The stored usage line ID.
+	UsageLine string `json:"usageLine" url:"usageLine"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InvoiceUsageNotIncludedNoUsage) GetNoUsage() *InvoiceUsageNoUsage {
+	if i == nil {
+		return nil
+	}
+	return i.NoUsage
+}
+
+func (i *InvoiceUsageNotIncludedNoUsage) GetOrderLine() *string {
+	if i == nil {
+		return nil
+	}
+	return i.OrderLine
+}
+
+func (i *InvoiceUsageNotIncludedNoUsage) GetPeriod() *InvoicePeriod {
+	if i == nil {
+		return nil
+	}
+	return i.Period
+}
+
+func (i *InvoiceUsageNotIncludedNoUsage) GetUsageLine() string {
+	if i == nil {
+		return ""
+	}
+	return i.UsageLine
+}
+
+func (i *InvoiceUsageNotIncludedNoUsage) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InvoiceUsageNotIncludedNoUsage) UnmarshalJSON(data []byte) error {
+	type unmarshaler InvoiceUsageNotIncludedNoUsage
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InvoiceUsageNotIncludedNoUsage(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InvoiceUsageNotIncludedNoUsage) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// One line of a manual invoice.
+type ManualInvoiceLineInput struct {
+	// What the buyer sees, up to 250 characters.
+	Description string `json:"description" url:"description"`
+	// Units billed, as a whole-number string. Fractional quantities on manual lines aren't supported yet.
+	Quantity string `json:"quantity" url:"quantity"`
+	// Minor currency units per unit, as exact decimal text. Accounts enrolled by Paid for sub-cent prices can send fractions with up to 12 decimal places; other accounts receive invalid_request for fractional input. Quantity × unitAmount is rounded once, half-up (ties away from zero), to whole minor units. Negative for a credit line; the invoice's total cannot go below zero.
+	UnitAmount string `json:"unitAmount" url:"unitAmount"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (m *ManualInvoiceLineInput) GetDescription() string {
+	if m == nil {
+		return ""
+	}
+	return m.Description
+}
+
+func (m *ManualInvoiceLineInput) GetQuantity() string {
+	if m == nil {
+		return ""
+	}
+	return m.Quantity
+}
+
+func (m *ManualInvoiceLineInput) GetUnitAmount() string {
+	if m == nil {
+		return ""
+	}
+	return m.UnitAmount
+}
+
+func (m *ManualInvoiceLineInput) GetExtraProperties() map[string]interface{} {
+	return m.extraProperties
+}
+
+func (m *ManualInvoiceLineInput) UnmarshalJSON(data []byte) error {
+	type unmarshaler ManualInvoiceLineInput
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = ManualInvoiceLineInput(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *ManualInvoiceLineInput) String() string {
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
+}
+
+// One condition on a field of the invoices searched.
+type SearchInvoicesCondition struct {
+	// The field to compare, with the operators it takes:
+	// - `customer` (`eq`, `ne`, `in`, `notIn`): The customer billed: its `cus_` ID, your `externalId` or one of its aliases, as the list's filter takes it. A value that names nothing is refused with `reference_not_found` before the search runs. Invoices of archived customers are included.
+	// - `customer.name` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The billed customer's `name` as it is now, not when the invoice was issued. Every operator ignores case.
+	// - `customer.email` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The billed customer's `email` as it is now. Every operator ignores case. A customer with no email has none.
+	// - `order` (`eq`, `ne`, `in`, `notIn`): The `ord_` order the invoice bills, by its `ord_` ID only, as the list's filter takes it. A value that names nothing is refused with `reference_not_found` before the search runs. Manual invoices have none, so no `order` condition matches them.
+	// - `status` (`eq`, `ne`, `in`, `notIn`): The invoice's `status`: `building`, `draft`, `finalized`, `uncollectible`, `voided`.
+	// - `paymentStatus` (`eq`, `ne`, `in`, `notIn`): The invoice's `paymentStatus`: `unpaid`, `partiallyPaid`, `paid`. Drafts and voided invoices have none.
+	// - `overdue` (`eq`): The invoice's `overdue`, as the returned invoice has it at the time of the request: `true` matches overdue invoices, `false` every other, a finalized unpaid invoice with no `dueAt` included (where the list's `overdue=false` leaves those out).
+	// - `source` (`eq`, `ne`, `in`, `notIn`): How the invoice was made: `order`, `manual`.
+	// - `currency` (`eq`, `ne`, `in`, `notIn`): The `currency`: a lowercase ISO 4217 code, checked as the list's filter checks it.
+	// - `number` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The legal `number`. `eq`, `ne`, `in` and `notIn` compare exactly, case included, as the list's filter does. Drafts have none.
+	// - `purchaseOrderNumber` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The `purchaseOrderNumber`. `eq`, `ne`, `in` and `notIn` compare exactly, case included, as the list's filter does. An invoice without one has none.
+	// - `issuedAt` (`gt`, `gte`, `lt`, `lte`): The returned invoice's `issuedAt`: when it was finalized, read as the invoice returns it. Drafts have none. The list's `issuedAt[gte]` and `issuedAt[lt]` read only the posting date, so an issued invoice without one is found by search but not by the list.
+	// - `dueAt` (`gt`, `gte`, `lt`, `lte`): When payment is due. An invoice without one has none.
+	// - `amounts.total` (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`): `amounts.total`, in minor units of the invoice's `currency`. Compare it within one currency.
+	// - `amounts.remaining` (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`): `amounts.remaining`, what's still owed, in minor units of the invoice's `currency`.
+	// - `createdAt` (`gt`, `gte`, `lt`, `lte`): When the invoice was created.
+	// - `updatedAt` (`gt`, `gte`, `lt`, `lte`): When the invoice was last changed.
+	// - `metadata.<key>` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The value stored under `<key>` in the object's `metadata`, everything after `metadata.` taken whole as the key (dots included, up to 255 characters, no NUL). Only a value stored as a string counts: a number or boolean saved through the legacy API has no value for search, even where the object returns it as a string. `eq`, `ne`, `in` and `notIn` compare exactly, case included.
+	Field string `json:"field" url:"field"`
+	// How to compare. `eq` and `ne` take one value, `in` and `notIn` a list. `gt`, `gte`, `lt` and `lte` compare a number or a timestamp with one value. `startsWith` matches the start of a text field's value and `contains` any part of it, both ignoring case, with one value; `contains` needs at least 3 characters. Each field takes only the operators listed against it. A field with no value (null on the object returned) matches no condition, `ne` and `notIn` included.
+	Op SearchInvoicesConditionOp `json:"op" url:"op"`
+	// The values to compare with, as strings, 1 to 100 of 1 to 500 characters each, without the NUL character; exactly one for every operator but `in` and `notIn`. An amount is an optional `-` and 1 to 18 digits of minor units (`"100000"`), a timestamp ISO 8601 UTC ending in `Z` with at most 3 fractional-second digits, a boolean `"true"` or `"false"`, a currency a lowercase ISO 4217 code.
+	Values []string `json:"values" url:"values"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (s *SearchInvoicesCondition) GetField() string {
+	if s == nil {
+		return ""
+	}
+	return s.Field
+}
+
+func (s *SearchInvoicesCondition) GetOp() SearchInvoicesConditionOp {
+	if s == nil {
+		return ""
+	}
+	return s.Op
+}
+
+func (s *SearchInvoicesCondition) GetValues() []string {
+	if s == nil {
+		return nil
+	}
+	return s.Values
+}
+
+func (s *SearchInvoicesCondition) GetExtraProperties() map[string]interface{} {
+	return s.extraProperties
+}
+
+func (s *SearchInvoicesCondition) UnmarshalJSON(data []byte) error {
+	type unmarshaler SearchInvoicesCondition
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*s = SearchInvoicesCondition(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+	if err != nil {
+		return err
+	}
+	s.extraProperties = extraProperties
+	s.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (s *SearchInvoicesCondition) String() string {
+	if len(s.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(s); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", s)
+}
+
+// How to compare. `eq` and `ne` take one value, `in` and `notIn` a list. `gt`, `gte`, `lt` and `lte` compare a number or a timestamp with one value. `startsWith` matches the start of a text field's value and `contains` any part of it, both ignoring case, with one value; `contains` needs at least 3 characters. Each field takes only the operators listed against it. A field with no value (null on the object returned) matches no condition, `ne` and `notIn` included.
+type SearchInvoicesConditionOp string
+
+const (
+	SearchInvoicesConditionOpEq         SearchInvoicesConditionOp = "eq"
+	SearchInvoicesConditionOpNe         SearchInvoicesConditionOp = "ne"
+	SearchInvoicesConditionOpIn         SearchInvoicesConditionOp = "in"
+	SearchInvoicesConditionOpNotIn      SearchInvoicesConditionOp = "notIn"
+	SearchInvoicesConditionOpGt         SearchInvoicesConditionOp = "gt"
+	SearchInvoicesConditionOpGte        SearchInvoicesConditionOp = "gte"
+	SearchInvoicesConditionOpLt         SearchInvoicesConditionOp = "lt"
+	SearchInvoicesConditionOpLte        SearchInvoicesConditionOp = "lte"
+	SearchInvoicesConditionOpStartsWith SearchInvoicesConditionOp = "startsWith"
+	SearchInvoicesConditionOpContains   SearchInvoicesConditionOp = "contains"
+)
+
+func NewSearchInvoicesConditionOpFromString(s string) (SearchInvoicesConditionOp, error) {
+	switch s {
+	case "eq":
+		return SearchInvoicesConditionOpEq, nil
+	case "ne":
+		return SearchInvoicesConditionOpNe, nil
+	case "in":
+		return SearchInvoicesConditionOpIn, nil
+	case "notIn":
+		return SearchInvoicesConditionOpNotIn, nil
+	case "gt":
+		return SearchInvoicesConditionOpGt, nil
+	case "gte":
+		return SearchInvoicesConditionOpGte, nil
+	case "lt":
+		return SearchInvoicesConditionOpLt, nil
+	case "lte":
+		return SearchInvoicesConditionOpLte, nil
+	case "startsWith":
+		return SearchInvoicesConditionOpStartsWith, nil
+	case "contains":
+		return SearchInvoicesConditionOpContains, nil
+	}
+	var t SearchInvoicesConditionOp
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (s SearchInvoicesConditionOp) Ptr() *SearchInvoicesConditionOp {
+	return &s
+}
+
+// Conditions of which at least one must hold. A group holds conditions only, never another group.
+type SearchInvoicesGroup struct {
+	// 1 to 10 conditions, at least one of which must hold. Groups don't nest.
+	Or []*SearchInvoicesCondition `json:"or" url:"or"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (s *SearchInvoicesGroup) GetOr() []*SearchInvoicesCondition {
+	if s == nil {
+		return nil
+	}
+	return s.Or
+}
+
+func (s *SearchInvoicesGroup) GetExtraProperties() map[string]interface{} {
+	return s.extraProperties
+}
+
+func (s *SearchInvoicesGroup) UnmarshalJSON(data []byte) error {
+	type unmarshaler SearchInvoicesGroup
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*s = SearchInvoicesGroup(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+	if err != nil {
+		return err
+	}
+	s.extraProperties = extraProperties
+	s.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (s *SearchInvoicesGroup) String() string {
+	if len(s.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(s); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", s)
+}
+
+// Defaults to `net30`.
+type CreateInvoiceRequestPaymentTerms string
+
+const (
+	CreateInvoiceRequestPaymentTermsDueOnReceipt CreateInvoiceRequestPaymentTerms = "dueOnReceipt"
+	CreateInvoiceRequestPaymentTermsNet15        CreateInvoiceRequestPaymentTerms = "net15"
+	CreateInvoiceRequestPaymentTermsNet30        CreateInvoiceRequestPaymentTerms = "net30"
+	CreateInvoiceRequestPaymentTermsNet45        CreateInvoiceRequestPaymentTerms = "net45"
+	CreateInvoiceRequestPaymentTermsNet60        CreateInvoiceRequestPaymentTerms = "net60"
+	CreateInvoiceRequestPaymentTermsNet90        CreateInvoiceRequestPaymentTerms = "net90"
+)
+
+func NewCreateInvoiceRequestPaymentTermsFromString(s string) (CreateInvoiceRequestPaymentTerms, error) {
+	switch s {
+	case "dueOnReceipt":
+		return CreateInvoiceRequestPaymentTermsDueOnReceipt, nil
+	case "net15":
+		return CreateInvoiceRequestPaymentTermsNet15, nil
+	case "net30":
+		return CreateInvoiceRequestPaymentTermsNet30, nil
+	case "net45":
+		return CreateInvoiceRequestPaymentTermsNet45, nil
+	case "net60":
+		return CreateInvoiceRequestPaymentTermsNet60, nil
+	case "net90":
+		return CreateInvoiceRequestPaymentTermsNet90, nil
+	}
+	var t CreateInvoiceRequestPaymentTerms
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (c CreateInvoiceRequestPaymentTerms) Ptr() *CreateInvoiceRequestPaymentTerms {
+	return &c
+}
+
+type ListInvoicesRequestOverdue string
+
+const (
+	ListInvoicesRequestOverdueTrue  ListInvoicesRequestOverdue = "true"
+	ListInvoicesRequestOverdueFalse ListInvoicesRequestOverdue = "false"
+)
+
+func NewListInvoicesRequestOverdueFromString(s string) (ListInvoicesRequestOverdue, error) {
+	switch s {
+	case "true":
+		return ListInvoicesRequestOverdueTrue, nil
+	case "false":
+		return ListInvoicesRequestOverdueFalse, nil
+	}
+	var t ListInvoicesRequestOverdue
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (l ListInvoicesRequestOverdue) Ptr() *ListInvoicesRequestOverdue {
+	return &l
+}
+
 type ListInvoicesRequestPaymentStatus string
 
 const (
-	ListInvoicesRequestPaymentStatusPending       ListInvoicesRequestPaymentStatus = "pending"
-	ListInvoicesRequestPaymentStatusPaid          ListInvoicesRequestPaymentStatus = "paid"
+	ListInvoicesRequestPaymentStatusUnpaid        ListInvoicesRequestPaymentStatus = "unpaid"
 	ListInvoicesRequestPaymentStatusPartiallyPaid ListInvoicesRequestPaymentStatus = "partiallyPaid"
-	ListInvoicesRequestPaymentStatusOverdue       ListInvoicesRequestPaymentStatus = "overdue"
-	ListInvoicesRequestPaymentStatusError         ListInvoicesRequestPaymentStatus = "error"
+	ListInvoicesRequestPaymentStatusPaid          ListInvoicesRequestPaymentStatus = "paid"
 )
 
 func NewListInvoicesRequestPaymentStatusFromString(s string) (ListInvoicesRequestPaymentStatus, error) {
 	switch s {
-	case "pending":
-		return ListInvoicesRequestPaymentStatusPending, nil
-	case "paid":
-		return ListInvoicesRequestPaymentStatusPaid, nil
+	case "unpaid":
+		return ListInvoicesRequestPaymentStatusUnpaid, nil
 	case "partiallyPaid":
 		return ListInvoicesRequestPaymentStatusPartiallyPaid, nil
-	case "overdue":
-		return ListInvoicesRequestPaymentStatusOverdue, nil
-	case "error":
-		return ListInvoicesRequestPaymentStatusError, nil
+	case "paid":
+		return ListInvoicesRequestPaymentStatusPaid, nil
 	}
 	var t ListInvoicesRequestPaymentStatus
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
@@ -881,16 +7284,36 @@ func (l ListInvoicesRequestPaymentStatus) Ptr() *ListInvoicesRequestPaymentStatu
 	return &l
 }
 
+type ListInvoicesRequestSource string
+
+const (
+	ListInvoicesRequestSourceOrder  ListInvoicesRequestSource = "order"
+	ListInvoicesRequestSourceManual ListInvoicesRequestSource = "manual"
+)
+
+func NewListInvoicesRequestSourceFromString(s string) (ListInvoicesRequestSource, error) {
+	switch s {
+	case "order":
+		return ListInvoicesRequestSourceOrder, nil
+	case "manual":
+		return ListInvoicesRequestSourceManual, nil
+	}
+	var t ListInvoicesRequestSource
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (l ListInvoicesRequestSource) Ptr() *ListInvoicesRequestSource {
+	return &l
+}
+
 type ListInvoicesRequestStatus string
 
 const (
-	ListInvoicesRequestStatusBuilding ListInvoicesRequestStatus = "building"
-	ListInvoicesRequestStatusDraft    ListInvoicesRequestStatus = "draft"
-	ListInvoicesRequestStatusPending  ListInvoicesRequestStatus = "pending"
-	ListInvoicesRequestStatusPosted   ListInvoicesRequestStatus = "posted"
-	ListInvoicesRequestStatusVoided   ListInvoicesRequestStatus = "voided"
-	ListInvoicesRequestStatusCanceled ListInvoicesRequestStatus = "canceled"
-	ListInvoicesRequestStatusError    ListInvoicesRequestStatus = "error"
+	ListInvoicesRequestStatusBuilding      ListInvoicesRequestStatus = "building"
+	ListInvoicesRequestStatusDraft         ListInvoicesRequestStatus = "draft"
+	ListInvoicesRequestStatusFinalized     ListInvoicesRequestStatus = "finalized"
+	ListInvoicesRequestStatusUncollectible ListInvoicesRequestStatus = "uncollectible"
+	ListInvoicesRequestStatusVoided        ListInvoicesRequestStatus = "voided"
 )
 
 func NewListInvoicesRequestStatusFromString(s string) (ListInvoicesRequestStatus, error) {
@@ -899,16 +7322,12 @@ func NewListInvoicesRequestStatusFromString(s string) (ListInvoicesRequestStatus
 		return ListInvoicesRequestStatusBuilding, nil
 	case "draft":
 		return ListInvoicesRequestStatusDraft, nil
-	case "pending":
-		return ListInvoicesRequestStatusPending, nil
-	case "posted":
-		return ListInvoicesRequestStatusPosted, nil
+	case "finalized":
+		return ListInvoicesRequestStatusFinalized, nil
+	case "uncollectible":
+		return ListInvoicesRequestStatusUncollectible, nil
 	case "voided":
 		return ListInvoicesRequestStatusVoided, nil
-	case "canceled":
-		return ListInvoicesRequestStatusCanceled, nil
-	case "error":
-		return ListInvoicesRequestStatusError, nil
 	}
 	var t ListInvoicesRequestStatus
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
@@ -918,7 +7337,182 @@ func (l ListInvoicesRequestStatus) Ptr() *ListInvoicesRequestStatus {
 	return &l
 }
 
+type ListLinesInvoicesRequestExpandItem string
+
+const (
+	ListLinesInvoicesRequestExpandItemFee ListLinesInvoicesRequestExpandItem = "fee"
+)
+
+func NewListLinesInvoicesRequestExpandItemFromString(s string) (ListLinesInvoicesRequestExpandItem, error) {
+	switch s {
+	case "fee":
+		return ListLinesInvoicesRequestExpandItemFee, nil
+	}
+	var t ListLinesInvoicesRequestExpandItem
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (l ListLinesInvoicesRequestExpandItem) Ptr() *ListLinesInvoicesRequestExpandItem {
+	return &l
+}
+
+type PreviewInvoicesRequestExpandItem string
+
+const (
+	PreviewInvoicesRequestExpandItemLinesFee PreviewInvoicesRequestExpandItem = "lines.fee"
+)
+
+func NewPreviewInvoicesRequestExpandItemFromString(s string) (PreviewInvoicesRequestExpandItem, error) {
+	switch s {
+	case "lines.fee":
+		return PreviewInvoicesRequestExpandItemLinesFee, nil
+	}
+	var t PreviewInvoicesRequestExpandItem
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PreviewInvoicesRequestExpandItem) Ptr() *PreviewInvoicesRequestExpandItem {
+	return &p
+}
+
+// A condition, or an `or` group of conditions of which at least one must hold. An entry with an `or` key is a group.
+type SearchInvoicesRequestFiltersItem struct {
+	SearchInvoicesCondition *SearchInvoicesCondition
+	SearchInvoicesGroup     *SearchInvoicesGroup
+
+	typ string
+}
+
+func (s *SearchInvoicesRequestFiltersItem) GetSearchInvoicesCondition() *SearchInvoicesCondition {
+	if s == nil {
+		return nil
+	}
+	return s.SearchInvoicesCondition
+}
+
+func (s *SearchInvoicesRequestFiltersItem) GetSearchInvoicesGroup() *SearchInvoicesGroup {
+	if s == nil {
+		return nil
+	}
+	return s.SearchInvoicesGroup
+}
+
+func (s *SearchInvoicesRequestFiltersItem) UnmarshalJSON(data []byte) error {
+	valueSearchInvoicesCondition := new(SearchInvoicesCondition)
+	if err := json.Unmarshal(data, &valueSearchInvoicesCondition); err == nil {
+		s.typ = "SearchInvoicesCondition"
+		s.SearchInvoicesCondition = valueSearchInvoicesCondition
+		return nil
+	}
+	valueSearchInvoicesGroup := new(SearchInvoicesGroup)
+	if err := json.Unmarshal(data, &valueSearchInvoicesGroup); err == nil {
+		s.typ = "SearchInvoicesGroup"
+		s.SearchInvoicesGroup = valueSearchInvoicesGroup
+		return nil
+	}
+	return fmt.Errorf("%s cannot be deserialized as a %T", data, s)
+}
+
+func (s SearchInvoicesRequestFiltersItem) MarshalJSON() ([]byte, error) {
+	if s.typ == "SearchInvoicesCondition" || s.SearchInvoicesCondition != nil {
+		return json.Marshal(s.SearchInvoicesCondition)
+	}
+	if s.typ == "SearchInvoicesGroup" || s.SearchInvoicesGroup != nil {
+		return json.Marshal(s.SearchInvoicesGroup)
+	}
+	return nil, fmt.Errorf("type %T does not include a non-empty union type", s)
+}
+
+type SearchInvoicesRequestFiltersItemVisitor interface {
+	VisitSearchInvoicesCondition(*SearchInvoicesCondition) error
+	VisitSearchInvoicesGroup(*SearchInvoicesGroup) error
+}
+
+func (s *SearchInvoicesRequestFiltersItem) Accept(visitor SearchInvoicesRequestFiltersItemVisitor) error {
+	if s.typ == "SearchInvoicesCondition" || s.SearchInvoicesCondition != nil {
+		return visitor.VisitSearchInvoicesCondition(s.SearchInvoicesCondition)
+	}
+	if s.typ == "SearchInvoicesGroup" || s.SearchInvoicesGroup != nil {
+		return visitor.VisitSearchInvoicesGroup(s.SearchInvoicesGroup)
+	}
+	return fmt.Errorf("type %T does not include a non-empty union type", s)
+}
+
+// Manual drafts only.
+type UpdateInvoiceRequestPaymentTerms string
+
+const (
+	UpdateInvoiceRequestPaymentTermsDueOnReceipt UpdateInvoiceRequestPaymentTerms = "dueOnReceipt"
+	UpdateInvoiceRequestPaymentTermsNet15        UpdateInvoiceRequestPaymentTerms = "net15"
+	UpdateInvoiceRequestPaymentTermsNet30        UpdateInvoiceRequestPaymentTerms = "net30"
+	UpdateInvoiceRequestPaymentTermsNet45        UpdateInvoiceRequestPaymentTerms = "net45"
+	UpdateInvoiceRequestPaymentTermsNet60        UpdateInvoiceRequestPaymentTerms = "net60"
+	UpdateInvoiceRequestPaymentTermsNet90        UpdateInvoiceRequestPaymentTerms = "net90"
+)
+
+func NewUpdateInvoiceRequestPaymentTermsFromString(s string) (UpdateInvoiceRequestPaymentTerms, error) {
+	switch s {
+	case "dueOnReceipt":
+		return UpdateInvoiceRequestPaymentTermsDueOnReceipt, nil
+	case "net15":
+		return UpdateInvoiceRequestPaymentTermsNet15, nil
+	case "net30":
+		return UpdateInvoiceRequestPaymentTermsNet30, nil
+	case "net45":
+		return UpdateInvoiceRequestPaymentTermsNet45, nil
+	case "net60":
+		return UpdateInvoiceRequestPaymentTermsNet60, nil
+	case "net90":
+		return UpdateInvoiceRequestPaymentTermsNet90, nil
+	}
+	var t UpdateInvoiceRequestPaymentTerms
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (u UpdateInvoiceRequestPaymentTerms) Ptr() *UpdateInvoiceRequestPaymentTerms {
+	return &u
+}
+
 type UpdateInvoiceRequest struct {
-	ID       string                 `json:"-" url:"-"`
-	Metadata map[string]interface{} `json:"metadata,omitempty" url:"-"`
+	// The invoice's `inv_` ID.
+	Invoice string `json:"-" url:"-"`
+	// Any status. Replaces the list; `[]` clears it. An archived contact the invoice already names may stay, but can't be added (`resource_archived`).
+	BillingContacts []string `json:"billingContacts,omitempty" url:"-"`
+	// Drafts only.
+	DueAt *time.Time `json:"dueAt,omitempty" url:"-"`
+	// Manual drafts only: the full new list. Order drafts are rebuilt with `regenerate`.
+	Lines []*ManualInvoiceLineInput `json:"lines,omitempty" url:"-"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// Manual drafts only.
+	PaymentTerms *UpdateInvoiceRequestPaymentTerms `json:"paymentTerms,omitempty" url:"-"`
+	// Drafts only. `null` clears it.
+	PurchaseOrderNumber *string `json:"purchaseOrderNumber,omitempty" url:"-"`
+}
+
+func (u *UpdateInvoiceRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler UpdateInvoiceRequest
+	var body unmarshaler
+	if err := json.Unmarshal(data, &body); err != nil {
+		return err
+	}
+	*u = UpdateInvoiceRequest(body)
+	return nil
+}
+
+func (u *UpdateInvoiceRequest) MarshalJSON() ([]byte, error) {
+	type embed UpdateInvoiceRequest
+	var marshaler = struct {
+		embed
+		DueAt *internal.DateTime `json:"dueAt,omitempty"`
+	}{
+		embed: embed(*u),
+		DueAt: internal.NewOptionalDateTime(u.DueAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+type VoidInvoicesRequest struct {
+	// The invoice's `inv_` ID.
+	Invoice string `json:"-" url:"-"`
 }

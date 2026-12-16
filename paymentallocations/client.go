@@ -4,10 +4,11 @@ package paymentallocations
 
 import (
 	context "context"
-	v2 "github.com/paid-ai/paid-go/v2"
-	core "github.com/paid-ai/paid-go/v2/core"
-	internal "github.com/paid-ai/paid-go/v2/internal"
-	option "github.com/paid-ai/paid-go/v2/option"
+	fmt "fmt"
+	v3 "github.com/paid-ai/paid-go/v3"
+	core "github.com/paid-ai/paid-go/v3/core"
+	internal "github.com/paid-ai/paid-go/v3/internal"
+	option "github.com/paid-ai/paid-go/v3/option"
 	http "net/http"
 )
 
@@ -31,19 +32,206 @@ func NewClient(opts ...option.RequestOption) *Client {
 	}
 }
 
-// Lists payment allocations for a payment or an invoice
-func (c *Client) ListPaymentAllocations(
+// Lists where one payment went (`payment`) or what paid one invoice (`invoice`), newest first, voided allocations included.
+func (c *Client) List(
 	ctx context.Context,
-	request *v2.ListPaymentAllocationsRequest,
+	request *v3.ListPaymentAllocationsRequest,
 	opts ...option.RequestOption,
-) (*v2.PaymentAllocationListResponse, error) {
+) (*core.Page[*v3.PaymentAllocation], error) {
 	options := core.NewRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
-	endpointURL := baseURL + "/payment-allocations/"
+	endpointURL := baseURL + "/payment-allocations"
+	queryParams, err := internal.QueryValues(request)
+	if err != nil {
+		return nil, err
+	}
+	headers := internal.MergeHeaders(
+		c.header.Clone(),
+		options.ToHeader(),
+	)
+	errorCodes := internal.ErrorCodes{
+		400: func(apiError *core.APIError) error {
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
+				APIError: apiError,
+			}
+		},
+		403: func(apiError *core.APIError) error {
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		404: func(apiError *core.APIError) error {
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
+				APIError: apiError,
+			}
+		},
+		500: func(apiError *core.APIError) error {
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
+				APIError: apiError,
+			}
+		},
+	}
+
+	prepareCall := func(pageRequest *internal.PageRequest[*string]) *internal.CallParams {
+		if pageRequest.Cursor != nil {
+			queryParams.Set("cursor", fmt.Sprintf("%v", *pageRequest.Cursor))
+		}
+		nextURL := endpointURL
+		if len(queryParams) > 0 {
+			nextURL += "?" + queryParams.Encode()
+		}
+		return &internal.CallParams{
+			URL:             nextURL,
+			Method:          http.MethodGet,
+			Headers:         headers,
+			MaxAttempts:     options.MaxAttempts,
+			BodyProperties:  options.BodyProperties,
+			QueryParameters: options.QueryParameters,
+			Client:          options.HTTPClient,
+			Response:        pageRequest.Response,
+			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
+		}
+	}
+	readPageResponse := func(response *v3.PaymentAllocationList) *internal.PageResponse[*string, *v3.PaymentAllocation] {
+		var zeroValue *string
+		next := response.NextCursor
+		results := response.Data
+		return &internal.PageResponse[*string, *v3.PaymentAllocation]{
+			Next:    next,
+			Results: results,
+			Done:    next == zeroValue,
+		}
+	}
+	pager := internal.NewCursorPager(
+		c.caller,
+		prepareCall,
+		readPageResponse,
+	)
+	return pager.GetPage(ctx, request.Cursor)
+}
+
+// Applies a succeeded payment to a finalized or written-off (`uncollectible`) invoice of the same customer, in the payment's currency. Leave out `amount` to pay what the invoice still owes, up to what's left of the payment. Paid spreads it across the invoice's open lines, and an invoice paid in full becomes `paid`; a written-off one paid in full is `finalized` again.
+func (c *Client) Create(
+	ctx context.Context,
+	request *v3.CreatePaymentAllocationRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.PaymentAllocation, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
+	baseURL := internal.ResolveBaseURL(
+		options.BaseURL,
+		c.baseURL,
+		"https://api.paid.ai/v1",
+	)
+	endpointURL := baseURL + "/payment-allocations"
+	headers := internal.MergeHeaders(
+		c.header.Clone(),
+		options.ToHeader(),
+	)
+	headers.Set("Content-Type", "application/json")
+	errorCodes := internal.ErrorCodes{
+		400: func(apiError *core.APIError) error {
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
+				APIError: apiError,
+			}
+		},
+		403: func(apiError *core.APIError) error {
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		404: func(apiError *core.APIError) error {
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
+				APIError: apiError,
+			}
+		},
+		500: func(apiError *core.APIError) error {
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
+				APIError: apiError,
+			}
+		},
+	}
+
+	var response *v3.PaymentAllocation
+	if err := c.caller.Call(
+		ctx,
+		&internal.CallParams{
+			URL:             endpointURL,
+			Method:          http.MethodPost,
+			Headers:         headers,
+			MaxAttempts:     options.MaxAttempts,
+			BodyProperties:  options.BodyProperties,
+			QueryParameters: options.QueryParameters,
+			Client:          options.HTTPClient,
+			Request:         request,
+			Response:        &response,
+			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
+		},
+	); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+// Returns one payment allocation, active or voided. `{paymentAllocation}` takes the allocation's `palloc_` ID.
+func (c *Client) Retrieve(
+	ctx context.Context,
+	request *v3.RetrievePaymentAllocationsRequest,
+	opts ...option.RequestOption,
+) (*v3.PaymentAllocation, error) {
+	options := core.NewRequestOptions(opts...)
+	baseURL := internal.ResolveBaseURL(
+		options.BaseURL,
+		c.baseURL,
+		"https://api.paid.ai/v1",
+	)
+	endpointURL := internal.EncodeURL(
+		baseURL+"/payment-allocations/%v",
+		request.PaymentAllocation,
+	)
 	queryParams, err := internal.QueryValues(request)
 	if err != nil {
 		return nil, err
@@ -57,28 +245,48 @@ func (c *Client) ListPaymentAllocations(
 	)
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.PaymentAllocationListResponse
+	var response *v3.PaymentAllocation
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -98,19 +306,22 @@ func (c *Client) ListPaymentAllocations(
 	return response, nil
 }
 
-// Allocates a payment across one or more invoice lines of posted invoices, in the payment's currency. When an invoice becomes fully paid, its credit entitlements are processed. Returns 409 when a concurrent allocation has already spent the balance.
-func (c *Client) CreatePaymentAllocation(
+// Changes `metadata`, the only field that can change. To move money, void the allocation and allocate again. `{paymentAllocation}` takes the allocation's `palloc_` ID.
+func (c *Client) Update(
 	ctx context.Context,
-	request *v2.CreatePaymentAllocationRequest,
-	opts ...option.RequestOption,
-) (*v2.PaymentAllocationCreateResponse, error) {
-	options := core.NewRequestOptions(opts...)
+	request *v3.UpdatePaymentAllocationRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.PaymentAllocation, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
-	endpointURL := baseURL + "/payment-allocations/"
+	endpointURL := internal.EncodeURL(
+		baseURL+"/payment-allocations/%v",
+		request.PaymentAllocation,
+	)
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
 		options.ToHeader(),
@@ -118,33 +329,132 @@ func (c *Client) CreatePaymentAllocation(
 	headers.Set("Content-Type", "application/json")
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
 				APIError: apiError,
 			}
 		},
 		409: func(apiError *core.APIError) error {
-			return &v2.ConflictError{
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.PaymentAllocationCreateResponse
+	var response *v3.PaymentAllocation
+	if err := c.caller.Call(
+		ctx,
+		&internal.CallParams{
+			URL:             endpointURL,
+			Method:          http.MethodPatch,
+			Headers:         headers,
+			MaxAttempts:     options.MaxAttempts,
+			BodyProperties:  options.BodyProperties,
+			QueryParameters: options.QueryParameters,
+			Client:          options.HTTPClient,
+			Request:         request,
+			Response:        &response,
+			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
+		},
+	); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+// Reverses all of it: the invoice owes it again and the payment has it to apply elsewhere. Credit grants an invoice's payment already triggered stay. `{paymentAllocation}` takes the allocation's `palloc_` ID.
+func (c *Client) Void(
+	ctx context.Context,
+	request *v3.VoidPaymentAllocationsRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.PaymentAllocation, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
+	baseURL := internal.ResolveBaseURL(
+		options.BaseURL,
+		c.baseURL,
+		"https://api.paid.ai/v1",
+	)
+	endpointURL := internal.EncodeURL(
+		baseURL+"/payment-allocations/%v/void",
+		request.PaymentAllocation,
+	)
+	headers := internal.MergeHeaders(
+		c.header.Clone(),
+		options.ToHeader(),
+	)
+	errorCodes := internal.ErrorCodes{
+		400: func(apiError *core.APIError) error {
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
+				APIError: apiError,
+			}
+		},
+		403: func(apiError *core.APIError) error {
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		404: func(apiError *core.APIError) error {
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
+				APIError: apiError,
+			}
+		},
+		500: func(apiError *core.APIError) error {
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
+				APIError: apiError,
+			}
+		},
+	}
+
+	var response *v3.PaymentAllocation
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -155,7 +465,6 @@ func (c *Client) CreatePaymentAllocation(
 			BodyProperties:  options.BodyProperties,
 			QueryParameters: options.QueryParameters,
 			Client:          options.HTTPClient,
-			Request:         request,
 			Response:        &response,
 			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
 		},

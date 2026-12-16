@@ -5,60 +5,306 @@ package api
 import (
 	json "encoding/json"
 	fmt "fmt"
-	internal "github.com/paid-ai/paid-go/v2/internal"
+	internal "github.com/paid-ai/paid-go/v3/internal"
 	time "time"
 )
 
-type AmendmentErrorResponse struct {
-	Error   string  `json:"error" url:"error"`
-	Code    *string `json:"code,omitempty" url:"code,omitempty"`
-	Details *string `json:"details,omitempty" url:"details,omitempty"`
-	// Index of the intent in the request that caused the error, when the failure is attributable to one intent.
-	IntentIndex *int `json:"intentIndex,omitempty" url:"intentIndex,omitempty"`
+// The contact's postal address, or null.
+type Address struct {
+	// City, town or locality.
+	City *string `json:"city,omitempty" url:"city,omitempty"`
+	// ISO 3166-1 alpha-2 country code, e.g. `US`.
+	Country *string `json:"country,omitempty" url:"country,omitempty"`
+	// First line of the street address.
+	Line1 *string `json:"line1,omitempty" url:"line1,omitempty"`
+	// Second line of the street address: apartment, suite or floor.
+	Line2 *string `json:"line2,omitempty" url:"line2,omitempty"`
+	// Postal or ZIP code.
+	PostalCode *string `json:"postalCode,omitempty" url:"postalCode,omitempty"`
+	// State, province or region.
+	State *string `json:"state,omitempty" url:"state,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (a *AmendmentErrorResponse) GetError() string {
+func (a *Address) GetCity() *string {
+	if a == nil {
+		return nil
+	}
+	return a.City
+}
+
+func (a *Address) GetCountry() *string {
+	if a == nil {
+		return nil
+	}
+	return a.Country
+}
+
+func (a *Address) GetLine1() *string {
+	if a == nil {
+		return nil
+	}
+	return a.Line1
+}
+
+func (a *Address) GetLine2() *string {
+	if a == nil {
+		return nil
+	}
+	return a.Line2
+}
+
+func (a *Address) GetPostalCode() *string {
+	if a == nil {
+		return nil
+	}
+	return a.PostalCode
+}
+
+func (a *Address) GetState() *string {
+	if a == nil {
+		return nil
+	}
+	return a.State
+}
+
+func (a *Address) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *Address) UnmarshalJSON(data []byte) error {
+	type unmarshaler Address
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = Address(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *Address) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// The contact's postal address. Send null to remove it.
+type AddressInput struct {
+	// City, town or locality.
+	City *string `json:"city,omitempty" url:"city,omitempty"`
+	// ISO 3166-1 alpha-2 country code, e.g. `US`.
+	Country *string `json:"country,omitempty" url:"country,omitempty"`
+	// First line of the street address.
+	Line1 *string `json:"line1,omitempty" url:"line1,omitempty"`
+	// Second line of the street address: apartment, suite or floor.
+	Line2 *string `json:"line2,omitempty" url:"line2,omitempty"`
+	// Postal or ZIP code.
+	PostalCode *string `json:"postalCode,omitempty" url:"postalCode,omitempty"`
+	// State, province or region.
+	State *string `json:"state,omitempty" url:"state,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AddressInput) GetCity() *string {
+	if a == nil {
+		return nil
+	}
+	return a.City
+}
+
+func (a *AddressInput) GetCountry() *string {
+	if a == nil {
+		return nil
+	}
+	return a.Country
+}
+
+func (a *AddressInput) GetLine1() *string {
+	if a == nil {
+		return nil
+	}
+	return a.Line1
+}
+
+func (a *AddressInput) GetLine2() *string {
+	if a == nil {
+		return nil
+	}
+	return a.Line2
+}
+
+func (a *AddressInput) GetPostalCode() *string {
+	if a == nil {
+		return nil
+	}
+	return a.PostalCode
+}
+
+func (a *AddressInput) GetState() *string {
+	if a == nil {
+		return nil
+	}
+	return a.State
+}
+
+func (a *AddressInput) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AddressInput) UnmarshalJSON(data []byte) error {
+	type unmarshaler AddressInput
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AddressInput(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AddressInput) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// The body of every /v1 error response.
+type APIError struct {
+	Error *APIErrorObject `json:"error" url:"error"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *APIError) GetError() *APIErrorObject {
+	if a == nil {
+		return nil
+	}
+	return a.Error
+}
+
+func (a *APIError) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *APIError) UnmarshalJSON(data []byte) error {
+	type unmarshaler APIError
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = APIError(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *APIError) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// An error, before it is rewritten to the standard error object.
+type APIErrorBody struct {
+	// A short summary of the error.
+	Error string `json:"error" url:"error"`
+	// The error code, in SCREAMING_SNAKE_CASE.
+	Code *string `json:"code,omitempty" url:"code,omitempty"`
+	// What went wrong, for a person to read.
+	Details *string `json:"details,omitempty" url:"details,omitempty"`
+	// The Paid ID of the object in the way: on `resource_exists`, the object that already holds the value. A code that sets it says so.
+	ExistingID *string `json:"existingId,omitempty" url:"existingId,omitempty"`
+	// The request field or header the error relates to.
+	Param *string `json:"param,omitempty" url:"param,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *APIErrorBody) GetError() string {
 	if a == nil {
 		return ""
 	}
 	return a.Error
 }
 
-func (a *AmendmentErrorResponse) GetCode() *string {
+func (a *APIErrorBody) GetCode() *string {
 	if a == nil {
 		return nil
 	}
 	return a.Code
 }
 
-func (a *AmendmentErrorResponse) GetDetails() *string {
+func (a *APIErrorBody) GetDetails() *string {
 	if a == nil {
 		return nil
 	}
 	return a.Details
 }
 
-func (a *AmendmentErrorResponse) GetIntentIndex() *int {
+func (a *APIErrorBody) GetExistingID() *string {
 	if a == nil {
 		return nil
 	}
-	return a.IntentIndex
+	return a.ExistingID
 }
 
-func (a *AmendmentErrorResponse) GetExtraProperties() map[string]interface{} {
+func (a *APIErrorBody) GetParam() *string {
+	if a == nil {
+		return nil
+	}
+	return a.Param
+}
+
+func (a *APIErrorBody) GetExtraProperties() map[string]interface{} {
 	return a.extraProperties
 }
 
-func (a *AmendmentErrorResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler AmendmentErrorResponse
+func (a *APIErrorBody) UnmarshalJSON(data []byte) error {
+	type unmarshaler APIErrorBody
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*a = AmendmentErrorResponse(value)
+	*a = APIErrorBody(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *a)
 	if err != nil {
 		return err
@@ -68,7 +314,7 @@ func (a *AmendmentErrorResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (a *AmendmentErrorResponse) String() string {
+func (a *APIErrorBody) String() string {
 	if len(a.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
 			return value
@@ -80,1592 +326,535 @@ func (a *AmendmentErrorResponse) String() string {
 	return fmt.Sprintf("%#v", a)
 }
 
-type AnalyticsColumn struct {
-	Name string `json:"name" url:"name"`
-	// ClickHouse column type
-	Type string `json:"type" url:"type"`
+// What went wrong, in the same shape for every /v1 error.
+type APIErrorObject struct {
+	// A stable, machine-readable code for this error. New codes may be added at any time. See [Errors](https://docs.paid.ai/preview/developers/api/errors) for what each one means and how to fix it.
+	//
+	// - `unauthorized`: The API key is missing, malformed, revoked or expired.
+	// - `session_revoked`: The session behind this token has been signed out.
+	// - `forbidden`: The credentials are valid but cannot access this account.
+	// - `insufficient_scope`: The API key's scopes do not cover this endpoint.
+	// - `user_required`: Only a person signed in to Paid can do this, not an API key: it sends email for the account or acts on its behalf.
+	// - `customer_key_forbidden`: A customer-scoped API key called an endpoint it cannot use.
+	// - `organization_required`: The request did not say which account it is for.
+	// - `auth_context_error`: Paid could not load the account for these credentials.
+	// - `invalid_version`: The API version is malformed or not a released version.
+	// - `rollback_window_expired`: The account tried to move its pinned version back after the rollback window closed.
+	// - `unknown_beta`: `Paid-Beta` names a beta that does not exist, or is malformed.
+	// - `beta_not_enabled`: The account is not enrolled in this private beta.
+	// - `feature_not_enabled`: The request uses an early-access feature the account doesn't have. `param` names the field that needs it.
+	// - `lineage_not_covered`: The event, invoice, invoice line, usage line or window is from before lineage covers it. Lineage covers events received from 2026-08-05; events not counted for want of an active order (`status=notCounted` with `outcome=noActiveOrder`) from 2026-11-02T18:00:00Z; and a not-counted breakdown (`include=summary` with `status=notCounted`) only the hours since Paid began recording one. `param` names what's outside; the message gives the start.
+	// - `idempotency_key_required`: The operation requires an Idempotency-Key, and the request did not send one.
+	// - `meter_measure_changed`: A rate card version moves a meter to a later version in which a measure the earlier versions price is gone, or is calculated another way (a count became a sum, say). `param` is `meters`.
+	// - `meter_version_tiered_rate`: A rate card version moves a meter to a later version while one of its rates prices that meter with graduated or volume tiers over the billing period. Tier progress can't yet carry across a meter version, so the move would start the tiers again mid-period. `param` is `meters`.
+	// - `modifier_when_unsupported`: A rate card modifier has a `when` condition. A modifier can't depend on another measure yet, so `when` is refused. On a rate card write, `param` names the modifier's `when`; when an invoice preview can't be priced because an order's rate card version already holds one, `param` is `order`.
+	// - `rate_card_order_unconfirmed`: A rate card order was saved, but Paid couldn't confirm that its rate cards were attached, or that its activation finished with the credits due at activation. The work is unfinished, not undone.
+	// - `not_implemented`: The request uses an option or operation the API defines that Paid hasn't built yet, such as some negotiated pricing kinds and targets on a rate card order, or a second rate card priced in the same credit currency on one order. `param` names the field when there is one.
+	// - `beta_header_required`: A beta endpoint or field was used without opting in.
+	// - `invalid_idempotency_key`: `Idempotency-Key` is empty, longer than 255 characters, or not printable ASCII.
+	// - `idempotency_key_reused`: The `Idempotency-Key` was already used with a different request.
+	// - `idempotency_request_in_progress`: A request with this `Idempotency-Key` is still running.
+	// - `validation_error`: The request body or parameters failed validation.
+	// - `invalid_json`: The request body is not valid JSON.
+	// - `payload_too_large`: The request body exceeds 10 MB.
+	// - `resource_missing`: No resource or path matches the request.
+	// - `type_mismatch`: A polymorphic field's `type` doesn't match the sub-object sent with it, or more than one sub-object was sent. `param` names the field.
+	// - `reference_not_found`: A reference in the body or query string doesn't name a resource on the account. `param` names the field, e.g. `customer` or `lines[0].price`.
+	// - `resource_archived`: A resource the request names is archived, so it can't be used for this. `param` names the field; it's empty when the archived resource is the one in the path.
+	// - `resource_not_active`: A resource the request names isn't active: it's still a draft, has ended or was deactivated. `param` names the field.
+	// - `status_conflict`: The action can't run on the object in the path from its current `status`, e.g. activating an active order or releasing a captured hold. `message` names the status and the statuses the action needs.
+	// - `resource_in_use`: The resource can't be archived or changed this way while other resources still use it. `param` names the field when there is one.
+	// - `resource_exists`: A resource with this identifier (an `externalId`, `key` or alias) already exists on the account, ignoring letter case; a product's `externalId` is compared exactly. `param` names the field.
+	// - `customer_mismatch`: A resource the request names belongs to a different customer than the one the request is for. `param` names the field.
+	// - `internal_error`: Something went wrong on Paid's side.
+	// - `currency_not_supported`: The currency in the field named by `param` is not one of the account's currencies, or it is inactive where only active currencies are taken: new orders, rate cards priced in money, manual invoices, and payments in a currency the customer has no unpaid invoice in. Existing orders keep their currency.
+	// - `customer_has_active_orders`: The customer cannot be archived while it has an activating, active or paused order. Its `parent` cannot be set, changed or cleared while it has an order that hasn't ended, drafts included (`param` is `parent`): each order keeps billing the payer it was created with.
+	// - `parent_livemode_mismatch`: `parent` names a customer in the other mode: live for a test key, or test for a live key.
+	// - `parent_has_parent`: Parents are one level deep: the named parent has a parent of its own, or the customer being given a parent has children.
+	// - `parent_cycle`: `parent` names the customer itself, or, for a customer unit, the unit itself or a unit under it.
+	// - `has_active_children`: The customer cannot be archived while it is the `parent` of a customer that is not archived, or the customer unit while it has units under it that are not archived.
+	// - `too_many_segments`: The customer would be in more than 20 segments: its `segments` on create, or what `addSegments` and `removeSegments` leave on update. A segment named twice counts once.
+	// - `segment_limit_reached`: The account has 500 segments, archived ones included, so no more can be created.
+	// - `tax_provider_not_connected`: Tax cannot be enabled while no tax provider is connected.
+	// - `mixed_tax_codes`: A prepaid commit taxed at purchase is scoped to products with different tax codes, so its invoice has no single code.
+	// - `tax_provider_unavailable`: The tax provider's catalog of tax codes could not be reached, so the codes could not be listed or read, or a code could not be checked before it was added.
+	// - `immutable_field`: An update tried to change a field that can't change after creation, such as a rate, a key or a reference.
+	// - `currency_mismatch`: An amount or reference isn't in the currency the request needs, such as an order's currency.
+	// - `limit_exceeded`: The request has more items than the resource allows, such as rates, adjustments, filters or outcomes, or would create more objects than the account may have, such as active alerts.
+	// - `forfeit_confirmation_required`: Ending this would forfeit a remaining balance, and `forfeitRemaining` wasn't `true`.
+	// - `external_id_scopes_meter`: The product's `externalId` can't change while a meter is scoped to it, because the meter matches on that ID.
+	// - `percent_of_base_missing`: A percent-of line names prices in `of.lines` that aren't on the order.
+	// - `meter_not_priceable`: The meter can't be priced on its own: it has `groupBy`, or uses a dashboard-only feature.
+	// - `price_in_active_plan`: The price can't be archived while an active plan lists it.
+	// - `ambiguous_match`: Two rates match the same dimension values with equal specificity, so rating couldn't choose between them.
+	// - `meter_already_priced`: One measure would be priced by both a price and a rate card on the same order.
+	// - `no_common_currency`: The plan's lines share no currency.
+	// - `default_requires_upgrade_path`: `default: true` was sent on a plan with no `upgradePath`.
+	// - `plan_legacy`: The plan was converted from v2 without v1 prices, so it can't be used on a v1 order.
+	// - `upgrade_path_position_taken`: Another plan already has this `position` in the upgrade-path `group`.
+	// - `quantity_not_allowed`: A line has a `quantity`, but its price has no `unit` (a usage price or flat fee).
+	// - `quantity_out_of_range`: A `quantity` is outside the price's or line's `quantityLimits`.
+	// - `quantity_limits_wider_than_price`: A line's `quantityLimits` are wider than its price's.
+	// - `interval_mismatch`: A recurring price's interval neither divides the order's billing cycle evenly nor is a whole multiple of it.
+	// - `line_not_on_order`: An amendment change names a line from another order.
+	// - `no_material_changes`: The amendment's changes leave the order as it is.
+	// - `usage_billing_behind`: Usage for a past period hasn't been billed yet, so the usage line can't be replaced now.
+	// - `seats_exceed_quantity`: The new quantity is below the line's active seats.
+	// - `order_ambiguous`: Several orders share this `externalId`, so it can't name one of them.
+	// - `order_already_billed`: The order has started, has recorded usage or has an invoice, so it can't return to draft. The message says which.
+	// - `order_has_rate_card_fee`: The order has a fee priced by a rate card, so it can't return to draft.
+	// - `billing_address_missing`: The customer who pays for the order has no complete billing address, so the order can't be created or activated. `param` is `billTo` when the payer isn't the order's customer, and `customer` otherwise.
+	// - `order_version_mismatch`: The order changed since the `expectedVersion` sent.
+	// - `preview_stale`: What you reviewed changed before the request applied it: the order changed after the amendment was previewed, or a rate card draft changed after the revision you sent.
+	// - `preview_not_ready`: The plan of a migration that selects many orders is still being worked out, so there is no preview to read yet.
+	// - `scheduled_amendment_conflict`: The change conflicts with the order's schedule. Most often a scheduled amendment dated after this one's `effectiveAt` changes the same lines or the order's end; a cancel also fails this way when the order's end date changed after the amendment was scheduled. The message names the amendment or date in the way.
+	// - `amendment_change_not_supported`: An amendment can't make this change yet: a change type, a field of one, `commits`, a negotiated pricing kind or target that orders refuse too, a change to the rates of a line a rate card prices, or a change to a seat-based line (`param` names it, e.g. `changes[1].type`); a negotiated pricing change sent with other kinds of change; or a change that can't be scheduled for a later date yet: seats, credits, a billing frequency, billing type or usage input change (`param` is `effectiveAt`). A limit that may be lifted, never a malformed request.
+	// - `amendment_already_billed`: The scheduled amendment can't be canceled: billing has already invoiced what it set up, such as a prorated charge or a new cycle, so undoing it would leave that invoice wrong.
+	// - `newer_scheduled_amendment_exists`: A scheduled amendment made after this one changes the same lines, so canceling this one would undo them under it.
+	// - `billing_unavailable`: Billing couldn't be reached, or didn't answer in time, to read what was asked for or to preview or apply the change. Nothing changed.
+	// - `ingest_unavailable`: Paid couldn't accept the events just now: none of them was stored, or those that were are duplicates when sent again.
+	// - `event_already_billed`: The event's usage is on an issued invoice or a charge that a void can't credit, or spent credits granted under order terms that have since been replaced, so nothing was voided.
+	// - `void_unconfirmed`: Paid couldn't confirm whether this event was voided. It may have been.
+	// - `void_limit_exceeded`: The event's customer has had the account's limit of voids inside its window (100,000 in 30 days unless Paid set another), so nothing was voided.
+	// - `test_mode_required`: Only a test-mode account can advance an order ahead of wall time. A live account's orders bill on the calendar, and a live key can never advance one.
+	// - `commit_conflict`: The invoiced minimum overlaps another on the order in both time and scope.
+	// - `duplicate_outcome_key`: Two outcomes, or an outcome and `catchAll`, share a key.
+	// - `single_event_field_not_allowed`: A single-event meter sent a field only workflows or event aggregation use, such as `identifier`, `close` or `aggregation`.
+	// - `meter_legacy`: The meter was made before /v1, so /v1 doesn't show it.
+	// - `alias_unit_conflict`: `customer` is an alias of one unit and `customerUnit` names a unit outside its subtree.
+	// - `workflow_unit_conflict`: The event names a different customer unit from the open workflow it joins.
+	// - `incompatible_unit`: A strict meter reads a Quantity whose unit can't be converted to the meter's unit.
+	// - `unknown_provider`: Paid's model catalog doesn't know the inference provider.
+	// - `unknown_model`: Paid's model catalog doesn't know the model.
+	// - `range_too_large`: The range is longer than the operation allows: what `granularity` allows, or the limit the operation states. The message gives the limit.
+	// - `misaligned_range`: `startsAt` or `endsAt` doesn't fall on a boundary the operation needs: a bucket boundary in `timezone`, or a midnight in the account's billing timezone. The message names which.
+	// - `query_too_large`: A metrics query read from raw events, or a `credits` query read from the credit ledger, held more than 1,000,000 group-hours (one per group per hour of the window), ran past its time limit (30 seconds on raw events, 10 on the ledger), or exceeded its 4 GB memory budget; or a `credits` query grouping or filtering by a payload field covered more than 200,000 credit spends, or took more than 30 seconds to read their events' fields; or a search ran past its time limit, or named more different values of one field than it looks up (1,000 `segments` values on customers); or a page of events read for longer than its 10-second time budget, or its window held more than 200,000 voided events, more than one read leaves out; or a filtered event lineage list's `timestamp[lt]` was more than 10 years after its `timestamp[gte]` or from now, or an event lineage list's read went past its limits; or a page of credit grants or credit transactions read for longer than its time limit. The message says which. Nothing partial is returned.
+	// - `depth_exceeded`: The unit, or a moved subtree, would go below 16 levels.
+	// - `root_unit_immovable`: An update tried to move the customer's root unit.
+	// - `root_unit_always_billable`: A create or update tried to make the root unit non-billable.
+	// - `root_unit_exists`: A create left out `parent`, which creates the root, but the customer already has an active root unit. A customer created with an `externalId` gets its root automatically.
+	// - `root_unit_not_archivable`: The customer's root unit stands for the whole customer, so it can't be archived.
+	// - `has_active_cap`: The unit can't be archived while it has an active spend cap.
+	// - `has_active_seat`: The unit can't be archived while it holds an active seat, or the customer is billed per seat, so its units can't be created, changed or archived.
+	// - `alias_system_managed`: The alias was made by Paid, when a customer's `externalId` changed or from a SalesBricks buyer, so it can't be updated, archived, unarchived or deleted. It has `systemManaged: true`.
+	// - `alias_usage_unknown`: Paid couldn't check in time whether usage was ever sent under the alias, so it wasn't deleted. Nothing changed.
+	// - `price_not_on_order`: `price` isn't on the order.
+	// - `price_not_seat_based`: `price` isn't a recurring price with `seats`.
+	// - `customer_unit_not_billable`: The customer unit has `effectiveBillable: false`, so it can't hold a seat.
+	// - `seat_limit_reached`: The seat line is full: a purchased line has `quantity` active seats, or an assigned line reached `quantityLimits.maximum`.
+	// - `unit_already_has_seat`: The unit already holds an active seat for this product.
+	// - `refill_rollover_conflict`: The grant sets both `refill` and `rollover`.
+	// - `credit_currency_key_reserved`: The credit currency `key` is an ISO 4217 currency code.
+	// - `insufficient_credits`: The customer's spendable balance in the credit currency doesn't cover the hold. Nothing was reserved.
+	// - `price_not_one_time`: The auto top-up's `price` isn't a one-time price.
+	// - `price_grants_mismatch`: The auto top-up's `price` doesn't grant the rule's credit currency.
+	// - `payment_method_required`: `collection: "chargeAutomatically"` was set, but there is no card to charge: the customer has no payment method on file, or the one named (or the default) is a bank transfer account.
+	// - `payment_processor_not_connected`: The account has no payment processor connected, so it can't hold payment methods.
+	// - `payment_method_type_not_enabled`: The connected payment processor account doesn't accept this payment method `type`, such as bank transfers. `param` is `type`.
+	// - `payment_processor_rejected`: The payment processor refused the request, for the reason in the message. Sending the same request again gets the same answer.
+	// - `payment_from_processor`: The payment came through the payment processor, so it can't be voided: only a payment you recorded can.
+	// - `invoice_empty`: The draft has no lines, so there is nothing to finalize.
+	// - `invoice_out_of_order`: An earlier draft for the same order and currency hasn't been finalized, and invoices are issued in order.
+	// - `invoice_has_payments`: Payments or credit notes are applied to the invoice, so it can't be voided or edited.
+	// - `newer_invoice_exists`: A newer invoice exists for the same order and currency, so voiding this one would rewind billing under it.
+	// - `invoice_not_from_order`: Only an invoice built from an order can be regenerated; this one is manual.
+	// - `invoice_paid`: Nothing is owed on the invoice.
+	// - `no_recipients`: The invoice has no billing contacts with an email address, and no `to` was given.
+	// - `tax_calculation_failed`: The tax provider couldn't calculate tax for the invoice, so it wasn't finalized.
+	// - `invoice_locked`: The billing run, a finalize or a charge is working on the invoice right now.
+	// - `order_locked`: Another change to the order is running right now.
+	// - `order_change_unconfirmed`: Paid's billing didn't confirm the change (it didn't answer in time, the connection failed after the request may have been sent, or it failed partway through), so the change may still be made. A retry with the same Idempotency-Key returns this answer again.
+	// - `order_read_back_failed`: The change was made, but the order couldn't be read back to return it. A retry with the same Idempotency-Key returns this answer again.
+	// - `payment_processor_unavailable`: The payment processor couldn't be reached, so nothing was charged.
+	// - `payment_declined`: The payment processor declined the charge.
+	// - `payment_requires_action`: The charge needs the buyer to complete a 3-D Secure step, which can't happen off-session.
+	// - `payment_in_progress`: A charge for this invoice is already processing.
+	// - `auto_top_up_conflict`: The customer already has an enabled auto top-up for this credit currency.
+	// - `credit_grant_change_unconfirmed`: Billing didn't answer in time or the connection failed after the request may have been sent, so the credit grant may still have been created or voided. A retry with the same Idempotency-Key returns this answer again.
+	// - `credit_grant_read_back_failed`: The credit grant was created or voided, but it couldn't be read back to return it: the read failed, or a new grant's balance wasn't recorded, so the credit grant endpoints can't show it. A retry with the same Idempotency-Key returns this answer again.
+	// - `invalid_request`: The request was rejected.
+	// - `not_found`: The requested resource does not exist.
+	// - `conflict`: The request conflicts with the resource's current state.
+	// - `unknown_event_type`: A webhook event type isn't in the catalog, or can't be subscribed to.
+	// - `url_not_allowed`: A webhook endpoint URL's host resolves to an address Paid doesn't send to: loopback, private, link-local, reserved or Paid's own.
+	// - `endpoint_limit_reached`: The account already has 16 webhook endpoints in this mode.
+	// - `endpoint_not_subscribed`: The webhook endpoint doesn't receive this webhook event's type, or its beta.
+	// - `rate_limited`: Too many requests in too short a time.
+	// - `api_error`: An unexpected error.
+	Code string `json:"code" url:"code"`
+	// A link to this code's entry on the errors page, or to the page itself for an undocumented code.
+	DocURL string `json:"docUrl" url:"docUrl"`
+	// A human-readable explanation of what went wrong.
+	Message string `json:"message" url:"message"`
+	// The ID of the request, also returned in the `Request-Id` header. Include it when contacting support.
+	RequestID string `json:"requestId" url:"requestId"`
+	// The category of error.
+	Type APIErrorObjectType `json:"type" url:"type"`
+	// The Paid ID of the object in the way, when the API can name it: on `resource_exists`, the object that already holds the value. A code that sets it says so.
+	ExistingID *string `json:"existingId,omitempty" url:"existingId,omitempty"`
+	// The request field or header the error relates to, when there is one.
+	Param *string `json:"param,omitempty" url:"param,omitempty"`
 
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
+	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+	rawJSON json.RawMessage
 }
 
-func (a *AnalyticsColumn) GetName() string {
+func (a *APIErrorObject) GetCode() string {
 	if a == nil {
 		return ""
 	}
-	return a.Name
+	return a.Code
 }
 
-func (a *AnalyticsColumn) GetType() string {
+func (a *APIErrorObject) GetDocURL() string {
+	if a == nil {
+		return ""
+	}
+	return a.DocURL
+}
+
+func (a *APIErrorObject) GetMessage() string {
+	if a == nil {
+		return ""
+	}
+	return a.Message
+}
+
+func (a *APIErrorObject) GetRequestID() string {
+	if a == nil {
+		return ""
+	}
+	return a.RequestID
+}
+
+func (a *APIErrorObject) GetType() APIErrorObjectType {
 	if a == nil {
 		return ""
 	}
 	return a.Type
 }
 
-func (a *AnalyticsColumn) GetExtraProperties() map[string]interface{} {
-	return a.extraProperties
-}
-
-func (a *AnalyticsColumn) UnmarshalJSON(data []byte) error {
-	type unmarshaler AnalyticsColumn
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*a = AnalyticsColumn(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.extraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AnalyticsColumn) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type AnalyticsQueryRequest struct {
-	// A single ClickHouse SELECT (or WITH ... SELECT) statement against the analytics views. Results are automatically scoped to your organization. See GET /schema for the available views and columns.
-	Query string `json:"query" url:"query"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (a *AnalyticsQueryRequest) GetQuery() string {
-	if a == nil {
-		return ""
-	}
-	return a.Query
-}
-
-func (a *AnalyticsQueryRequest) GetExtraProperties() map[string]interface{} {
-	return a.extraProperties
-}
-
-func (a *AnalyticsQueryRequest) UnmarshalJSON(data []byte) error {
-	type unmarshaler AnalyticsQueryRequest
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*a = AnalyticsQueryRequest(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.extraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AnalyticsQueryRequest) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type AnalyticsQueryResponse struct {
-	Columns []*AnalyticsColumn `json:"columns" url:"columns"`
-	// Result rows; values are ordered to match `columns`. 64-bit integers (UInt64/Int64 — counts, sums, amounts in cents, ids) are returned as JSON strings to preserve precision; parse them client-side as needed. Decimal columns (fractional cents, and credit amounts and balances) are returned as JSON numbers rather than strings, so a value beyond 2^53 is already rounded in this response. Select toString(col) for exact digits.
-	Rows [][]interface{}             `json:"rows" url:"rows"`
-	Meta *AnalyticsQueryResponseMeta `json:"meta" url:"meta"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (a *AnalyticsQueryResponse) GetColumns() []*AnalyticsColumn {
+func (a *APIErrorObject) GetExistingID() *string {
 	if a == nil {
 		return nil
 	}
-	return a.Columns
+	return a.ExistingID
 }
 
-func (a *AnalyticsQueryResponse) GetRows() [][]interface{} {
+func (a *APIErrorObject) GetParam() *string {
 	if a == nil {
 		return nil
 	}
-	return a.Rows
+	return a.Param
 }
 
-func (a *AnalyticsQueryResponse) GetMeta() *AnalyticsQueryResponseMeta {
-	if a == nil {
-		return nil
-	}
-	return a.Meta
+func (a *APIErrorObject) GetExtraProperties() map[string]interface{} {
+	return a.ExtraProperties
 }
 
-func (a *AnalyticsQueryResponse) GetExtraProperties() map[string]interface{} {
-	return a.extraProperties
-}
-
-func (a *AnalyticsQueryResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler AnalyticsQueryResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*a = AnalyticsQueryResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.extraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AnalyticsQueryResponse) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type AnalyticsQueryResponseMeta struct {
-	RowCount  int     `json:"rowCount" url:"rowCount"`
-	ElapsedMs float64 `json:"elapsedMs" url:"elapsedMs"`
-	// True when the result hit the row cap and was truncated. Narrow the query (shorter date range, LIMIT, coarser grouping) to see the rest.
-	Truncated bool `json:"truncated" url:"truncated"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (a *AnalyticsQueryResponseMeta) GetRowCount() int {
-	if a == nil {
-		return 0
-	}
-	return a.RowCount
-}
-
-func (a *AnalyticsQueryResponseMeta) GetElapsedMs() float64 {
-	if a == nil {
-		return 0
-	}
-	return a.ElapsedMs
-}
-
-func (a *AnalyticsQueryResponseMeta) GetTruncated() bool {
-	if a == nil {
-		return false
-	}
-	return a.Truncated
-}
-
-func (a *AnalyticsQueryResponseMeta) GetExtraProperties() map[string]interface{} {
-	return a.extraProperties
-}
-
-func (a *AnalyticsQueryResponseMeta) UnmarshalJSON(data []byte) error {
-	type unmarshaler AnalyticsQueryResponseMeta
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*a = AnalyticsQueryResponseMeta(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.extraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AnalyticsQueryResponseMeta) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type AnalyticsSchemaColumn struct {
-	Name string `json:"name" url:"name"`
-	// ClickHouse column type
-	Type    string `json:"type" url:"type"`
-	Comment string `json:"comment" url:"comment"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (a *AnalyticsSchemaColumn) GetName() string {
-	if a == nil {
-		return ""
-	}
-	return a.Name
-}
-
-func (a *AnalyticsSchemaColumn) GetType() string {
-	if a == nil {
-		return ""
-	}
-	return a.Type
-}
-
-func (a *AnalyticsSchemaColumn) GetComment() string {
-	if a == nil {
-		return ""
-	}
-	return a.Comment
-}
-
-func (a *AnalyticsSchemaColumn) GetExtraProperties() map[string]interface{} {
-	return a.extraProperties
-}
-
-func (a *AnalyticsSchemaColumn) UnmarshalJSON(data []byte) error {
-	type unmarshaler AnalyticsSchemaColumn
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*a = AnalyticsSchemaColumn(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.extraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AnalyticsSchemaColumn) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type AnalyticsSchemaResponse struct {
-	Views []*AnalyticsSchemaView `json:"views" url:"views"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (a *AnalyticsSchemaResponse) GetViews() []*AnalyticsSchemaView {
-	if a == nil {
-		return nil
-	}
-	return a.Views
-}
-
-func (a *AnalyticsSchemaResponse) GetExtraProperties() map[string]interface{} {
-	return a.extraProperties
-}
-
-func (a *AnalyticsSchemaResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler AnalyticsSchemaResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*a = AnalyticsSchemaResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.extraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AnalyticsSchemaResponse) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type AnalyticsSchemaView struct {
-	Name    string                   `json:"name" url:"name"`
-	Comment string                   `json:"comment" url:"comment"`
-	Columns []*AnalyticsSchemaColumn `json:"columns" url:"columns"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (a *AnalyticsSchemaView) GetName() string {
-	if a == nil {
-		return ""
-	}
-	return a.Name
-}
-
-func (a *AnalyticsSchemaView) GetComment() string {
-	if a == nil {
-		return ""
-	}
-	return a.Comment
-}
-
-func (a *AnalyticsSchemaView) GetColumns() []*AnalyticsSchemaColumn {
-	if a == nil {
-		return nil
-	}
-	return a.Columns
-}
-
-func (a *AnalyticsSchemaView) GetExtraProperties() map[string]interface{} {
-	return a.extraProperties
-}
-
-func (a *AnalyticsSchemaView) UnmarshalJSON(data []byte) error {
-	type unmarshaler AnalyticsSchemaView
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*a = AnalyticsSchemaView(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.extraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AnalyticsSchemaView) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type CheckoutSelectedProduct struct {
-	ID   string   `json:"id" url:"id"`
-	Plan *PlanRef `json:"plan,omitempty" url:"plan,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CheckoutSelectedProduct) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CheckoutSelectedProduct) GetPlan() *PlanRef {
-	if c == nil {
-		return nil
-	}
-	return c.Plan
-}
-
-func (c *CheckoutSelectedProduct) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CheckoutSelectedProduct) UnmarshalJSON(data []byte) error {
-	type unmarshaler CheckoutSelectedProduct
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CheckoutSelectedProduct(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CheckoutSelectedProduct) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type ContactBillingAddress struct {
-	Street  *string `json:"street,omitempty" url:"street,omitempty"`
-	City    *string `json:"city,omitempty" url:"city,omitempty"`
-	State   *string `json:"state,omitempty" url:"state,omitempty"`
-	Country *string `json:"country,omitempty" url:"country,omitempty"`
-	ZipCode *string `json:"zipCode,omitempty" url:"zipCode,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *ContactBillingAddress) GetStreet() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Street
-}
-
-func (c *ContactBillingAddress) GetCity() *string {
-	if c == nil {
-		return nil
-	}
-	return c.City
-}
-
-func (c *ContactBillingAddress) GetState() *string {
-	if c == nil {
-		return nil
-	}
-	return c.State
-}
-
-func (c *ContactBillingAddress) GetCountry() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Country
-}
-
-func (c *ContactBillingAddress) GetZipCode() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ZipCode
-}
-
-func (c *ContactBillingAddress) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *ContactBillingAddress) UnmarshalJSON(data []byte) error {
-	type unmarshaler ContactBillingAddress
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = ContactBillingAddress(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *ContactBillingAddress) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomViewAuthoringDetail struct {
-	// Enable customer unit navigation for a customer-scoped view. Setting true requires customer hierarchies to be enabled for your organization, and every query must support unit selection. Existing views default to false.
-	HierarchyEnabled *bool `json:"hierarchyEnabled,omitempty" url:"hierarchyEnabled,omitempty"`
-	// Send the customer's unit caps to the render bundle as `context.caps`. Needs `hierarchyEnabled` on a customer-scoped view. Turn it on only for views that draw cap usage: each load then reads cap usage from billing. Caps are spend policy, so an API key also needs `read:billing` to receive them in the data (they are left out otherwise) or to mint this view's embed token. Defaults to false.
-	CapsEnabled *bool                           `json:"capsEnabled,omitempty" url:"capsEnabled,omitempty"`
-	DisplayID   string                          `json:"displayId" url:"displayId"`
-	Name        string                          `json:"name" url:"name"`
-	Description *string                         `json:"description,omitempty" url:"description,omitempty"`
-	Status      CustomViewAuthoringDetailStatus `json:"status" url:"status"`
-	// Ids of the result sets the render bundle will receive.
-	QueryIDs []string `json:"queryIds" url:"queryIds"`
-	// Self-contained HTML document rendered inside the isolated sandbox iframe.
-	RenderBundle string `json:"renderBundle" url:"renderBundle"`
-	// The view's current default date range, or null if it uses no adjustable period.
-	Period *CustomViewAuthoringDetailPeriod `json:"period,omitempty" url:"period,omitempty"`
-	// The filter parameters this view accepts per request (pass values as `filter_<name>` query params on the data endpoint), or null if it declares none. Embedding hosts can render controls from the declared values.
-	Filters []*CustomViewFilter `json:"filters,omitempty" url:"filters,omitempty"`
-	// 'customer': data is scoped to one viewing customer and the view is embeddable per-customer. 'organization': data is org-wide and the view is internal-only.
-	Scope         CustomViewAuthoringDetailScope `json:"scope" url:"scope"`
-	Queries       []*CustomViewQuery             `json:"queries" url:"queries"`
-	CreatedBy     string                         `json:"createdBy" url:"createdBy"`
-	CreatedAt     string                         `json:"createdAt" url:"createdAt"`
-	UpdatedAt     string                         `json:"updatedAt" url:"updatedAt"`
-	SchemaVersion int                            `json:"schemaVersion" url:"schemaVersion"`
-	// The authoring guide (only when includeGuide=true) — same content as getCustomViewAuthoringGuide, returned inline to save a round trip.
-	Guide *string `json:"guide,omitempty" url:"guide,omitempty"`
-	// The render-bundle template (only when includeGuide=true).
-	SampleBundle *string `json:"sampleBundle,omitempty" url:"sampleBundle,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomViewAuthoringDetail) GetHierarchyEnabled() *bool {
-	if c == nil {
-		return nil
-	}
-	return c.HierarchyEnabled
-}
-
-func (c *CustomViewAuthoringDetail) GetCapsEnabled() *bool {
-	if c == nil {
-		return nil
-	}
-	return c.CapsEnabled
-}
-
-func (c *CustomViewAuthoringDetail) GetDisplayID() string {
-	if c == nil {
-		return ""
-	}
-	return c.DisplayID
-}
-
-func (c *CustomViewAuthoringDetail) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CustomViewAuthoringDetail) GetDescription() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Description
-}
-
-func (c *CustomViewAuthoringDetail) GetStatus() CustomViewAuthoringDetailStatus {
-	if c == nil {
-		return ""
-	}
-	return c.Status
-}
-
-func (c *CustomViewAuthoringDetail) GetQueryIDs() []string {
-	if c == nil {
-		return nil
-	}
-	return c.QueryIDs
-}
-
-func (c *CustomViewAuthoringDetail) GetRenderBundle() string {
-	if c == nil {
-		return ""
-	}
-	return c.RenderBundle
-}
-
-func (c *CustomViewAuthoringDetail) GetPeriod() *CustomViewAuthoringDetailPeriod {
-	if c == nil {
-		return nil
-	}
-	return c.Period
-}
-
-func (c *CustomViewAuthoringDetail) GetFilters() []*CustomViewFilter {
-	if c == nil {
-		return nil
-	}
-	return c.Filters
-}
-
-func (c *CustomViewAuthoringDetail) GetScope() CustomViewAuthoringDetailScope {
-	if c == nil {
-		return ""
-	}
-	return c.Scope
-}
-
-func (c *CustomViewAuthoringDetail) GetQueries() []*CustomViewQuery {
-	if c == nil {
-		return nil
-	}
-	return c.Queries
-}
-
-func (c *CustomViewAuthoringDetail) GetCreatedBy() string {
-	if c == nil {
-		return ""
-	}
-	return c.CreatedBy
-}
-
-func (c *CustomViewAuthoringDetail) GetCreatedAt() string {
-	if c == nil {
-		return ""
-	}
-	return c.CreatedAt
-}
-
-func (c *CustomViewAuthoringDetail) GetUpdatedAt() string {
-	if c == nil {
-		return ""
-	}
-	return c.UpdatedAt
-}
-
-func (c *CustomViewAuthoringDetail) GetSchemaVersion() int {
-	if c == nil {
-		return 0
-	}
-	return c.SchemaVersion
-}
-
-func (c *CustomViewAuthoringDetail) GetGuide() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Guide
-}
-
-func (c *CustomViewAuthoringDetail) GetSampleBundle() *string {
-	if c == nil {
-		return nil
-	}
-	return c.SampleBundle
-}
-
-func (c *CustomViewAuthoringDetail) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomViewAuthoringDetail) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomViewAuthoringDetail
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomViewAuthoringDetail(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomViewAuthoringDetail) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// The view's current default date range, or null if it uses no adjustable period.
-type CustomViewAuthoringDetailPeriod struct {
-	// 'relative' = a rolling window ending today (set `unit` + `amount`); 'absolute' = a fixed calendar range (set `start` + `end`).
-	Kind CustomViewAuthoringDetailPeriodKind `json:"kind" url:"kind"`
-	// relative only: the unit of the rolling window.
-	Unit *CustomViewAuthoringDetailPeriodUnit `json:"unit,omitempty" url:"unit,omitempty"`
-	// relative only: how many units back from today (e.g. unit 'day', amount 30 = last 30 days).
-	Amount *int `json:"amount,omitempty" url:"amount,omitempty"`
-	// absolute only: inclusive start date (YYYY-MM-DD).
-	Start *string `json:"start,omitempty" url:"start,omitempty"`
-	// absolute only: inclusive end date (YYYY-MM-DD).
-	End *string `json:"end,omitempty" url:"end,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomViewAuthoringDetailPeriod) GetKind() CustomViewAuthoringDetailPeriodKind {
-	if c == nil {
-		return ""
-	}
-	return c.Kind
-}
-
-func (c *CustomViewAuthoringDetailPeriod) GetUnit() *CustomViewAuthoringDetailPeriodUnit {
-	if c == nil {
-		return nil
-	}
-	return c.Unit
-}
-
-func (c *CustomViewAuthoringDetailPeriod) GetAmount() *int {
-	if c == nil {
-		return nil
-	}
-	return c.Amount
-}
-
-func (c *CustomViewAuthoringDetailPeriod) GetStart() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Start
-}
-
-func (c *CustomViewAuthoringDetailPeriod) GetEnd() *string {
-	if c == nil {
-		return nil
-	}
-	return c.End
-}
-
-func (c *CustomViewAuthoringDetailPeriod) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomViewAuthoringDetailPeriod) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomViewAuthoringDetailPeriod
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomViewAuthoringDetailPeriod(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomViewAuthoringDetailPeriod) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// 'relative' = a rolling window ending today (set `unit` + `amount`); 'absolute' = a fixed calendar range (set `start` + `end`).
-type CustomViewAuthoringDetailPeriodKind string
-
-const (
-	CustomViewAuthoringDetailPeriodKindRelative CustomViewAuthoringDetailPeriodKind = "relative"
-	CustomViewAuthoringDetailPeriodKindAbsolute CustomViewAuthoringDetailPeriodKind = "absolute"
-)
-
-func NewCustomViewAuthoringDetailPeriodKindFromString(s string) (CustomViewAuthoringDetailPeriodKind, error) {
-	switch s {
-	case "relative":
-		return CustomViewAuthoringDetailPeriodKindRelative, nil
-	case "absolute":
-		return CustomViewAuthoringDetailPeriodKindAbsolute, nil
-	}
-	var t CustomViewAuthoringDetailPeriodKind
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomViewAuthoringDetailPeriodKind) Ptr() *CustomViewAuthoringDetailPeriodKind {
-	return &c
-}
-
-// relative only: the unit of the rolling window.
-type CustomViewAuthoringDetailPeriodUnit string
-
-const (
-	CustomViewAuthoringDetailPeriodUnitDay   CustomViewAuthoringDetailPeriodUnit = "day"
-	CustomViewAuthoringDetailPeriodUnitMonth CustomViewAuthoringDetailPeriodUnit = "month"
-	CustomViewAuthoringDetailPeriodUnitYear  CustomViewAuthoringDetailPeriodUnit = "year"
-)
-
-func NewCustomViewAuthoringDetailPeriodUnitFromString(s string) (CustomViewAuthoringDetailPeriodUnit, error) {
-	switch s {
-	case "day":
-		return CustomViewAuthoringDetailPeriodUnitDay, nil
-	case "month":
-		return CustomViewAuthoringDetailPeriodUnitMonth, nil
-	case "year":
-		return CustomViewAuthoringDetailPeriodUnitYear, nil
-	}
-	var t CustomViewAuthoringDetailPeriodUnit
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomViewAuthoringDetailPeriodUnit) Ptr() *CustomViewAuthoringDetailPeriodUnit {
-	return &c
-}
-
-// 'customer': data is scoped to one viewing customer and the view is embeddable per-customer. 'organization': data is org-wide and the view is internal-only.
-type CustomViewAuthoringDetailScope string
-
-const (
-	CustomViewAuthoringDetailScopeCustomer     CustomViewAuthoringDetailScope = "customer"
-	CustomViewAuthoringDetailScopeOrganization CustomViewAuthoringDetailScope = "organization"
-)
-
-func NewCustomViewAuthoringDetailScopeFromString(s string) (CustomViewAuthoringDetailScope, error) {
-	switch s {
-	case "customer":
-		return CustomViewAuthoringDetailScopeCustomer, nil
-	case "organization":
-		return CustomViewAuthoringDetailScopeOrganization, nil
-	}
-	var t CustomViewAuthoringDetailScope
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomViewAuthoringDetailScope) Ptr() *CustomViewAuthoringDetailScope {
-	return &c
-}
-
-type CustomViewAuthoringDetailStatus string
-
-const (
-	CustomViewAuthoringDetailStatusDraft     CustomViewAuthoringDetailStatus = "DRAFT"
-	CustomViewAuthoringDetailStatusPublished CustomViewAuthoringDetailStatus = "PUBLISHED"
-)
-
-func NewCustomViewAuthoringDetailStatusFromString(s string) (CustomViewAuthoringDetailStatus, error) {
-	switch s {
-	case "DRAFT":
-		return CustomViewAuthoringDetailStatusDraft, nil
-	case "PUBLISHED":
-		return CustomViewAuthoringDetailStatusPublished, nil
-	}
-	var t CustomViewAuthoringDetailStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomViewAuthoringDetailStatus) Ptr() *CustomViewAuthoringDetailStatus {
-	return &c
-}
-
-type CustomViewAuthoringGuide struct {
-	// Markdown guide for authoring a custom view: SQL query conventions, the render-bundle data contract, the no-network/inline rules, and interactivity requirements.
-	Guide string `json:"guide" url:"guide"`
-	// A complete, interactive, copy-paste render-bundle template (HTML) to start from.
-	SampleBundle string `json:"sampleBundle" url:"sampleBundle"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomViewAuthoringGuide) GetGuide() string {
-	if c == nil {
-		return ""
-	}
-	return c.Guide
-}
-
-func (c *CustomViewAuthoringGuide) GetSampleBundle() string {
-	if c == nil {
-		return ""
-	}
-	return c.SampleBundle
-}
-
-func (c *CustomViewAuthoringGuide) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomViewAuthoringGuide) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomViewAuthoringGuide
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomViewAuthoringGuide(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomViewAuthoringGuide) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomViewPreviewHarness struct {
-	// A complete HTML document that renders your bundle exactly as Paid does (same sandbox, CSP, and paid:data handshake). Render it as-is — everything is already assembled and escaped; do not edit it.
-	Harness string `json:"harness" url:"harness"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomViewPreviewHarness) GetHarness() string {
-	if c == nil {
-		return ""
-	}
-	return c.Harness
-}
-
-func (c *CustomViewPreviewHarness) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomViewPreviewHarness) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomViewPreviewHarness
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomViewPreviewHarness(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomViewPreviewHarness) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomViewPreviewHarnessColumn struct {
-	// Column name exactly as your SQL aliases it (the `AS` name).
-	Name string `json:"name" url:"name"`
-	// Coarse column type used to fabricate plausible values.
-	Type CustomViewPreviewHarnessColumnType `json:"type" url:"type"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomViewPreviewHarnessColumn) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CustomViewPreviewHarnessColumn) GetType() CustomViewPreviewHarnessColumnType {
-	if c == nil {
-		return ""
-	}
-	return c.Type
-}
-
-func (c *CustomViewPreviewHarnessColumn) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomViewPreviewHarnessColumn) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomViewPreviewHarnessColumn
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomViewPreviewHarnessColumn(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomViewPreviewHarnessColumn) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// Coarse column type used to fabricate plausible values.
-type CustomViewPreviewHarnessColumnType string
-
-const (
-	CustomViewPreviewHarnessColumnTypeDate    CustomViewPreviewHarnessColumnType = "date"
-	CustomViewPreviewHarnessColumnTypeNumber  CustomViewPreviewHarnessColumnType = "number"
-	CustomViewPreviewHarnessColumnTypeString  CustomViewPreviewHarnessColumnType = "string"
-	CustomViewPreviewHarnessColumnTypeBoolean CustomViewPreviewHarnessColumnType = "boolean"
-)
-
-func NewCustomViewPreviewHarnessColumnTypeFromString(s string) (CustomViewPreviewHarnessColumnType, error) {
-	switch s {
-	case "date":
-		return CustomViewPreviewHarnessColumnTypeDate, nil
-	case "number":
-		return CustomViewPreviewHarnessColumnTypeNumber, nil
-	case "string":
-		return CustomViewPreviewHarnessColumnTypeString, nil
-	case "boolean":
-		return CustomViewPreviewHarnessColumnTypeBoolean, nil
-	}
-	var t CustomViewPreviewHarnessColumnType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CustomViewPreviewHarnessColumnType) Ptr() *CustomViewPreviewHarnessColumnType {
-	return &c
-}
-
-type CustomViewPreviewHarnessRequest struct {
-	Context *CustomViewDataContext `json:"context,omitempty" url:"context,omitempty"`
-	// The raw, self-contained HTML render bundle to preview — the SAME string you would pass to createCustomView. Pass it verbatim; do NOT escape `</script>`, backticks, or quotes yourself (that is exactly what this endpoint does for you).
-	RenderBundle string `json:"renderBundle" url:"renderBundle"`
-	// Optional sample data keyed by query id (the `data` field of a getCustomViewData response), e.g. `{ "usage": [{ "day": "2026-01-01", "signals": "42" }] }`. Delivered to the bundle via the same `paid:data` message the real embed sends. Omit to preview the empty state. If these rows are fabricated (a data-restricted org), also set `sampleData: true` so the harness is marked with a sample-data banner.
-	Data map[string][]map[string]interface{} `json:"data,omitempty" url:"data,omitempty"`
-	// For data-restricted orgs (API key without read:analytics, so the real data endpoints are blocked): a per-query column contract, keyed by query id, describing the columns each SQL returns. The server fabricates deterministic sample rows from it — no query runs, so no customer data is used — and marks the preview as sample data. Mutually exclusive with `data`.
-	Synthetic map[string][]*CustomViewPreviewHarnessColumn `json:"synthetic,omitempty" url:"synthetic,omitempty"`
-	// Set to true when the `data` you pass is fabricated sample data, not real customer rows — e.g. a data-restricted org where you brought your own realistic rows instead of the server's `synthetic` ramp. The harness is then marked with the same sample-data banner as the server-fabricated `synthetic` path. Ignored on the `synthetic` path (already marked) and when previewing real data.
-	SampleData *bool `json:"sampleData,omitempty" url:"sampleData,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomViewPreviewHarnessRequest) GetContext() *CustomViewDataContext {
-	if c == nil {
-		return nil
-	}
-	return c.Context
-}
-
-func (c *CustomViewPreviewHarnessRequest) GetRenderBundle() string {
-	if c == nil {
-		return ""
-	}
-	return c.RenderBundle
-}
-
-func (c *CustomViewPreviewHarnessRequest) GetData() map[string][]map[string]interface{} {
-	if c == nil {
-		return nil
-	}
-	return c.Data
-}
-
-func (c *CustomViewPreviewHarnessRequest) GetSynthetic() map[string][]*CustomViewPreviewHarnessColumn {
-	if c == nil {
-		return nil
-	}
-	return c.Synthetic
-}
-
-func (c *CustomViewPreviewHarnessRequest) GetSampleData() *bool {
-	if c == nil {
-		return nil
-	}
-	return c.SampleData
-}
-
-func (c *CustomViewPreviewHarnessRequest) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomViewPreviewHarnessRequest) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomViewPreviewHarnessRequest
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomViewPreviewHarnessRequest(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomViewPreviewHarnessRequest) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomViewValidationFinding struct {
-	// Stable machine-readable code for this finding.
-	Reason string `json:"reason" url:"reason"`
-	// Human-readable description of what to fix.
-	Error string `json:"error" url:"error"`
-	// Extra context for this finding, when available.
-	Details *string `json:"details,omitempty" url:"details,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomViewValidationFinding) GetReason() string {
-	if c == nil {
-		return ""
-	}
-	return c.Reason
-}
-
-func (c *CustomViewValidationFinding) GetError() string {
-	if c == nil {
-		return ""
-	}
-	return c.Error
-}
-
-func (c *CustomViewValidationFinding) GetDetails() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Details
-}
-
-func (c *CustomViewValidationFinding) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomViewValidationFinding) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomViewValidationFinding
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomViewValidationFinding(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomViewValidationFinding) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// The customer, by Paid ID (`customerId`) or by your external ID (`externalCustomerId`).
-type CustomerAttribution struct {
-	CustomerByID         *CustomerByID
-	CustomerByExternalID *CustomerByExternalID
-
-	typ string
-}
-
-func (c *CustomerAttribution) GetCustomerByID() *CustomerByID {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerByID
-}
-
-func (c *CustomerAttribution) GetCustomerByExternalID() *CustomerByExternalID {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerByExternalID
-}
-
-func (c *CustomerAttribution) UnmarshalJSON(data []byte) error {
-	valueCustomerByID := new(CustomerByID)
-	if err := json.Unmarshal(data, &valueCustomerByID); err == nil {
-		c.typ = "CustomerByID"
-		c.CustomerByID = valueCustomerByID
-		return nil
-	}
-	valueCustomerByExternalID := new(CustomerByExternalID)
-	if err := json.Unmarshal(data, &valueCustomerByExternalID); err == nil {
-		c.typ = "CustomerByExternalID"
-		c.CustomerByExternalID = valueCustomerByExternalID
-		return nil
-	}
-	return fmt.Errorf("%s cannot be deserialized as a %T", data, c)
-}
-
-func (c CustomerAttribution) MarshalJSON() ([]byte, error) {
-	if c.typ == "CustomerByID" || c.CustomerByID != nil {
-		return json.Marshal(c.CustomerByID)
-	}
-	if c.typ == "CustomerByExternalID" || c.CustomerByExternalID != nil {
-		return json.Marshal(c.CustomerByExternalID)
-	}
-	return nil, fmt.Errorf("type %T does not include a non-empty union type", c)
-}
-
-type CustomerAttributionVisitor interface {
-	VisitCustomerByID(*CustomerByID) error
-	VisitCustomerByExternalID(*CustomerByExternalID) error
-}
-
-func (c *CustomerAttribution) Accept(visitor CustomerAttributionVisitor) error {
-	if c.typ == "CustomerByID" || c.CustomerByID != nil {
-		return visitor.VisitCustomerByID(c.CustomerByID)
-	}
-	if c.typ == "CustomerByExternalID" || c.CustomerByExternalID != nil {
-		return visitor.VisitCustomerByExternalID(c.CustomerByExternalID)
-	}
-	return fmt.Errorf("type %T does not include a non-empty union type", c)
-}
-
-type CustomerBillingAddressInput struct {
-	Line1   *string `json:"line1,omitempty" url:"line1,omitempty"`
-	Line2   *string `json:"line2,omitempty" url:"line2,omitempty"`
-	City    *string `json:"city,omitempty" url:"city,omitempty"`
-	State   *string `json:"state,omitempty" url:"state,omitempty"`
-	ZipCode *string `json:"zipCode,omitempty" url:"zipCode,omitempty"`
-	Country *string `json:"country,omitempty" url:"country,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerBillingAddressInput) GetLine1() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Line1
-}
-
-func (c *CustomerBillingAddressInput) GetLine2() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Line2
-}
-
-func (c *CustomerBillingAddressInput) GetCity() *string {
-	if c == nil {
-		return nil
-	}
-	return c.City
-}
-
-func (c *CustomerBillingAddressInput) GetState() *string {
-	if c == nil {
-		return nil
-	}
-	return c.State
-}
-
-func (c *CustomerBillingAddressInput) GetZipCode() *string {
-	if c == nil {
-		return nil
-	}
-	return c.ZipCode
-}
-
-func (c *CustomerBillingAddressInput) GetCountry() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Country
-}
-
-func (c *CustomerBillingAddressInput) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerBillingAddressInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerBillingAddressInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerBillingAddressInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerBillingAddressInput) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerByExternalID struct {
-	// Your external customer ID
-	ExternalCustomerID string `json:"externalCustomerId" url:"externalCustomerId"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerByExternalID) GetExternalCustomerID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ExternalCustomerID
-}
-
-func (c *CustomerByExternalID) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerByExternalID) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerByExternalID
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerByExternalID(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerByExternalID) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerByID struct {
-	// The Paid customer ID
-	CustomerID string `json:"customerId" url:"customerId"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerByID) GetCustomerID() string {
-	if c == nil {
-		return ""
-	}
-	return c.CustomerID
-}
-
-func (c *CustomerByID) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerByID) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerByID
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerByID(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerByID) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// Usage in the current period, when the returned version is in force now and usage is available; otherwise `null`.
-type CustomerUnitCapCurrentPeriod struct {
-	Window *CustomerUnitCapPeriod `json:"window" url:"window"`
-	// Credits of this currency spent by this unit and its descendants during the window. JSON number; exact within ±2^53.
-	Used float64 `json:"used" url:"used"`
-	// `amount - used`; negative once the cap is exceeded. Advisory: spend may land between this read and the next burn.
-	Remaining float64 `json:"remaining" url:"remaining"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCapCurrentPeriod) GetWindow() *CustomerUnitCapPeriod {
-	if c == nil {
-		return nil
-	}
-	return c.Window
-}
-
-func (c *CustomerUnitCapCurrentPeriod) GetUsed() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Used
-}
-
-func (c *CustomerUnitCapCurrentPeriod) GetRemaining() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Remaining
-}
-
-func (c *CustomerUnitCapCurrentPeriod) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCapCurrentPeriod) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitCapCurrentPeriod
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerUnitCapCurrentPeriod(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCapCurrentPeriod) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerUnitCapPeriod struct {
-	// Inclusive start of the period, UTC.
-	Start time.Time `json:"start" url:"start"`
-	// Exclusive end of the period, UTC.
-	End time.Time `json:"end" url:"end"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCapPeriod) GetStart() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.Start
-}
-
-func (c *CustomerUnitCapPeriod) GetEnd() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.End
-}
-
-func (c *CustomerUnitCapPeriod) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCapPeriod) UnmarshalJSON(data []byte) error {
-	type embed CustomerUnitCapPeriod
+func (a *APIErrorObject) UnmarshalJSON(data []byte) error {
+	type embed APIErrorObject
 	var unmarshaler = struct {
 		embed
-		Start *internal.DateTime `json:"start"`
-		End   *internal.DateTime `json:"end"`
 	}{
-		embed: embed(*c),
+		embed: embed(*a),
 	}
 	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*c = CustomerUnitCapPeriod(unmarshaler.embed)
-	c.Start = unmarshaler.Start.Time()
-	c.End = unmarshaler.End.Time()
+	*a = APIErrorObject(unmarshaler.embed)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.ExtraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *APIErrorObject) MarshalJSON() ([]byte, error) {
+	type embed APIErrorObject
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*a),
+	}
+	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
+}
+
+func (a *APIErrorObject) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// The category of error.
+type APIErrorObjectType string
+
+const (
+	APIErrorObjectTypeInvalidRequestError APIErrorObjectType = "invalid_request_error"
+	APIErrorObjectTypeAuthenticationError APIErrorObjectType = "authentication_error"
+	APIErrorObjectTypePermissionError     APIErrorObjectType = "permission_error"
+	APIErrorObjectTypeIdempotencyError    APIErrorObjectType = "idempotency_error"
+	APIErrorObjectTypeRateLimitError      APIErrorObjectType = "rate_limit_error"
+	APIErrorObjectTypeAPIError            APIErrorObjectType = "api_error"
+)
+
+func NewAPIErrorObjectTypeFromString(s string) (APIErrorObjectType, error) {
+	switch s {
+	case "invalid_request_error":
+		return APIErrorObjectTypeInvalidRequestError, nil
+	case "authentication_error":
+		return APIErrorObjectTypeAuthenticationError, nil
+	case "permission_error":
+		return APIErrorObjectTypePermissionError, nil
+	case "idempotency_error":
+		return APIErrorObjectTypeIdempotencyError, nil
+	case "rate_limit_error":
+		return APIErrorObjectTypeRateLimitError, nil
+	case "api_error":
+		return APIErrorObjectTypeAPIError, nil
+	}
+	var t APIErrorObjectType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (a APIErrorObjectType) Ptr() *APIErrorObjectType {
+	return &a
+}
+
+// Where the buyer sends money, in the form their bank needs. Expect new `type` values (`iban`, `sortCode`) as currencies are added.
+type BankTransferAddress struct {
+	Type string
+	Aba  *BankTransferAddressAba
+}
+
+func (b *BankTransferAddress) GetType() string {
+	if b == nil {
+		return ""
+	}
+	return b.Type
+}
+
+func (b *BankTransferAddress) GetAba() *BankTransferAddressAba {
+	if b == nil {
+		return nil
+	}
+	return b.Aba
+}
+
+func (b *BankTransferAddress) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	b.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", b)
+	}
+	switch unmarshaler.Type {
+	case "aba":
+		value := new(BankTransferAddressAba)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		b.Aba = value
+	}
+	return nil
+}
+
+func (b BankTransferAddress) MarshalJSON() ([]byte, error) {
+	if err := b.validate(); err != nil {
+		return nil, err
+	}
+	if b.Aba != nil {
+		return internal.MarshalJSONWithExtraProperty(b.Aba, "type", "aba")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", b)
+}
+
+type BankTransferAddressVisitor interface {
+	VisitAba(*BankTransferAddressAba) error
+}
+
+func (b *BankTransferAddress) Accept(visitor BankTransferAddressVisitor) error {
+	if b.Aba != nil {
+		return visitor.VisitAba(b.Aba)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", b)
+}
+
+func (b *BankTransferAddress) validate() error {
+	if b == nil {
+		return fmt.Errorf("type %T is nil", b)
+	}
+	var fields []string
+	if b.Aba != nil {
+		fields = append(fields, "aba")
+	}
+	if len(fields) == 0 {
+		if b.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", b, b.Type)
+		}
+		return fmt.Errorf("type %T is empty", b)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", b, fields)
+	}
+	if b.Type != "" {
+		field := fields[0]
+		if b.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				b,
+				b.Type,
+				b,
+			)
+		}
+	}
+	return nil
+}
+
+type BankTransferAddressAba struct {
+	// US account details.
+	Aba *BankTransferAddressAbaAba `json:"aba" url:"aba"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (b *BankTransferAddressAba) GetAba() *BankTransferAddressAbaAba {
+	if b == nil {
+		return nil
+	}
+	return b.Aba
+}
+
+func (b *BankTransferAddressAba) GetExtraProperties() map[string]interface{} {
+	return b.extraProperties
+}
+
+func (b *BankTransferAddressAba) UnmarshalJSON(data []byte) error {
+	type unmarshaler BankTransferAddressAba
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*b = BankTransferAddressAba(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *b)
+	if err != nil {
+		return err
+	}
+	b.extraProperties = extraProperties
+	b.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (b *BankTransferAddressAba) String() string {
+	if len(b.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(b.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(b); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", b)
+}
+
+// US account details.
+type BankTransferAddressAbaAba struct {
+	// Account number.
+	AccountNumber string `json:"accountNumber" url:"accountNumber"`
+	// ABA routing number.
+	RoutingNumber string `json:"routingNumber" url:"routingNumber"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (b *BankTransferAddressAbaAba) GetAccountNumber() string {
+	if b == nil {
+		return ""
+	}
+	return b.AccountNumber
+}
+
+func (b *BankTransferAddressAbaAba) GetRoutingNumber() string {
+	if b == nil {
+		return ""
+	}
+	return b.RoutingNumber
+}
+
+func (b *BankTransferAddressAbaAba) GetExtraProperties() map[string]interface{} {
+	return b.extraProperties
+}
+
+func (b *BankTransferAddressAbaAba) UnmarshalJSON(data []byte) error {
+	type unmarshaler BankTransferAddressAbaAba
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*b = BankTransferAddressAbaAba(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *b)
+	if err != nil {
+		return err
+	}
+	b.extraProperties = extraProperties
+	b.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (b *BankTransferAddressAbaAba) String() string {
+	if len(b.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(b.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(b); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", b)
+}
+
+// Makes a draft binding.
+type CommitChangeRequest struct {
+	// The revision you reviewed. The commit fails with 409 if the draft has a later revision, so what becomes binding is exactly what you previewed.
+	Revision int `json:"revision" url:"revision"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CommitChangeRequest) GetRevision() int {
+	if c == nil {
+		return 0
+	}
+	return c.Revision
+}
+
+func (c *CommitChangeRequest) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *CommitChangeRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler CommitChangeRequest
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CommitChangeRequest(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *c)
 	if err != nil {
 		return err
@@ -1675,675 +864,3912 @@ func (c *CustomerUnitCapPeriod) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (c *CustomerUnitCapPeriod) MarshalJSON() ([]byte, error) {
-	type embed CustomerUnitCapPeriod
+func (c *CommitChangeRequest) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// Makes the next version as a copy of an earlier one, for when only what it reads has a new version.
+type CopyVersionRequest struct {
+	// The version to copy.
+	Copy *CopyVersionRequestCopy `json:"copy" url:"copy"`
+	// Makes the next version as a copy of an earlier one.
+	Type CopyVersionRequestType `json:"type" url:"type"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CopyVersionRequest) GetCopy() *CopyVersionRequestCopy {
+	if c == nil {
+		return nil
+	}
+	return c.Copy
+}
+
+func (c *CopyVersionRequest) GetType() CopyVersionRequestType {
+	if c == nil {
+		return ""
+	}
+	return c.Type
+}
+
+func (c *CopyVersionRequest) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *CopyVersionRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler CopyVersionRequest
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CopyVersionRequest(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CopyVersionRequest) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// The version to copy.
+type CopyVersionRequestCopy struct {
+	// A version of this object to copy. The copy has the same definition, and it reads the latest version of what that version reads.
+	Version int `json:"version" url:"version"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CopyVersionRequestCopy) GetVersion() int {
+	if c == nil {
+		return 0
+	}
+	return c.Version
+}
+
+func (c *CopyVersionRequestCopy) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *CopyVersionRequestCopy) UnmarshalJSON(data []byte) error {
+	type unmarshaler CopyVersionRequestCopy
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CopyVersionRequestCopy(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CopyVersionRequestCopy) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// Makes the next version as a copy of an earlier one.
+type CopyVersionRequestType string
+
+const (
+	CopyVersionRequestTypeCopy CopyVersionRequestType = "copy"
+)
+
+func NewCopyVersionRequestTypeFromString(s string) (CopyVersionRequestType, error) {
+	switch s {
+	case "copy":
+		return CopyVersionRequestTypeCopy, nil
+	}
+	var t CopyVersionRequestType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (c CopyVersionRequestType) Ptr() *CopyVersionRequestType {
+	return &c
+}
+
+// Confirmation of deletion.
+type DeletedResource struct {
+	// The deleted resource's ID.
+	ID string `json:"id" url:"id"`
+	// The unused resource was deleted.
+	Deleted bool `json:"deleted" url:"deleted"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (d *DeletedResource) GetID() string {
+	if d == nil {
+		return ""
+	}
+	return d.ID
+}
+
+func (d *DeletedResource) GetDeleted() bool {
+	if d == nil {
+		return false
+	}
+	return d.Deleted
+}
+
+func (d *DeletedResource) GetExtraProperties() map[string]interface{} {
+	return d.extraProperties
+}
+
+func (d *DeletedResource) UnmarshalJSON(data []byte) error {
+	type unmarshaler DeletedResource
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*d = DeletedResource(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *d)
+	if err != nil {
+		return err
+	}
+	d.extraProperties = extraProperties
+	d.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (d *DeletedResource) String() string {
+	if len(d.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(d.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(d); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", d)
+}
+
+// Per-unit, graduated or volume pricing.
+type FixedPricing struct {
+	Type      string
+	PerUnit   *FixedPricingPerUnit
+	Graduated *FixedPricingGraduated
+	Volume    *FixedPricingVolume
+}
+
+func (f *FixedPricing) GetType() string {
+	if f == nil {
+		return ""
+	}
+	return f.Type
+}
+
+func (f *FixedPricing) GetPerUnit() *FixedPricingPerUnit {
+	if f == nil {
+		return nil
+	}
+	return f.PerUnit
+}
+
+func (f *FixedPricing) GetGraduated() *FixedPricingGraduated {
+	if f == nil {
+		return nil
+	}
+	return f.Graduated
+}
+
+func (f *FixedPricing) GetVolume() *FixedPricingVolume {
+	if f == nil {
+		return nil
+	}
+	return f.Volume
+}
+
+func (f *FixedPricing) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	f.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", f)
+	}
+	switch unmarshaler.Type {
+	case "perUnit":
+		value := new(FixedPricingPerUnit)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		f.PerUnit = value
+	case "graduated":
+		value := new(FixedPricingGraduated)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		f.Graduated = value
+	case "volume":
+		value := new(FixedPricingVolume)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		f.Volume = value
+	}
+	return nil
+}
+
+func (f FixedPricing) MarshalJSON() ([]byte, error) {
+	if err := f.validate(); err != nil {
+		return nil, err
+	}
+	if f.PerUnit != nil {
+		return internal.MarshalJSONWithExtraProperty(f.PerUnit, "type", "perUnit")
+	}
+	if f.Graduated != nil {
+		return internal.MarshalJSONWithExtraProperty(f.Graduated, "type", "graduated")
+	}
+	if f.Volume != nil {
+		return internal.MarshalJSONWithExtraProperty(f.Volume, "type", "volume")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", f)
+}
+
+type FixedPricingVisitor interface {
+	VisitPerUnit(*FixedPricingPerUnit) error
+	VisitGraduated(*FixedPricingGraduated) error
+	VisitVolume(*FixedPricingVolume) error
+}
+
+func (f *FixedPricing) Accept(visitor FixedPricingVisitor) error {
+	if f.PerUnit != nil {
+		return visitor.VisitPerUnit(f.PerUnit)
+	}
+	if f.Graduated != nil {
+		return visitor.VisitGraduated(f.Graduated)
+	}
+	if f.Volume != nil {
+		return visitor.VisitVolume(f.Volume)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", f)
+}
+
+func (f *FixedPricing) validate() error {
+	if f == nil {
+		return fmt.Errorf("type %T is nil", f)
+	}
+	var fields []string
+	if f.PerUnit != nil {
+		fields = append(fields, "perUnit")
+	}
+	if f.Graduated != nil {
+		fields = append(fields, "graduated")
+	}
+	if f.Volume != nil {
+		fields = append(fields, "volume")
+	}
+	if len(fields) == 0 {
+		if f.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", f, f.Type)
+		}
+		return fmt.Errorf("type %T is empty", f)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", f, fields)
+	}
+	if f.Type != "" {
+		field := fields[0]
+		if f.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				f,
+				f.Type,
+				f,
+			)
+		}
+	}
+	return nil
+}
+
+type FixedPricingGraduated struct {
+	Graduated *TieredPricing `json:"graduated" url:"graduated"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (f *FixedPricingGraduated) GetGraduated() *TieredPricing {
+	if f == nil {
+		return nil
+	}
+	return f.Graduated
+}
+
+func (f *FixedPricingGraduated) GetExtraProperties() map[string]interface{} {
+	return f.extraProperties
+}
+
+func (f *FixedPricingGraduated) UnmarshalJSON(data []byte) error {
+	type unmarshaler FixedPricingGraduated
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*f = FixedPricingGraduated(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *f)
+	if err != nil {
+		return err
+	}
+	f.extraProperties = extraProperties
+	f.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (f *FixedPricingGraduated) String() string {
+	if len(f.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(f.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(f); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", f)
+}
+
+type FixedPricingPerUnit struct {
+	PerUnit *PerUnitPricing `json:"perUnit" url:"perUnit"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (f *FixedPricingPerUnit) GetPerUnit() *PerUnitPricing {
+	if f == nil {
+		return nil
+	}
+	return f.PerUnit
+}
+
+func (f *FixedPricingPerUnit) GetExtraProperties() map[string]interface{} {
+	return f.extraProperties
+}
+
+func (f *FixedPricingPerUnit) UnmarshalJSON(data []byte) error {
+	type unmarshaler FixedPricingPerUnit
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*f = FixedPricingPerUnit(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *f)
+	if err != nil {
+		return err
+	}
+	f.extraProperties = extraProperties
+	f.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (f *FixedPricingPerUnit) String() string {
+	if len(f.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(f.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(f); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", f)
+}
+
+type FixedPricingVolume struct {
+	Volume *TieredPricing `json:"volume" url:"volume"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (f *FixedPricingVolume) GetVolume() *TieredPricing {
+	if f == nil {
+		return nil
+	}
+	return f.Volume
+}
+
+func (f *FixedPricingVolume) GetExtraProperties() map[string]interface{} {
+	return f.extraProperties
+}
+
+func (f *FixedPricingVolume) UnmarshalJSON(data []byte) error {
+	type unmarshaler FixedPricingVolume
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*f = FixedPricingVolume(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *f)
+	if err != nil {
+		return err
+	}
+	f.extraProperties = extraProperties
+	f.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (f *FixedPricingVolume) String() string {
+	if len(f.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(f.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(f); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", f)
+}
+
+// Money in integer minor currency units.
+type Money struct {
+	// Signed integer amount in the currency's minor units.
+	Amount int `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`. Must be enabled on your account.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (m *Money) GetAmount() int {
+	if m == nil {
+		return 0
+	}
+	return m.Amount
+}
+
+func (m *Money) GetCurrency() string {
+	if m == nil {
+		return ""
+	}
+	return m.Currency
+}
+
+func (m *Money) GetExtraProperties() map[string]interface{} {
+	return m.extraProperties
+}
+
+func (m *Money) UnmarshalJSON(data []byte) error {
+	type unmarshaler Money
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = Money(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *Money) String() string {
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
+}
+
+// `amountOff` is taken off each billing period, an integer in minor units of the order's currency. It is prorated by exact time in effect within each billing period, so an entry that starts at noon counts from noon, capped at the room its lines have left there. The parts are summed over the billing periods an invoice covers and rounded half away from zero once per entry and order line per invoice. The rounded amount comes off the target's rounded lines after the percentage steps, shared by largest remainder: first across the periods (and stretches, where it covers different lines over time) in proportion to their exact parts, then across each part's lines in proportion to the room each has left (its net after the percentage steps and earlier amount discounts), each line's exact share rounded down and never above its room, and the minor units left one each to the largest remainders. A share a line has no room for goes to the entry's other lines with room in that period. Equal remainders go to the earlier stretch, then the earlier period, and between lines to the line that comes first on the invoice: the earlier rate card version, then the rate's `key` in byte order, then the earlier stretch, then the line with fewer rate card modifiers, then by the modifiers' keys. It is floored at zero, and what the lines can't hold is not carried into a later period.
+type NegotiatedPricingAmountDiscount struct {
+	AmountOff *Money `json:"amountOff" url:"amountOff"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingAmountDiscount) GetAmountOff() *Money {
+	if n == nil {
+		return nil
+	}
+	return n.AmountOff
+}
+
+func (n *NegotiatedPricingAmountDiscount) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingAmountDiscount) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingAmountDiscount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingAmountDiscount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingAmountDiscount) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// One band of a banded percentage discount.
+type NegotiatedPricingBand struct {
+	// The percentage off for each target in this band, as a list keyed by `target`. Every band lists the same targets. Each is a `rate` or a `rateCard` inside the entry's target: under an `order` entry, on any rate card of the order.
+	Targets []*NegotiatedPricingBandTarget `json:"targets" url:"targets"`
+	// The band's inclusive upper limit on the basis total, as a decimal string, or null for the last band. It is in the measure's unit for a `quantity` basis, and in minor units of the currency for a `listAmount` basis.
+	UpTo *string `json:"upTo,omitempty" url:"upTo,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingBand) GetTargets() []*NegotiatedPricingBandTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Targets
+}
+
+func (n *NegotiatedPricingBand) GetUpTo() *string {
+	if n == nil {
+		return nil
+	}
+	return n.UpTo
+}
+
+func (n *NegotiatedPricingBand) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingBand) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingBand
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingBand(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingBand) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// The percentage taken off one target's charge in a band.
+type NegotiatedPricingBandTarget struct {
+	// The percentage taken off, from 0 to 100, as a decimal string: `"12.5"` is 12.5%.
+	PercentOff string                   `json:"percentOff" url:"percentOff"`
+	Target     *NegotiatedPricingTarget `json:"target" url:"target"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingBandTarget) GetPercentOff() string {
+	if n == nil {
+		return ""
+	}
+	return n.PercentOff
+}
+
+func (n *NegotiatedPricingBandTarget) GetTarget() *NegotiatedPricingTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Target
+}
+
+func (n *NegotiatedPricingBandTarget) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingBandTarget) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingBandTarget
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingBandTarget(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingBandTarget) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// The basis, the mode and the bands.
+type NegotiatedPricingBandedPercentage struct {
+	// The bands in increasing order of `upTo`, ending with one whose `upTo` is null.
+	Bands []*NegotiatedPricingBand `json:"bands" url:"bands"`
+	Basis *NegotiatedPricingBasis  `json:"basis" url:"basis"`
+	// `graduated` gives each band's percentage to the usage inside that band, filled in event time; usage the basis doesn't count takes the band just above the running total when it happens. Over a window of several billing periods, each period's invoice is final and starts where the window's earlier periods left the total. `volume` gives the percentage of the band the total reaches to all the period's usage, so it is final only when the period ends. More values may be added.
+	Mode NegotiatedPricingBandedPercentageMode `json:"mode" url:"mode"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingBandedPercentage) GetBands() []*NegotiatedPricingBand {
+	if n == nil {
+		return nil
+	}
+	return n.Bands
+}
+
+func (n *NegotiatedPricingBandedPercentage) GetBasis() *NegotiatedPricingBasis {
+	if n == nil {
+		return nil
+	}
+	return n.Basis
+}
+
+func (n *NegotiatedPricingBandedPercentage) GetMode() NegotiatedPricingBandedPercentageMode {
+	if n == nil {
+		return ""
+	}
+	return n.Mode
+}
+
+func (n *NegotiatedPricingBandedPercentage) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingBandedPercentage) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingBandedPercentage
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingBandedPercentage(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingBandedPercentage) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// `graduated` gives each band's percentage to the usage inside that band, filled in event time; usage the basis doesn't count takes the band just above the running total when it happens. Over a window of several billing periods, each period's invoice is final and starts where the window's earlier periods left the total. `volume` gives the percentage of the band the total reaches to all the period's usage, so it is final only when the period ends. More values may be added.
+type NegotiatedPricingBandedPercentageMode string
+
+const (
+	NegotiatedPricingBandedPercentageModeGraduated NegotiatedPricingBandedPercentageMode = "graduated"
+	NegotiatedPricingBandedPercentageModeVolume    NegotiatedPricingBandedPercentageMode = "volume"
+)
+
+func NewNegotiatedPricingBandedPercentageModeFromString(s string) (NegotiatedPricingBandedPercentageMode, error) {
+	switch s {
+	case "graduated":
+		return NegotiatedPricingBandedPercentageModeGraduated, nil
+	case "volume":
+		return NegotiatedPricingBandedPercentageModeVolume, nil
+	}
+	var t NegotiatedPricingBandedPercentageMode
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingBandedPercentageMode) Ptr() *NegotiatedPricingBandedPercentageMode {
+	return &n
+}
+
+// The total that selects a band: a quantity of one meter's measure, or spend at list price, counted over the rates it names in each billing period or each `window`. It only decides what counts: the bands decide which rates are discounted. More types may be added.
+type NegotiatedPricingBasis struct {
+	Type       string
+	Quantity   *NegotiatedPricingBasisQuantity
+	ListAmount *NegotiatedPricingBasisListAmount
+}
+
+func (n *NegotiatedPricingBasis) GetType() string {
+	if n == nil {
+		return ""
+	}
+	return n.Type
+}
+
+func (n *NegotiatedPricingBasis) GetQuantity() *NegotiatedPricingBasisQuantity {
+	if n == nil {
+		return nil
+	}
+	return n.Quantity
+}
+
+func (n *NegotiatedPricingBasis) GetListAmount() *NegotiatedPricingBasisListAmount {
+	if n == nil {
+		return nil
+	}
+	return n.ListAmount
+}
+
+func (n *NegotiatedPricingBasis) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	n.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", n)
+	}
+	switch unmarshaler.Type {
+	case "quantity":
+		value := new(NegotiatedPricingBasisQuantity)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Quantity = value
+	case "listAmount":
+		value := new(NegotiatedPricingBasisListAmount)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.ListAmount = value
+	}
+	return nil
+}
+
+func (n NegotiatedPricingBasis) MarshalJSON() ([]byte, error) {
+	if err := n.validate(); err != nil {
+		return nil, err
+	}
+	if n.Quantity != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Quantity, "type", "quantity")
+	}
+	if n.ListAmount != nil {
+		return internal.MarshalJSONWithExtraProperty(n.ListAmount, "type", "listAmount")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+type NegotiatedPricingBasisVisitor interface {
+	VisitQuantity(*NegotiatedPricingBasisQuantity) error
+	VisitListAmount(*NegotiatedPricingBasisListAmount) error
+}
+
+func (n *NegotiatedPricingBasis) Accept(visitor NegotiatedPricingBasisVisitor) error {
+	if n.Quantity != nil {
+		return visitor.VisitQuantity(n.Quantity)
+	}
+	if n.ListAmount != nil {
+		return visitor.VisitListAmount(n.ListAmount)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+func (n *NegotiatedPricingBasis) validate() error {
+	if n == nil {
+		return fmt.Errorf("type %T is nil", n)
+	}
+	var fields []string
+	if n.Quantity != nil {
+		fields = append(fields, "quantity")
+	}
+	if n.ListAmount != nil {
+		fields = append(fields, "listAmount")
+	}
+	if len(fields) == 0 {
+		if n.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", n, n.Type)
+		}
+		return fmt.Errorf("type %T is empty", n)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", n, fields)
+	}
+	if n.Type != "" {
+		field := fields[0]
+		if n.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				n,
+				n.Type,
+				n,
+			)
+		}
+	}
+	return nil
+}
+
+type NegotiatedPricingBasisListAmount struct {
+	// The currency of the spend.
+	ListAmount *NegotiatedPricingBasisListAmountListAmount `json:"listAmount" url:"listAmount"`
+	// The rates whose spend counts, on any rate card of the order: a rate, or every rate of a rate card. At least one.
+	Rates  []*NegotiatedPricingBasisRate `json:"rates" url:"rates"`
+	Window *NegotiatedPricingWindow      `json:"window,omitempty" url:"window,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingBasisListAmount) GetListAmount() *NegotiatedPricingBasisListAmountListAmount {
+	if n == nil {
+		return nil
+	}
+	return n.ListAmount
+}
+
+func (n *NegotiatedPricingBasisListAmount) GetRates() []*NegotiatedPricingBasisRate {
+	if n == nil {
+		return nil
+	}
+	return n.Rates
+}
+
+func (n *NegotiatedPricingBasisListAmount) GetWindow() *NegotiatedPricingWindow {
+	if n == nil {
+		return nil
+	}
+	return n.Window
+}
+
+func (n *NegotiatedPricingBasisListAmount) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingBasisListAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingBasisListAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingBasisListAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingBasisListAmount) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// The currency of the spend.
+type NegotiatedPricingBasisListAmountListAmount struct {
+	// The currency of the spend, lowercase ISO 4217, which must be the counted rates' currency. A band's `upTo` is in its minor units: $1,000.00 is `"100000"`.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingBasisListAmountListAmount) GetCurrency() string {
+	if n == nil {
+		return ""
+	}
+	return n.Currency
+}
+
+func (n *NegotiatedPricingBasisListAmountListAmount) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingBasisListAmountListAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingBasisListAmountListAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingBasisListAmountListAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingBasisListAmountListAmount) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+type NegotiatedPricingBasisQuantity struct {
+	// The meter and the measure.
+	Quantity *NegotiatedPricingBasisQuantityQuantity `json:"quantity" url:"quantity"`
+	// The rates whose usage counts, on any rate card of the order, or null for every rate of the order that reads the measure. Each rate must read the measure.
+	Rates  []*NegotiatedPricingBasisRate `json:"rates,omitempty" url:"rates,omitempty"`
+	Window *NegotiatedPricingWindow      `json:"window,omitempty" url:"window,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingBasisQuantity) GetQuantity() *NegotiatedPricingBasisQuantityQuantity {
+	if n == nil {
+		return nil
+	}
+	return n.Quantity
+}
+
+func (n *NegotiatedPricingBasisQuantity) GetRates() []*NegotiatedPricingBasisRate {
+	if n == nil {
+		return nil
+	}
+	return n.Rates
+}
+
+func (n *NegotiatedPricingBasisQuantity) GetWindow() *NegotiatedPricingWindow {
+	if n == nil {
+		return nil
+	}
+	return n.Window
+}
+
+func (n *NegotiatedPricingBasisQuantity) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingBasisQuantity) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingBasisQuantity
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingBasisQuantity(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingBasisQuantity) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// The meter and the measure.
+type NegotiatedPricingBasisQuantityQuantity struct {
+	// The measure on the meter. A band's `upTo` is in this measure's unit.
+	Measure string `json:"measure" url:"measure"`
+	// The meter, by key.
+	Meter string `json:"meter" url:"meter"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingBasisQuantityQuantity) GetMeasure() string {
+	if n == nil {
+		return ""
+	}
+	return n.Measure
+}
+
+func (n *NegotiatedPricingBasisQuantityQuantity) GetMeter() string {
+	if n == nil {
+		return ""
+	}
+	return n.Meter
+}
+
+func (n *NegotiatedPricingBasisQuantityQuantity) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingBasisQuantityQuantity) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingBasisQuantityQuantity
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingBasisQuantityQuantity(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingBasisQuantityQuantity) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// A rate whose usage counts toward the basis, or every rate of a rate card. More types may be added.
+type NegotiatedPricingBasisRate struct {
+	Type     string
+	Rate     *NegotiatedPricingBasisRateRate
+	RateCard *NegotiatedPricingBasisRateRateCard
+}
+
+func (n *NegotiatedPricingBasisRate) GetType() string {
+	if n == nil {
+		return ""
+	}
+	return n.Type
+}
+
+func (n *NegotiatedPricingBasisRate) GetRate() *NegotiatedPricingBasisRateRate {
+	if n == nil {
+		return nil
+	}
+	return n.Rate
+}
+
+func (n *NegotiatedPricingBasisRate) GetRateCard() *NegotiatedPricingBasisRateRateCard {
+	if n == nil {
+		return nil
+	}
+	return n.RateCard
+}
+
+func (n *NegotiatedPricingBasisRate) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	n.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", n)
+	}
+	switch unmarshaler.Type {
+	case "rate":
+		value := new(NegotiatedPricingBasisRateRate)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Rate = value
+	case "rateCard":
+		value := new(NegotiatedPricingBasisRateRateCard)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.RateCard = value
+	}
+	return nil
+}
+
+func (n NegotiatedPricingBasisRate) MarshalJSON() ([]byte, error) {
+	if err := n.validate(); err != nil {
+		return nil, err
+	}
+	if n.Rate != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Rate, "type", "rate")
+	}
+	if n.RateCard != nil {
+		return internal.MarshalJSONWithExtraProperty(n.RateCard, "type", "rateCard")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+type NegotiatedPricingBasisRateVisitor interface {
+	VisitRate(*NegotiatedPricingBasisRateRate) error
+	VisitRateCard(*NegotiatedPricingBasisRateRateCard) error
+}
+
+func (n *NegotiatedPricingBasisRate) Accept(visitor NegotiatedPricingBasisRateVisitor) error {
+	if n.Rate != nil {
+		return visitor.VisitRate(n.Rate)
+	}
+	if n.RateCard != nil {
+		return visitor.VisitRateCard(n.RateCard)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+func (n *NegotiatedPricingBasisRate) validate() error {
+	if n == nil {
+		return fmt.Errorf("type %T is nil", n)
+	}
+	var fields []string
+	if n.Rate != nil {
+		fields = append(fields, "rate")
+	}
+	if n.RateCard != nil {
+		fields = append(fields, "rateCard")
+	}
+	if len(fields) == 0 {
+		if n.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", n, n.Type)
+		}
+		return fmt.Errorf("type %T is empty", n)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", n, fields)
+	}
+	if n.Type != "" {
+		field := fields[0]
+		if n.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				n,
+				n.Type,
+				n,
+			)
+		}
+	}
+	return nil
+}
+
+type NegotiatedPricingBasisRateRate struct {
+	Rate *NegotiatedPricingRateTarget `json:"rate" url:"rate"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingBasisRateRate) GetRate() *NegotiatedPricingRateTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Rate
+}
+
+func (n *NegotiatedPricingBasisRateRate) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingBasisRateRate) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingBasisRateRate
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingBasisRateRate(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingBasisRateRate) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+type NegotiatedPricingBasisRateRateCard struct {
+	// The rate card.
+	RateCard *NegotiatedPricingBasisRateRateCardRateCard `json:"rateCard" url:"rateCard"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingBasisRateRateCard) GetRateCard() *NegotiatedPricingBasisRateRateCardRateCard {
+	if n == nil {
+		return nil
+	}
+	return n.RateCard
+}
+
+func (n *NegotiatedPricingBasisRateRateCard) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingBasisRateRateCard) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingBasisRateRateCard
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingBasisRateRateCard(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingBasisRateRateCard) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// The rate card.
+type NegotiatedPricingBasisRateRateCardRateCard struct {
+	// The rate card, by key or `rc_` ID.
+	RateCard string `json:"rateCard" url:"rateCard"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingBasisRateRateCardRateCard) GetRateCard() string {
+	if n == nil {
+		return ""
+	}
+	return n.RateCard
+}
+
+func (n *NegotiatedPricingBasisRateRateCardRateCard) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingBasisRateRateCardRateCard) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingBasisRateRateCardRateCard
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingBasisRateRateCardRateCard(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingBasisRateRateCardRateCard) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// A contracted price: `pricing` (per unit, graduated or volume) replaces the target's list pricing, before the rate card's modifiers apply, and bills as written. A rate is a decimal string in minor units of the order's currency, or in the target's credit currency when the target is priced in credits: $0.005 is `"0.5"`. A price above the target's list price is refused when the entry is written, to catch a typo. If a later list price falls below a running contracted price, the contract is kept with a warning and still bills as written. On a rate card line the invoice shows the list amount, then a `contractedPrice` row: below list it takes the difference off, above list it adds the difference, as a positive amount marked `aboveList` with no `percentOff`.
+type NegotiatedPricingContractedPrice struct {
+	Pricing *FixedPricing `json:"pricing" url:"pricing"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingContractedPrice) GetPricing() *FixedPricing {
+	if n == nil {
+		return nil
+	}
+	return n.Pricing
+}
+
+func (n *NegotiatedPricingContractedPrice) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingContractedPrice) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingContractedPrice
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingContractedPrice(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingContractedPrice) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// A percentage off, banded or not, or an amount off.
+type NegotiatedPricingDiscount struct {
+	Type             string
+	Percentage       *NegotiatedPricingDiscountPercentage
+	BandedPercentage *NegotiatedPricingDiscountBandedPercentage
+	Amount           *NegotiatedPricingDiscountAmount
+}
+
+func (n *NegotiatedPricingDiscount) GetType() string {
+	if n == nil {
+		return ""
+	}
+	return n.Type
+}
+
+func (n *NegotiatedPricingDiscount) GetPercentage() *NegotiatedPricingDiscountPercentage {
+	if n == nil {
+		return nil
+	}
+	return n.Percentage
+}
+
+func (n *NegotiatedPricingDiscount) GetBandedPercentage() *NegotiatedPricingDiscountBandedPercentage {
+	if n == nil {
+		return nil
+	}
+	return n.BandedPercentage
+}
+
+func (n *NegotiatedPricingDiscount) GetAmount() *NegotiatedPricingDiscountAmount {
+	if n == nil {
+		return nil
+	}
+	return n.Amount
+}
+
+func (n *NegotiatedPricingDiscount) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	n.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", n)
+	}
+	switch unmarshaler.Type {
+	case "percentage":
+		value := new(NegotiatedPricingDiscountPercentage)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Percentage = value
+	case "bandedPercentage":
+		value := new(NegotiatedPricingDiscountBandedPercentage)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.BandedPercentage = value
+	case "amount":
+		value := new(NegotiatedPricingDiscountAmount)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Amount = value
+	}
+	return nil
+}
+
+func (n NegotiatedPricingDiscount) MarshalJSON() ([]byte, error) {
+	if err := n.validate(); err != nil {
+		return nil, err
+	}
+	if n.Percentage != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Percentage, "type", "percentage")
+	}
+	if n.BandedPercentage != nil {
+		return internal.MarshalJSONWithExtraProperty(n.BandedPercentage, "type", "bandedPercentage")
+	}
+	if n.Amount != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Amount, "type", "amount")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+type NegotiatedPricingDiscountVisitor interface {
+	VisitPercentage(*NegotiatedPricingDiscountPercentage) error
+	VisitBandedPercentage(*NegotiatedPricingDiscountBandedPercentage) error
+	VisitAmount(*NegotiatedPricingDiscountAmount) error
+}
+
+func (n *NegotiatedPricingDiscount) Accept(visitor NegotiatedPricingDiscountVisitor) error {
+	if n.Percentage != nil {
+		return visitor.VisitPercentage(n.Percentage)
+	}
+	if n.BandedPercentage != nil {
+		return visitor.VisitBandedPercentage(n.BandedPercentage)
+	}
+	if n.Amount != nil {
+		return visitor.VisitAmount(n.Amount)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+func (n *NegotiatedPricingDiscount) validate() error {
+	if n == nil {
+		return fmt.Errorf("type %T is nil", n)
+	}
+	var fields []string
+	if n.Percentage != nil {
+		fields = append(fields, "percentage")
+	}
+	if n.BandedPercentage != nil {
+		fields = append(fields, "bandedPercentage")
+	}
+	if n.Amount != nil {
+		fields = append(fields, "amount")
+	}
+	if len(fields) == 0 {
+		if n.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", n, n.Type)
+		}
+		return fmt.Errorf("type %T is empty", n)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", n, fields)
+	}
+	if n.Type != "" {
+		field := fields[0]
+		if n.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				n,
+				n.Type,
+				n,
+			)
+		}
+	}
+	return nil
+}
+
+type NegotiatedPricingDiscountAmount struct {
+	Amount *NegotiatedPricingAmountDiscount `json:"amount" url:"amount"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingDiscountAmount) GetAmount() *NegotiatedPricingAmountDiscount {
+	if n == nil {
+		return nil
+	}
+	return n.Amount
+}
+
+func (n *NegotiatedPricingDiscountAmount) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingDiscountAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingDiscountAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingDiscountAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingDiscountAmount) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+type NegotiatedPricingDiscountBandedPercentage struct {
+	BandedPercentage *NegotiatedPricingBandedPercentage `json:"bandedPercentage" url:"bandedPercentage"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingDiscountBandedPercentage) GetBandedPercentage() *NegotiatedPricingBandedPercentage {
+	if n == nil {
+		return nil
+	}
+	return n.BandedPercentage
+}
+
+func (n *NegotiatedPricingDiscountBandedPercentage) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingDiscountBandedPercentage) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingDiscountBandedPercentage
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingDiscountBandedPercentage(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingDiscountBandedPercentage) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+type NegotiatedPricingDiscountPercentage struct {
+	// The percentage.
+	Percentage *NegotiatedPricingDiscountPercentagePercentage `json:"percentage" url:"percentage"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingDiscountPercentage) GetPercentage() *NegotiatedPricingDiscountPercentagePercentage {
+	if n == nil {
+		return nil
+	}
+	return n.Percentage
+}
+
+func (n *NegotiatedPricingDiscountPercentage) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingDiscountPercentage) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingDiscountPercentage
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingDiscountPercentage(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingDiscountPercentage) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// The percentage.
+type NegotiatedPricingDiscountPercentagePercentage struct {
+	// The percentage taken off, from 0 to 100, as a decimal string: `"12.5"` is 12.5%.
+	PercentOff string `json:"percentOff" url:"percentOff"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingDiscountPercentagePercentage) GetPercentOff() string {
+	if n == nil {
+		return ""
+	}
+	return n.PercentOff
+}
+
+func (n *NegotiatedPricingDiscountPercentagePercentage) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingDiscountPercentagePercentage) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingDiscountPercentagePercentage
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingDiscountPercentagePercentage(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingDiscountPercentagePercentage) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// One negotiated term on the order, as held on the order. Entries are never edited: an amendment ends an entry and adds another.
+type NegotiatedPricingEntry struct {
+	Type            string
+	ContractedPrice *NegotiatedPricingEntryContractedPrice
+	Discount        *NegotiatedPricingEntryDiscount
+	Surcharge       *NegotiatedPricingEntrySurcharge
+}
+
+func (n *NegotiatedPricingEntry) GetType() string {
+	if n == nil {
+		return ""
+	}
+	return n.Type
+}
+
+func (n *NegotiatedPricingEntry) GetContractedPrice() *NegotiatedPricingEntryContractedPrice {
+	if n == nil {
+		return nil
+	}
+	return n.ContractedPrice
+}
+
+func (n *NegotiatedPricingEntry) GetDiscount() *NegotiatedPricingEntryDiscount {
+	if n == nil {
+		return nil
+	}
+	return n.Discount
+}
+
+func (n *NegotiatedPricingEntry) GetSurcharge() *NegotiatedPricingEntrySurcharge {
+	if n == nil {
+		return nil
+	}
+	return n.Surcharge
+}
+
+func (n *NegotiatedPricingEntry) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	n.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", n)
+	}
+	switch unmarshaler.Type {
+	case "contractedPrice":
+		value := new(NegotiatedPricingEntryContractedPrice)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.ContractedPrice = value
+	case "discount":
+		value := new(NegotiatedPricingEntryDiscount)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Discount = value
+	case "surcharge":
+		value := new(NegotiatedPricingEntrySurcharge)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Surcharge = value
+	}
+	return nil
+}
+
+func (n NegotiatedPricingEntry) MarshalJSON() ([]byte, error) {
+	if err := n.validate(); err != nil {
+		return nil, err
+	}
+	if n.ContractedPrice != nil {
+		return internal.MarshalJSONWithExtraProperty(n.ContractedPrice, "type", "contractedPrice")
+	}
+	if n.Discount != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Discount, "type", "discount")
+	}
+	if n.Surcharge != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Surcharge, "type", "surcharge")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+type NegotiatedPricingEntryVisitor interface {
+	VisitContractedPrice(*NegotiatedPricingEntryContractedPrice) error
+	VisitDiscount(*NegotiatedPricingEntryDiscount) error
+	VisitSurcharge(*NegotiatedPricingEntrySurcharge) error
+}
+
+func (n *NegotiatedPricingEntry) Accept(visitor NegotiatedPricingEntryVisitor) error {
+	if n.ContractedPrice != nil {
+		return visitor.VisitContractedPrice(n.ContractedPrice)
+	}
+	if n.Discount != nil {
+		return visitor.VisitDiscount(n.Discount)
+	}
+	if n.Surcharge != nil {
+		return visitor.VisitSurcharge(n.Surcharge)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+func (n *NegotiatedPricingEntry) validate() error {
+	if n == nil {
+		return fmt.Errorf("type %T is nil", n)
+	}
+	var fields []string
+	if n.ContractedPrice != nil {
+		fields = append(fields, "contractedPrice")
+	}
+	if n.Discount != nil {
+		fields = append(fields, "discount")
+	}
+	if n.Surcharge != nil {
+		fields = append(fields, "surcharge")
+	}
+	if len(fields) == 0 {
+		if n.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", n, n.Type)
+		}
+		return fmt.Errorf("type %T is empty", n)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", n, fields)
+	}
+	if n.Type != "" {
+		field := fields[0]
+		if n.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				n,
+				n.Type,
+				n,
+			)
+		}
+	}
+	return nil
+}
+
+type NegotiatedPricingEntryContractedPrice struct {
+	// The amendment that added this entry, or null when it came with the order.
+	AddedByAmendment *string                           `json:"addedByAmendment,omitempty" url:"addedByAmendment,omitempty"`
+	ContractedPrice  *NegotiatedPricingContractedPrice `json:"contractedPrice" url:"contractedPrice"`
+	// Text your customers see for this entry on invoices, credit notes, checkout and the customer portal, or null to use the target's own label. Up to 250 characters.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// The amendment that set this entry's `endsAt`, or null when it came with the entry.
+	EndedByAmendment *string `json:"endedByAmendment,omitempty" url:"endedByAmendment,omitempty"`
+	// When the entry stops, exclusive, or null to end with the order. Defaults to null.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// Your key for this term, unique on the order. Every entry with the same key is the same term over time: to renegotiate, end the entry and add one with the same key from the same instant. Only one entry per key is in effect at a time.
+	Key string `json:"key" url:"key"`
+	// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+	ReportAs NegotiatedPricingEntryContractedPriceReportAs `json:"reportAs" url:"reportAs"`
+	Source   *NegotiatedPricingSource                      `json:"source" url:"source"`
+	// When the entry takes effect, inclusive. On `orders.create` it defaults to the order's `startsAt`; an amendment must send it.
+	StartsAt time.Time                `json:"startsAt" url:"startsAt"`
+	Target   *NegotiatedPricingTarget `json:"target" url:"target"`
+	// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+	Stacking *NegotiatedPricingEntryContractedPriceStacking `json:"stacking,omitempty" url:"stacking,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetAddedByAmendment() *string {
+	if n == nil {
+		return nil
+	}
+	return n.AddedByAmendment
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetContractedPrice() *NegotiatedPricingContractedPrice {
+	if n == nil {
+		return nil
+	}
+	return n.ContractedPrice
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetDisplayName() *string {
+	if n == nil {
+		return nil
+	}
+	return n.DisplayName
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetEndedByAmendment() *string {
+	if n == nil {
+		return nil
+	}
+	return n.EndedByAmendment
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetEndsAt() *time.Time {
+	if n == nil {
+		return nil
+	}
+	return n.EndsAt
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetKey() string {
+	if n == nil {
+		return ""
+	}
+	return n.Key
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetReportAs() NegotiatedPricingEntryContractedPriceReportAs {
+	if n == nil {
+		return ""
+	}
+	return n.ReportAs
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetSource() *NegotiatedPricingSource {
+	if n == nil {
+		return nil
+	}
+	return n.Source
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetStartsAt() time.Time {
+	if n == nil {
+		return time.Time{}
+	}
+	return n.StartsAt
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetTarget() *NegotiatedPricingTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Target
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetStacking() *NegotiatedPricingEntryContractedPriceStacking {
+	if n == nil {
+		return nil
+	}
+	return n.Stacking
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) UnmarshalJSON(data []byte) error {
+	type embed NegotiatedPricingEntryContractedPrice
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed: embed(*n),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingEntryContractedPrice(unmarshaler.embed)
+	n.EndsAt = unmarshaler.EndsAt.TimePtr()
+	n.StartsAt = unmarshaler.StartsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingEntryContractedPrice) MarshalJSON() ([]byte, error) {
+	type embed NegotiatedPricingEntryContractedPrice
 	var marshaler = struct {
 		embed
-		Start *internal.DateTime `json:"start"`
-		End   *internal.DateTime `json:"end"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
 	}{
-		embed: embed(*c),
-		Start: internal.NewDateTime(c.Start),
-		End:   internal.NewDateTime(c.End),
+		embed:    embed(*n),
+		EndsAt:   internal.NewOptionalDateTime(n.EndsAt),
+		StartsAt: internal.NewDateTime(n.StartsAt),
 	}
 	return json.Marshal(marshaler)
 }
 
-func (c *CustomerUnitCapPeriod) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+func (n *NegotiatedPricingEntryContractedPrice) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(c); err == nil {
+	if value, err := internal.StringifyJSON(n); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", c)
+	return fmt.Sprintf("%#v", n)
 }
 
-// Monthly UTC boundaries: an anchored day, or the first of each calendar month.
-type CustomerUnitCapSchedule struct {
-	CustomerUnitCapScheduleAnchorDay *CustomerUnitCapScheduleAnchorDay
-	CustomerUnitCapScheduleOne       *CustomerUnitCapScheduleOne
-
-	typ string
-}
-
-func (c *CustomerUnitCapSchedule) GetCustomerUnitCapScheduleAnchorDay() *CustomerUnitCapScheduleAnchorDay {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerUnitCapScheduleAnchorDay
-}
-
-func (c *CustomerUnitCapSchedule) GetCustomerUnitCapScheduleOne() *CustomerUnitCapScheduleOne {
-	if c == nil {
-		return nil
-	}
-	return c.CustomerUnitCapScheduleOne
-}
-
-func (c *CustomerUnitCapSchedule) UnmarshalJSON(data []byte) error {
-	valueCustomerUnitCapScheduleAnchorDay := new(CustomerUnitCapScheduleAnchorDay)
-	if err := json.Unmarshal(data, &valueCustomerUnitCapScheduleAnchorDay); err == nil {
-		c.typ = "CustomerUnitCapScheduleAnchorDay"
-		c.CustomerUnitCapScheduleAnchorDay = valueCustomerUnitCapScheduleAnchorDay
-		return nil
-	}
-	valueCustomerUnitCapScheduleOne := new(CustomerUnitCapScheduleOne)
-	if err := json.Unmarshal(data, &valueCustomerUnitCapScheduleOne); err == nil {
-		c.typ = "CustomerUnitCapScheduleOne"
-		c.CustomerUnitCapScheduleOne = valueCustomerUnitCapScheduleOne
-		return nil
-	}
-	return fmt.Errorf("%s cannot be deserialized as a %T", data, c)
-}
-
-func (c CustomerUnitCapSchedule) MarshalJSON() ([]byte, error) {
-	if c.typ == "CustomerUnitCapScheduleAnchorDay" || c.CustomerUnitCapScheduleAnchorDay != nil {
-		return json.Marshal(c.CustomerUnitCapScheduleAnchorDay)
-	}
-	if c.typ == "CustomerUnitCapScheduleOne" || c.CustomerUnitCapScheduleOne != nil {
-		return json.Marshal(c.CustomerUnitCapScheduleOne)
-	}
-	return nil, fmt.Errorf("type %T does not include a non-empty union type", c)
-}
-
-type CustomerUnitCapScheduleVisitor interface {
-	VisitCustomerUnitCapScheduleAnchorDay(*CustomerUnitCapScheduleAnchorDay) error
-	VisitCustomerUnitCapScheduleOne(*CustomerUnitCapScheduleOne) error
-}
-
-func (c *CustomerUnitCapSchedule) Accept(visitor CustomerUnitCapScheduleVisitor) error {
-	if c.typ == "CustomerUnitCapScheduleAnchorDay" || c.CustomerUnitCapScheduleAnchorDay != nil {
-		return visitor.VisitCustomerUnitCapScheduleAnchorDay(c.CustomerUnitCapScheduleAnchorDay)
-	}
-	if c.typ == "CustomerUnitCapScheduleOne" || c.CustomerUnitCapScheduleOne != nil {
-		return visitor.VisitCustomerUnitCapScheduleOne(c.CustomerUnitCapScheduleOne)
-	}
-	return fmt.Errorf("type %T does not include a non-empty union type", c)
-}
-
-type CustomerUnitCapScheduleAnchorDay struct {
-	Type CustomerUnitCapScheduleAnchorDayType `json:"type" url:"type"`
-	// UTC day of month, clamped to the last day in shorter months.
-	AnchorDay int `json:"anchorDay" url:"anchorDay"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCapScheduleAnchorDay) GetType() CustomerUnitCapScheduleAnchorDayType {
-	if c == nil {
-		return ""
-	}
-	return c.Type
-}
-
-func (c *CustomerUnitCapScheduleAnchorDay) GetAnchorDay() int {
-	if c == nil {
-		return 0
-	}
-	return c.AnchorDay
-}
-
-func (c *CustomerUnitCapScheduleAnchorDay) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCapScheduleAnchorDay) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitCapScheduleAnchorDay
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerUnitCapScheduleAnchorDay(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCapScheduleAnchorDay) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerUnitCapScheduleAnchorDayType string
+// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+type NegotiatedPricingEntryContractedPriceReportAs string
 
 const (
-	CustomerUnitCapScheduleAnchorDayTypeAnchored CustomerUnitCapScheduleAnchorDayType = "ANCHORED"
+	NegotiatedPricingEntryContractedPriceReportAsDiscount NegotiatedPricingEntryContractedPriceReportAs = "discount"
+	NegotiatedPricingEntryContractedPriceReportAsPrice    NegotiatedPricingEntryContractedPriceReportAs = "price"
 )
 
-func NewCustomerUnitCapScheduleAnchorDayTypeFromString(s string) (CustomerUnitCapScheduleAnchorDayType, error) {
+func NewNegotiatedPricingEntryContractedPriceReportAsFromString(s string) (NegotiatedPricingEntryContractedPriceReportAs, error) {
 	switch s {
-	case "ANCHORED":
-		return CustomerUnitCapScheduleAnchorDayTypeAnchored, nil
+	case "discount":
+		return NegotiatedPricingEntryContractedPriceReportAsDiscount, nil
+	case "price":
+		return NegotiatedPricingEntryContractedPriceReportAsPrice, nil
 	}
-	var t CustomerUnitCapScheduleAnchorDayType
+	var t NegotiatedPricingEntryContractedPriceReportAs
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (c CustomerUnitCapScheduleAnchorDayType) Ptr() *CustomerUnitCapScheduleAnchorDayType {
-	return &c
+func (n NegotiatedPricingEntryContractedPriceReportAs) Ptr() *NegotiatedPricingEntryContractedPriceReportAs {
+	return &n
 }
 
-type CustomerUnitCapScheduleOne struct {
-	Type CustomerUnitCapScheduleOneType `json:"type" url:"type"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CustomerUnitCapScheduleOne) GetType() CustomerUnitCapScheduleOneType {
-	if c == nil {
-		return ""
-	}
-	return c.Type
-}
-
-func (c *CustomerUnitCapScheduleOne) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CustomerUnitCapScheduleOne) UnmarshalJSON(data []byte) error {
-	type unmarshaler CustomerUnitCapScheduleOne
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CustomerUnitCapScheduleOne(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CustomerUnitCapScheduleOne) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CustomerUnitCapScheduleOneType string
+// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+type NegotiatedPricingEntryContractedPriceStacking string
 
 const (
-	CustomerUnitCapScheduleOneTypeCalendar CustomerUnitCapScheduleOneType = "CALENDAR"
+	NegotiatedPricingEntryContractedPriceStackingMostSpecific NegotiatedPricingEntryContractedPriceStacking = "mostSpecific"
+	NegotiatedPricingEntryContractedPriceStackingStack        NegotiatedPricingEntryContractedPriceStacking = "stack"
 )
 
-func NewCustomerUnitCapScheduleOneTypeFromString(s string) (CustomerUnitCapScheduleOneType, error) {
+func NewNegotiatedPricingEntryContractedPriceStackingFromString(s string) (NegotiatedPricingEntryContractedPriceStacking, error) {
 	switch s {
-	case "CALENDAR":
-		return CustomerUnitCapScheduleOneTypeCalendar, nil
+	case "mostSpecific":
+		return NegotiatedPricingEntryContractedPriceStackingMostSpecific, nil
+	case "stack":
+		return NegotiatedPricingEntryContractedPriceStackingStack, nil
 	}
-	var t CustomerUnitCapScheduleOneType
+	var t NegotiatedPricingEntryContractedPriceStacking
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (c CustomerUnitCapScheduleOneType) Ptr() *CustomerUnitCapScheduleOneType {
-	return &c
+func (n NegotiatedPricingEntryContractedPriceStacking) Ptr() *NegotiatedPricingEntryContractedPriceStacking {
+	return &n
 }
 
-type EmptyResponse struct {
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (e *EmptyResponse) GetExtraProperties() map[string]interface{} {
-	return e.extraProperties
-}
-
-func (e *EmptyResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler EmptyResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*e = EmptyResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *e)
-	if err != nil {
-		return err
-	}
-	e.extraProperties = extraProperties
-	e.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (e *EmptyResponse) String() string {
-	if len(e.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(e.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(e); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", e)
-}
-
-type ErrorResponse struct {
-	Error   string  `json:"error" url:"error"`
-	Code    *string `json:"code,omitempty" url:"code,omitempty"`
-	Details *string `json:"details,omitempty" url:"details,omitempty"`
+type NegotiatedPricingEntryDiscount struct {
+	// The amendment that added this entry, or null when it came with the order.
+	AddedByAmendment *string                    `json:"addedByAmendment,omitempty" url:"addedByAmendment,omitempty"`
+	Discount         *NegotiatedPricingDiscount `json:"discount" url:"discount"`
+	// Text your customers see for this entry on invoices, credit notes, checkout and the customer portal, or null to use the target's own label. Up to 250 characters.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// The amendment that set this entry's `endsAt`, or null when it came with the entry.
+	EndedByAmendment *string `json:"endedByAmendment,omitempty" url:"endedByAmendment,omitempty"`
+	// When the entry stops, exclusive, or null to end with the order. Defaults to null.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// Your key for this term, unique on the order. Every entry with the same key is the same term over time: to renegotiate, end the entry and add one with the same key from the same instant. Only one entry per key is in effect at a time.
+	Key string `json:"key" url:"key"`
+	// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+	ReportAs NegotiatedPricingEntryDiscountReportAs `json:"reportAs" url:"reportAs"`
+	Source   *NegotiatedPricingSource               `json:"source" url:"source"`
+	// When the entry takes effect, inclusive. On `orders.create` it defaults to the order's `startsAt`; an amendment must send it.
+	StartsAt time.Time                `json:"startsAt" url:"startsAt"`
+	Target   *NegotiatedPricingTarget `json:"target" url:"target"`
+	// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+	Stacking *NegotiatedPricingEntryDiscountStacking `json:"stacking,omitempty" url:"stacking,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (e *ErrorResponse) GetError() string {
-	if e == nil {
+func (n *NegotiatedPricingEntryDiscount) GetAddedByAmendment() *string {
+	if n == nil {
+		return nil
+	}
+	return n.AddedByAmendment
+}
+
+func (n *NegotiatedPricingEntryDiscount) GetDiscount() *NegotiatedPricingDiscount {
+	if n == nil {
+		return nil
+	}
+	return n.Discount
+}
+
+func (n *NegotiatedPricingEntryDiscount) GetDisplayName() *string {
+	if n == nil {
+		return nil
+	}
+	return n.DisplayName
+}
+
+func (n *NegotiatedPricingEntryDiscount) GetEndedByAmendment() *string {
+	if n == nil {
+		return nil
+	}
+	return n.EndedByAmendment
+}
+
+func (n *NegotiatedPricingEntryDiscount) GetEndsAt() *time.Time {
+	if n == nil {
+		return nil
+	}
+	return n.EndsAt
+}
+
+func (n *NegotiatedPricingEntryDiscount) GetKey() string {
+	if n == nil {
 		return ""
 	}
-	return e.Error
+	return n.Key
 }
 
-func (e *ErrorResponse) GetCode() *string {
-	if e == nil {
+func (n *NegotiatedPricingEntryDiscount) GetReportAs() NegotiatedPricingEntryDiscountReportAs {
+	if n == nil {
+		return ""
+	}
+	return n.ReportAs
+}
+
+func (n *NegotiatedPricingEntryDiscount) GetSource() *NegotiatedPricingSource {
+	if n == nil {
 		return nil
 	}
-	return e.Code
+	return n.Source
 }
 
-func (e *ErrorResponse) GetDetails() *string {
-	if e == nil {
+func (n *NegotiatedPricingEntryDiscount) GetStartsAt() time.Time {
+	if n == nil {
+		return time.Time{}
+	}
+	return n.StartsAt
+}
+
+func (n *NegotiatedPricingEntryDiscount) GetTarget() *NegotiatedPricingTarget {
+	if n == nil {
 		return nil
 	}
-	return e.Details
+	return n.Target
 }
 
-func (e *ErrorResponse) GetExtraProperties() map[string]interface{} {
-	return e.extraProperties
+func (n *NegotiatedPricingEntryDiscount) GetStacking() *NegotiatedPricingEntryDiscountStacking {
+	if n == nil {
+		return nil
+	}
+	return n.Stacking
 }
 
-func (e *ErrorResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler ErrorResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
+func (n *NegotiatedPricingEntryDiscount) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingEntryDiscount) UnmarshalJSON(data []byte) error {
+	type embed NegotiatedPricingEntryDiscount
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed: embed(*n),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*e = ErrorResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *e)
+	*n = NegotiatedPricingEntryDiscount(unmarshaler.embed)
+	n.EndsAt = unmarshaler.EndsAt.TimePtr()
+	n.StartsAt = unmarshaler.StartsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
 	if err != nil {
 		return err
 	}
-	e.extraProperties = extraProperties
-	e.rawJSON = json.RawMessage(data)
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (e *ErrorResponse) String() string {
-	if len(e.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(e.rawJSON); err == nil {
+func (n *NegotiatedPricingEntryDiscount) MarshalJSON() ([]byte, error) {
+	type embed NegotiatedPricingEntryDiscount
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed:    embed(*n),
+		EndsAt:   internal.NewOptionalDateTime(n.EndsAt),
+		StartsAt: internal.NewDateTime(n.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (n *NegotiatedPricingEntryDiscount) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(e); err == nil {
+	if value, err := internal.StringifyJSON(n); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", e)
+	return fmt.Sprintf("%#v", n)
 }
 
-type Pagination struct {
-	Limit   int  `json:"limit" url:"limit"`
-	Offset  int  `json:"offset" url:"offset"`
-	Total   int  `json:"total" url:"total"`
-	HasMore bool `json:"hasMore" url:"hasMore"`
+// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+type NegotiatedPricingEntryDiscountReportAs string
+
+const (
+	NegotiatedPricingEntryDiscountReportAsDiscount NegotiatedPricingEntryDiscountReportAs = "discount"
+	NegotiatedPricingEntryDiscountReportAsPrice    NegotiatedPricingEntryDiscountReportAs = "price"
+)
+
+func NewNegotiatedPricingEntryDiscountReportAsFromString(s string) (NegotiatedPricingEntryDiscountReportAs, error) {
+	switch s {
+	case "discount":
+		return NegotiatedPricingEntryDiscountReportAsDiscount, nil
+	case "price":
+		return NegotiatedPricingEntryDiscountReportAsPrice, nil
+	}
+	var t NegotiatedPricingEntryDiscountReportAs
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingEntryDiscountReportAs) Ptr() *NegotiatedPricingEntryDiscountReportAs {
+	return &n
+}
+
+// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+type NegotiatedPricingEntryDiscountStacking string
+
+const (
+	NegotiatedPricingEntryDiscountStackingMostSpecific NegotiatedPricingEntryDiscountStacking = "mostSpecific"
+	NegotiatedPricingEntryDiscountStackingStack        NegotiatedPricingEntryDiscountStacking = "stack"
+)
+
+func NewNegotiatedPricingEntryDiscountStackingFromString(s string) (NegotiatedPricingEntryDiscountStacking, error) {
+	switch s {
+	case "mostSpecific":
+		return NegotiatedPricingEntryDiscountStackingMostSpecific, nil
+	case "stack":
+		return NegotiatedPricingEntryDiscountStackingStack, nil
+	}
+	var t NegotiatedPricingEntryDiscountStacking
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingEntryDiscountStacking) Ptr() *NegotiatedPricingEntryDiscountStacking {
+	return &n
+}
+
+type NegotiatedPricingEntrySurcharge struct {
+	// The amendment that added this entry, or null when it came with the order.
+	AddedByAmendment *string `json:"addedByAmendment,omitempty" url:"addedByAmendment,omitempty"`
+	// Text your customers see for this entry on invoices, credit notes, checkout and the customer portal, or null to use the target's own label. Up to 250 characters.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// The amendment that set this entry's `endsAt`, or null when it came with the entry.
+	EndedByAmendment *string `json:"endedByAmendment,omitempty" url:"endedByAmendment,omitempty"`
+	// When the entry stops, exclusive, or null to end with the order. Defaults to null.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// Your key for this term, unique on the order. Every entry with the same key is the same term over time: to renegotiate, end the entry and add one with the same key from the same instant. Only one entry per key is in effect at a time.
+	Key string `json:"key" url:"key"`
+	// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+	ReportAs NegotiatedPricingEntrySurchargeReportAs `json:"reportAs" url:"reportAs"`
+	Source   *NegotiatedPricingSource                `json:"source" url:"source"`
+	// When the entry takes effect, inclusive. On `orders.create` it defaults to the order's `startsAt`; an amendment must send it.
+	StartsAt  time.Time                   `json:"startsAt" url:"startsAt"`
+	Surcharge *NegotiatedPricingSurcharge `json:"surcharge" url:"surcharge"`
+	Target    *NegotiatedPricingTarget    `json:"target" url:"target"`
+	// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+	Stacking *NegotiatedPricingEntrySurchargeStacking `json:"stacking,omitempty" url:"stacking,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *Pagination) GetLimit() int {
-	if p == nil {
-		return 0
+func (n *NegotiatedPricingEntrySurcharge) GetAddedByAmendment() *string {
+	if n == nil {
+		return nil
 	}
-	return p.Limit
+	return n.AddedByAmendment
 }
 
-func (p *Pagination) GetOffset() int {
-	if p == nil {
-		return 0
+func (n *NegotiatedPricingEntrySurcharge) GetDisplayName() *string {
+	if n == nil {
+		return nil
 	}
-	return p.Offset
+	return n.DisplayName
 }
 
-func (p *Pagination) GetTotal() int {
-	if p == nil {
-		return 0
+func (n *NegotiatedPricingEntrySurcharge) GetEndedByAmendment() *string {
+	if n == nil {
+		return nil
 	}
-	return p.Total
+	return n.EndedByAmendment
 }
 
-func (p *Pagination) GetHasMore() bool {
-	if p == nil {
-		return false
+func (n *NegotiatedPricingEntrySurcharge) GetEndsAt() *time.Time {
+	if n == nil {
+		return nil
 	}
-	return p.HasMore
+	return n.EndsAt
 }
 
-func (p *Pagination) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
+func (n *NegotiatedPricingEntrySurcharge) GetKey() string {
+	if n == nil {
+		return ""
+	}
+	return n.Key
 }
 
-func (p *Pagination) UnmarshalJSON(data []byte) error {
-	type unmarshaler Pagination
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
+func (n *NegotiatedPricingEntrySurcharge) GetReportAs() NegotiatedPricingEntrySurchargeReportAs {
+	if n == nil {
+		return ""
+	}
+	return n.ReportAs
+}
+
+func (n *NegotiatedPricingEntrySurcharge) GetSource() *NegotiatedPricingSource {
+	if n == nil {
+		return nil
+	}
+	return n.Source
+}
+
+func (n *NegotiatedPricingEntrySurcharge) GetStartsAt() time.Time {
+	if n == nil {
+		return time.Time{}
+	}
+	return n.StartsAt
+}
+
+func (n *NegotiatedPricingEntrySurcharge) GetSurcharge() *NegotiatedPricingSurcharge {
+	if n == nil {
+		return nil
+	}
+	return n.Surcharge
+}
+
+func (n *NegotiatedPricingEntrySurcharge) GetTarget() *NegotiatedPricingTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Target
+}
+
+func (n *NegotiatedPricingEntrySurcharge) GetStacking() *NegotiatedPricingEntrySurchargeStacking {
+	if n == nil {
+		return nil
+	}
+	return n.Stacking
+}
+
+func (n *NegotiatedPricingEntrySurcharge) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingEntrySurcharge) UnmarshalJSON(data []byte) error {
+	type embed NegotiatedPricingEntrySurcharge
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed: embed(*n),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*p = Pagination(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	*n = NegotiatedPricingEntrySurcharge(unmarshaler.embed)
+	n.EndsAt = unmarshaler.EndsAt.TimePtr()
+	n.StartsAt = unmarshaler.StartsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
 	if err != nil {
 		return err
 	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (p *Pagination) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+func (n *NegotiatedPricingEntrySurcharge) MarshalJSON() ([]byte, error) {
+	type embed NegotiatedPricingEntrySurcharge
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed:    embed(*n),
+		EndsAt:   internal.NewOptionalDateTime(n.EndsAt),
+		StartsAt: internal.NewDateTime(n.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (n *NegotiatedPricingEntrySurcharge) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(p); err == nil {
+	if value, err := internal.StringifyJSON(n); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", p)
+	return fmt.Sprintf("%#v", n)
 }
 
-type PlanRef struct {
-	ID         string  `json:"id" url:"id"`
-	Name       *string `json:"name,omitempty" url:"name,omitempty"`
-	ExternalID *string `json:"externalId,omitempty" url:"externalId,omitempty"`
+// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+type NegotiatedPricingEntrySurchargeReportAs string
+
+const (
+	NegotiatedPricingEntrySurchargeReportAsDiscount NegotiatedPricingEntrySurchargeReportAs = "discount"
+	NegotiatedPricingEntrySurchargeReportAsPrice    NegotiatedPricingEntrySurchargeReportAs = "price"
+)
+
+func NewNegotiatedPricingEntrySurchargeReportAsFromString(s string) (NegotiatedPricingEntrySurchargeReportAs, error) {
+	switch s {
+	case "discount":
+		return NegotiatedPricingEntrySurchargeReportAsDiscount, nil
+	case "price":
+		return NegotiatedPricingEntrySurchargeReportAsPrice, nil
+	}
+	var t NegotiatedPricingEntrySurchargeReportAs
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingEntrySurchargeReportAs) Ptr() *NegotiatedPricingEntrySurchargeReportAs {
+	return &n
+}
+
+// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+type NegotiatedPricingEntrySurchargeStacking string
+
+const (
+	NegotiatedPricingEntrySurchargeStackingMostSpecific NegotiatedPricingEntrySurchargeStacking = "mostSpecific"
+	NegotiatedPricingEntrySurchargeStackingStack        NegotiatedPricingEntrySurchargeStacking = "stack"
+)
+
+func NewNegotiatedPricingEntrySurchargeStackingFromString(s string) (NegotiatedPricingEntrySurchargeStacking, error) {
+	switch s {
+	case "mostSpecific":
+		return NegotiatedPricingEntrySurchargeStackingMostSpecific, nil
+	case "stack":
+		return NegotiatedPricingEntrySurchargeStackingStack, nil
+	}
+	var t NegotiatedPricingEntrySurchargeStacking
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingEntrySurchargeStacking) Ptr() *NegotiatedPricingEntrySurchargeStacking {
+	return &n
+}
+
+// One rate of a rate card on the order.
+type NegotiatedPricingRateTarget struct {
+	// The rate's key, unique within its rate card and kept across its versions.
+	Rate string `json:"rate" url:"rate"`
+	// The rate card that holds the rate, by key or `rc_` ID.
+	RateCard string `json:"rateCard" url:"rateCard"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *PlanRef) GetID() string {
+func (n *NegotiatedPricingRateTarget) GetRate() string {
+	if n == nil {
+		return ""
+	}
+	return n.Rate
+}
+
+func (n *NegotiatedPricingRateTarget) GetRateCard() string {
+	if n == nil {
+		return ""
+	}
+	return n.RateCard
+}
+
+func (n *NegotiatedPricingRateTarget) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingRateTarget) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingRateTarget
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingRateTarget(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingRateTarget) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// Where the entry came from. `{ type: "manual" }`: written on this order, the default. `{ type: "customer" }`: copied from the customer's terms when the order was created; send it back as the order returned it to keep the entry on a draft. More types may be added.
+type NegotiatedPricingSource struct {
+	Type     string
+	Manual   *NegotiatedPricingSourceManual
+	Customer *NegotiatedPricingSourceCustomer
+}
+
+func (n *NegotiatedPricingSource) GetType() string {
+	if n == nil {
+		return ""
+	}
+	return n.Type
+}
+
+func (n *NegotiatedPricingSource) GetManual() *NegotiatedPricingSourceManual {
+	if n == nil {
+		return nil
+	}
+	return n.Manual
+}
+
+func (n *NegotiatedPricingSource) GetCustomer() *NegotiatedPricingSourceCustomer {
+	if n == nil {
+		return nil
+	}
+	return n.Customer
+}
+
+func (n *NegotiatedPricingSource) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	n.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", n)
+	}
+	switch unmarshaler.Type {
+	case "manual":
+		value := new(NegotiatedPricingSourceManual)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Manual = value
+	case "customer":
+		value := new(NegotiatedPricingSourceCustomer)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Customer = value
+	}
+	return nil
+}
+
+func (n NegotiatedPricingSource) MarshalJSON() ([]byte, error) {
+	if err := n.validate(); err != nil {
+		return nil, err
+	}
+	if n.Manual != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Manual, "type", "manual")
+	}
+	if n.Customer != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Customer, "type", "customer")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+type NegotiatedPricingSourceVisitor interface {
+	VisitManual(*NegotiatedPricingSourceManual) error
+	VisitCustomer(*NegotiatedPricingSourceCustomer) error
+}
+
+func (n *NegotiatedPricingSource) Accept(visitor NegotiatedPricingSourceVisitor) error {
+	if n.Manual != nil {
+		return visitor.VisitManual(n.Manual)
+	}
+	if n.Customer != nil {
+		return visitor.VisitCustomer(n.Customer)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+func (n *NegotiatedPricingSource) validate() error {
+	if n == nil {
+		return fmt.Errorf("type %T is nil", n)
+	}
+	var fields []string
+	if n.Manual != nil {
+		fields = append(fields, "manual")
+	}
+	if n.Customer != nil {
+		fields = append(fields, "customer")
+	}
+	if len(fields) == 0 {
+		if n.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", n, n.Type)
+		}
+		return fmt.Errorf("type %T is empty", n)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", n, fields)
+	}
+	if n.Type != "" {
+		field := fields[0]
+		if n.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				n,
+				n.Type,
+				n,
+			)
+		}
+	}
+	return nil
+}
+
+type NegotiatedPricingSourceCustomer struct {
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingSourceCustomer) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingSourceCustomer) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingSourceCustomer
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingSourceCustomer(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingSourceCustomer) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+type NegotiatedPricingSourceManual struct {
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingSourceManual) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingSourceManual) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingSourceManual
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingSourceManual(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingSourceManual) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// A surcharge: a multiplier above 1 on the charge.
+type NegotiatedPricingSurcharge struct {
+	// What the charge is multiplied by, above 1, as a decimal string: `"1.2"` adds 20%.
+	Multiplier string `json:"multiplier" url:"multiplier"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingSurcharge) GetMultiplier() string {
+	if n == nil {
+		return ""
+	}
+	return n.Multiplier
+}
+
+func (n *NegotiatedPricingSurcharge) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingSurcharge) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingSurcharge
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingSurcharge(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingSurcharge) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// The charges a negotiated pricing entry changes. Within one kind of entry, `rate`, `price` and `overage` are the most specific, then `rateCard`, then `product`, then `order`. More types may be added.
+type NegotiatedPricingTarget struct {
+	Type     string
+	Rate     *NegotiatedPricingTargetRate
+	Price    *NegotiatedPricingTargetPrice
+	Overage  *NegotiatedPricingTargetOverage
+	RateCard *NegotiatedPricingTargetRateCard
+	Product  *NegotiatedPricingTargetProduct
+	Order    *NegotiatedPricingTargetOrder
+}
+
+func (n *NegotiatedPricingTarget) GetType() string {
+	if n == nil {
+		return ""
+	}
+	return n.Type
+}
+
+func (n *NegotiatedPricingTarget) GetRate() *NegotiatedPricingTargetRate {
+	if n == nil {
+		return nil
+	}
+	return n.Rate
+}
+
+func (n *NegotiatedPricingTarget) GetPrice() *NegotiatedPricingTargetPrice {
+	if n == nil {
+		return nil
+	}
+	return n.Price
+}
+
+func (n *NegotiatedPricingTarget) GetOverage() *NegotiatedPricingTargetOverage {
+	if n == nil {
+		return nil
+	}
+	return n.Overage
+}
+
+func (n *NegotiatedPricingTarget) GetRateCard() *NegotiatedPricingTargetRateCard {
+	if n == nil {
+		return nil
+	}
+	return n.RateCard
+}
+
+func (n *NegotiatedPricingTarget) GetProduct() *NegotiatedPricingTargetProduct {
+	if n == nil {
+		return nil
+	}
+	return n.Product
+}
+
+func (n *NegotiatedPricingTarget) GetOrder() *NegotiatedPricingTargetOrder {
+	if n == nil {
+		return nil
+	}
+	return n.Order
+}
+
+func (n *NegotiatedPricingTarget) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	n.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", n)
+	}
+	switch unmarshaler.Type {
+	case "rate":
+		value := new(NegotiatedPricingTargetRate)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Rate = value
+	case "price":
+		value := new(NegotiatedPricingTargetPrice)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Price = value
+	case "overage":
+		value := new(NegotiatedPricingTargetOverage)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Overage = value
+	case "rateCard":
+		value := new(NegotiatedPricingTargetRateCard)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.RateCard = value
+	case "product":
+		value := new(NegotiatedPricingTargetProduct)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Product = value
+	case "order":
+		value := new(NegotiatedPricingTargetOrder)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Order = value
+	}
+	return nil
+}
+
+func (n NegotiatedPricingTarget) MarshalJSON() ([]byte, error) {
+	if err := n.validate(); err != nil {
+		return nil, err
+	}
+	if n.Rate != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Rate, "type", "rate")
+	}
+	if n.Price != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Price, "type", "price")
+	}
+	if n.Overage != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Overage, "type", "overage")
+	}
+	if n.RateCard != nil {
+		return internal.MarshalJSONWithExtraProperty(n.RateCard, "type", "rateCard")
+	}
+	if n.Product != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Product, "type", "product")
+	}
+	if n.Order != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Order, "type", "order")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+type NegotiatedPricingTargetVisitor interface {
+	VisitRate(*NegotiatedPricingTargetRate) error
+	VisitPrice(*NegotiatedPricingTargetPrice) error
+	VisitOverage(*NegotiatedPricingTargetOverage) error
+	VisitRateCard(*NegotiatedPricingTargetRateCard) error
+	VisitProduct(*NegotiatedPricingTargetProduct) error
+	VisitOrder(*NegotiatedPricingTargetOrder) error
+}
+
+func (n *NegotiatedPricingTarget) Accept(visitor NegotiatedPricingTargetVisitor) error {
+	if n.Rate != nil {
+		return visitor.VisitRate(n.Rate)
+	}
+	if n.Price != nil {
+		return visitor.VisitPrice(n.Price)
+	}
+	if n.Overage != nil {
+		return visitor.VisitOverage(n.Overage)
+	}
+	if n.RateCard != nil {
+		return visitor.VisitRateCard(n.RateCard)
+	}
+	if n.Product != nil {
+		return visitor.VisitProduct(n.Product)
+	}
+	if n.Order != nil {
+		return visitor.VisitOrder(n.Order)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+func (n *NegotiatedPricingTarget) validate() error {
+	if n == nil {
+		return fmt.Errorf("type %T is nil", n)
+	}
+	var fields []string
+	if n.Rate != nil {
+		fields = append(fields, "rate")
+	}
+	if n.Price != nil {
+		fields = append(fields, "price")
+	}
+	if n.Overage != nil {
+		fields = append(fields, "overage")
+	}
+	if n.RateCard != nil {
+		fields = append(fields, "rateCard")
+	}
+	if n.Product != nil {
+		fields = append(fields, "product")
+	}
+	if n.Order != nil {
+		fields = append(fields, "order")
+	}
+	if len(fields) == 0 {
+		if n.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", n, n.Type)
+		}
+		return fmt.Errorf("type %T is empty", n)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", n, fields)
+	}
+	if n.Type != "" {
+		field := fields[0]
+		if n.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				n,
+				n.Type,
+				n,
+			)
+		}
+	}
+	return nil
+}
+
+type NegotiatedPricingTargetOrder struct {
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingTargetOrder) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingTargetOrder) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingTargetOrder
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingTargetOrder(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingTargetOrder) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+type NegotiatedPricingTargetOverage struct {
+	// The credit currency.
+	Overage *NegotiatedPricingTargetOverageOverage `json:"overage" url:"overage"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingTargetOverage) GetOverage() *NegotiatedPricingTargetOverageOverage {
+	if n == nil {
+		return nil
+	}
+	return n.Overage
+}
+
+func (n *NegotiatedPricingTargetOverage) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingTargetOverage) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingTargetOverage
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingTargetOverage(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingTargetOverage) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// The credit currency.
+type NegotiatedPricingTargetOverageOverage struct {
+	// The credit currency whose overage this changes.
+	CreditCurrency string `json:"creditCurrency" url:"creditCurrency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingTargetOverageOverage) GetCreditCurrency() string {
+	if n == nil {
+		return ""
+	}
+	return n.CreditCurrency
+}
+
+func (n *NegotiatedPricingTargetOverageOverage) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingTargetOverageOverage) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingTargetOverageOverage
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingTargetOverageOverage(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingTargetOverageOverage) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+type NegotiatedPricingTargetPrice struct {
+	// The price.
+	Price *NegotiatedPricingTargetPricePrice `json:"price" url:"price"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingTargetPrice) GetPrice() *NegotiatedPricingTargetPricePrice {
+	if n == nil {
+		return nil
+	}
+	return n.Price
+}
+
+func (n *NegotiatedPricingTargetPrice) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingTargetPrice) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingTargetPrice
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingTargetPrice(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingTargetPrice) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// The price.
+type NegotiatedPricingTargetPricePrice struct {
+	// A usage, recurring or one-time price on the order, by `prc_` ID or key.
+	Price string `json:"price" url:"price"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingTargetPricePrice) GetPrice() string {
+	if n == nil {
+		return ""
+	}
+	return n.Price
+}
+
+func (n *NegotiatedPricingTargetPricePrice) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingTargetPricePrice) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingTargetPricePrice
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingTargetPricePrice(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingTargetPricePrice) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+type NegotiatedPricingTargetProduct struct {
+	// The product.
+	Product *NegotiatedPricingTargetProductProduct `json:"product" url:"product"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingTargetProduct) GetProduct() *NegotiatedPricingTargetProductProduct {
+	if n == nil {
+		return nil
+	}
+	return n.Product
+}
+
+func (n *NegotiatedPricingTargetProduct) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingTargetProduct) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingTargetProduct
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingTargetProduct(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingTargetProduct) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// The product.
+type NegotiatedPricingTargetProductProduct struct {
+	// The product, by `prod_` ID or your own ID.
+	Product string `json:"product" url:"product"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingTargetProductProduct) GetProduct() string {
+	if n == nil {
+		return ""
+	}
+	return n.Product
+}
+
+func (n *NegotiatedPricingTargetProductProduct) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingTargetProductProduct) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingTargetProductProduct
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingTargetProductProduct(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingTargetProductProduct) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+type NegotiatedPricingTargetRate struct {
+	Rate *NegotiatedPricingRateTarget `json:"rate" url:"rate"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingTargetRate) GetRate() *NegotiatedPricingRateTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Rate
+}
+
+func (n *NegotiatedPricingTargetRate) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingTargetRate) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingTargetRate
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingTargetRate(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingTargetRate) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+type NegotiatedPricingTargetRateCard struct {
+	// The rate card.
+	RateCard *NegotiatedPricingTargetRateCardRateCard `json:"rateCard" url:"rateCard"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingTargetRateCard) GetRateCard() *NegotiatedPricingTargetRateCardRateCard {
+	if n == nil {
+		return nil
+	}
+	return n.RateCard
+}
+
+func (n *NegotiatedPricingTargetRateCard) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingTargetRateCard) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingTargetRateCard
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingTargetRateCard(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingTargetRateCard) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// The rate card.
+type NegotiatedPricingTargetRateCardRateCard struct {
+	// The rate card, by key or `rc_` ID.
+	RateCard string `json:"rateCard" url:"rateCard"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingTargetRateCardRateCard) GetRateCard() string {
+	if n == nil {
+		return ""
+	}
+	return n.RateCard
+}
+
+func (n *NegotiatedPricingTargetRateCardRateCard) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingTargetRateCardRateCard) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingTargetRateCardRateCard
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingTargetRateCardRateCard(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingTargetRateCardRateCard) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// How long the basis counts before it starts again from zero: null (the default) is each billing period of the order. A window counts everything the basis names from the window's start, including usage before the entry took effect. A `volume` discount takes a window of one billing period at most.
+type NegotiatedPricingWindow struct {
+	// `month` or `year`. More values may be added.
+	Interval NegotiatedPricingWindowInterval `json:"interval" url:"interval"`
+	// How many intervals the window spans: 1, 3, 6 or 12 with `month`, and 1 with `year`.
+	IntervalCount int `json:"intervalCount" url:"intervalCount"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingWindow) GetInterval() NegotiatedPricingWindowInterval {
+	if n == nil {
+		return ""
+	}
+	return n.Interval
+}
+
+func (n *NegotiatedPricingWindow) GetIntervalCount() int {
+	if n == nil {
+		return 0
+	}
+	return n.IntervalCount
+}
+
+func (n *NegotiatedPricingWindow) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingWindow) UnmarshalJSON(data []byte) error {
+	type unmarshaler NegotiatedPricingWindow
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingWindow(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingWindow) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// `month` or `year`. More values may be added.
+type NegotiatedPricingWindowInterval string
+
+const (
+	NegotiatedPricingWindowIntervalMonth NegotiatedPricingWindowInterval = "month"
+	NegotiatedPricingWindowIntervalYear  NegotiatedPricingWindowInterval = "year"
+)
+
+func NewNegotiatedPricingWindowIntervalFromString(s string) (NegotiatedPricingWindowInterval, error) {
+	switch s {
+	case "month":
+		return NegotiatedPricingWindowIntervalMonth, nil
+	case "year":
+		return NegotiatedPricingWindowIntervalYear, nil
+	}
+	var t NegotiatedPricingWindowInterval
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingWindowInterval) Ptr() *NegotiatedPricingWindowInterval {
+	return &n
+}
+
+// QuantityLimits or null.
+type NullableQuantityLimits struct {
+	// Maximum permitted purchased quantity or active seats.
+	Maximum *int `json:"maximum,omitempty" url:"maximum,omitempty"`
+	// Minimum permitted purchased quantity.
+	Minimum *int `json:"minimum,omitempty" url:"minimum,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NullableQuantityLimits) GetMaximum() *int {
+	if n == nil {
+		return nil
+	}
+	return n.Maximum
+}
+
+func (n *NullableQuantityLimits) GetMinimum() *int {
+	if n == nil {
+		return nil
+	}
+	return n.Minimum
+}
+
+func (n *NullableQuantityLimits) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NullableQuantityLimits) UnmarshalJSON(data []byte) error {
+	type unmarshaler NullableQuantityLimits
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NullableQuantityLimits(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NullableQuantityLimits) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// OrderPriceLine.
+type OrderPriceLine struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Price string `json:"price" url:"price"`
+	// Purchased quantity, or the minimum assigned-seat count.
+	Quantity       *int                    `json:"quantity,omitempty" url:"quantity,omitempty"`
+	QuantityLimits *NullableQuantityLimits `json:"quantityLimits,omitempty" url:"quantityLimits,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (o *OrderPriceLine) GetPrice() string {
+	if o == nil {
+		return ""
+	}
+	return o.Price
+}
+
+func (o *OrderPriceLine) GetQuantity() *int {
+	if o == nil {
+		return nil
+	}
+	return o.Quantity
+}
+
+func (o *OrderPriceLine) GetQuantityLimits() *NullableQuantityLimits {
+	if o == nil {
+		return nil
+	}
+	return o.QuantityLimits
+}
+
+func (o *OrderPriceLine) GetExtraProperties() map[string]interface{} {
+	return o.extraProperties
+}
+
+func (o *OrderPriceLine) UnmarshalJSON(data []byte) error {
+	type unmarshaler OrderPriceLine
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*o = OrderPriceLine(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *o)
+	if err != nil {
+		return err
+	}
+	o.extraProperties = extraProperties
+	o.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (o *OrderPriceLine) String() string {
+	if len(o.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(o); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", o)
+}
+
+// Money a customer paid: a charge Paid made, a bank transfer Paid received, or a payment you received elsewhere and recorded. Allocations apply it to invoices.
+type Payment struct {
+	// The payment's ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `payment`.
+	Object PaymentObject `json:"object" url:"object"`
+	// When the object was created.
+	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
+	// What was paid, in minor units of `currency`.
+	Amount int `json:"amount" url:"amount"`
+	// Applied to invoices by allocations that aren't voided, in minor units.
+	AmountAllocated int `json:"amountAllocated" url:"amountAllocated"`
+	// `amount` − `amountAllocated`: what's left to apply.
+	AmountUnallocated int `json:"amountUnallocated" url:"amountUnallocated"`
+	// The `inv_` Paid collected this payment for: the invoice a charge was made for, or the one a transfer's memo named, set even when the charge failed. `null` on recorded payments. What paid an invoice is the payment allocations list, filtered by `invoice`.
+	CollectedFor *string `json:"collectedFor,omitempty" url:"collectedFor,omitempty"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+	// The customer who paid, always as its `cus_` ID. A payment made through a child customer billed by its parent sits with the parent.
+	Customer  string            `json:"customer" url:"customer"`
+	LastError *PaymentLastError `json:"lastError,omitempty" url:"lastError,omitempty"`
+	// `true` for an object on a live account, `false` on a test account.
+	Livemode bool `json:"livemode" url:"livemode"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata" url:"metadata"`
+	// From the account's payment sequence, for people to quote. Never an identifier: no operation accepts it in place of the `pay_` ID.
+	Number string `json:"number" url:"number"`
+	// The `pm_` charged, or the bank transfer account paid into. `null` on recorded payments.
+	PaymentMethod *string `json:"paymentMethod,omitempty" url:"paymentMethod,omitempty"`
+	// How the money moved, in the same values as a payment method's `type` (`card`, `bankTransfer`; an ACH credit and a wire are both `bankTransfer`), plus `check`, `cash` and `other`, which only recorded payments have. Expect new values.
+	PaymentMethodType PaymentPaymentMethodType `json:"paymentMethodType" url:"paymentMethodType"`
+	Processor         *PaymentProcessor        `json:"processor,omitempty" url:"processor,omitempty"`
+	// When the money arrived. On processor payments, when the charge succeeded or failed or the transfer arrived.
+	ReceivedAt time.Time `json:"receivedAt" url:"receivedAt"`
+	// A check number, wire reference or remittance note. On transfers, the memo the payer sent.
+	Reference *string `json:"reference,omitempty" url:"reference,omitempty"`
+	// `processing` while the processor works on a charge, `requiresAction` while the buyer owes a 3-D Secure step, `succeeded` once the money is in, `failed` when a charge didn't go through, `voided` once a recorded payment is voided. `failed` and `voided` are final. Expect new values.
+	Status PaymentStatus `json:"status" url:"status"`
+	// When the object was last changed.
+	UpdatedAt time.Time `json:"updatedAt" url:"updatedAt"`
+	// When the payment was voided, or `null`.
+	VoidedAt *time.Time `json:"voidedAt,omitempty" url:"voidedAt,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (p *Payment) GetID() string {
 	if p == nil {
 		return ""
 	}
 	return p.ID
 }
 
-func (p *PlanRef) GetName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Name
-}
-
-func (p *PlanRef) GetExternalID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.ExternalID
-}
-
-func (p *PlanRef) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *PlanRef) UnmarshalJSON(data []byte) error {
-	type unmarshaler PlanRef
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = PlanRef(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PlanRef) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductByExternalID struct {
-	// Your external product ID
-	ExternalProductID string `json:"externalProductId" url:"externalProductId"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductByExternalID) GetExternalProductID() string {
+func (p *Payment) GetObject() PaymentObject {
 	if p == nil {
 		return ""
 	}
-	return p.ExternalProductID
+	return p.Object
 }
 
-func (p *ProductByExternalID) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductByExternalID) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductByExternalID
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductByExternalID(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductByExternalID) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductByID struct {
-	// The Paid product ID
-	ProductID string `json:"productId" url:"productId"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductByID) GetProductID() string {
+func (p *Payment) GetCreatedAt() time.Time {
 	if p == nil {
-		return ""
+		return time.Time{}
 	}
-	return p.ProductID
+	return p.CreatedAt
 }
 
-func (p *ProductByID) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductByID) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductByID
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductByID(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductByID) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductCreditBenefitInput struct {
-	ID                *string `json:"id,omitempty" url:"id,omitempty"`
-	CreditsCurrencyID string  `json:"creditsCurrencyId" url:"creditsCurrencyId"`
-	// Credit amount, exact to at most 6 decimal places.
-	Amount            float64                                     `json:"amount" url:"amount"`
-	Recipient         *ProductCreditBenefitInputRecipient         `json:"recipient,omitempty" url:"recipient,omitempty"`
-	IsInfiniteTotal   *bool                                       `json:"isInfiniteTotal,omitempty" url:"isInfiniteTotal,omitempty"`
-	AllocationCadence *ProductCreditBenefitInputAllocationCadence `json:"allocationCadence,omitempty" url:"allocationCadence,omitempty"`
-	CreditGrantTiming *ProductCreditBenefitInputCreditGrantTiming `json:"creditGrantTiming,omitempty" url:"creditGrantTiming,omitempty"`
-	OverageUnitPrice  *int                                        `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
-	// Overage price per credit in the currency's minor units (40 is $0.40 for USD, ¥40 for JPY, 0.040 KWD for KWD), keyed by uppercase ISO 4217 currency code. On an invoice, an entry for the invoice currency on any of the order's pricing or credit benefits beats every overageUnitPrice; overageUnitPrice applies only when no holder has an entry for that currency. Writes keep the two consistent for the primary currency (the organization's default when the product is priced in it, else the product's only pricing currency; an order line's own currency): a map entry for it sets overageUnitPrice, winning when a write sends both, and an overageUnitPrice sent without the map updates an existing entry for it. A write that sends only overageUnitPrice never creates a map.
-	OverageUnitPrices map[string]*int `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
-	// Credit amount, exact to at most 6 decimal places.
-	RolloverAmount       *float64 `json:"rolloverAmount,omitempty" url:"rolloverAmount,omitempty"`
-	RolloverDuration     *int     `json:"rolloverDuration,omitempty" url:"rolloverDuration,omitempty"`
-	RolloverDurationUnit *string  `json:"rolloverDurationUnit,omitempty" url:"rolloverDurationUnit,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductCreditBenefitInput) GetID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.ID
-}
-
-func (p *ProductCreditBenefitInput) GetCreditsCurrencyID() string {
-	if p == nil {
-		return ""
-	}
-	return p.CreditsCurrencyID
-}
-
-func (p *ProductCreditBenefitInput) GetAmount() float64 {
+func (p *Payment) GetAmount() int {
 	if p == nil {
 		return 0
 	}
 	return p.Amount
 }
 
-func (p *ProductCreditBenefitInput) GetRecipient() *ProductCreditBenefitInputRecipient {
+func (p *Payment) GetAmountAllocated() int {
+	if p == nil {
+		return 0
+	}
+	return p.AmountAllocated
+}
+
+func (p *Payment) GetAmountUnallocated() int {
+	if p == nil {
+		return 0
+	}
+	return p.AmountUnallocated
+}
+
+func (p *Payment) GetCollectedFor() *string {
 	if p == nil {
 		return nil
 	}
-	return p.Recipient
+	return p.CollectedFor
 }
 
-func (p *ProductCreditBenefitInput) GetIsInfiniteTotal() *bool {
+func (p *Payment) GetCurrency() string {
+	if p == nil {
+		return ""
+	}
+	return p.Currency
+}
+
+func (p *Payment) GetCustomer() string {
+	if p == nil {
+		return ""
+	}
+	return p.Customer
+}
+
+func (p *Payment) GetLastError() *PaymentLastError {
 	if p == nil {
 		return nil
 	}
-	return p.IsInfiniteTotal
+	return p.LastError
 }
 
-func (p *ProductCreditBenefitInput) GetAllocationCadence() *ProductCreditBenefitInputAllocationCadence {
+func (p *Payment) GetLivemode() bool {
+	if p == nil {
+		return false
+	}
+	return p.Livemode
+}
+
+func (p *Payment) GetMetadata() map[string]string {
 	if p == nil {
 		return nil
 	}
-	return p.AllocationCadence
+	return p.Metadata
 }
 
-func (p *ProductCreditBenefitInput) GetCreditGrantTiming() *ProductCreditBenefitInputCreditGrantTiming {
+func (p *Payment) GetNumber() string {
+	if p == nil {
+		return ""
+	}
+	return p.Number
+}
+
+func (p *Payment) GetPaymentMethod() *string {
 	if p == nil {
 		return nil
 	}
-	return p.CreditGrantTiming
+	return p.PaymentMethod
 }
 
-func (p *ProductCreditBenefitInput) GetOverageUnitPrice() *int {
+func (p *Payment) GetPaymentMethodType() PaymentPaymentMethodType {
+	if p == nil {
+		return ""
+	}
+	return p.PaymentMethodType
+}
+
+func (p *Payment) GetProcessor() *PaymentProcessor {
 	if p == nil {
 		return nil
 	}
-	return p.OverageUnitPrice
+	return p.Processor
 }
 
-func (p *ProductCreditBenefitInput) GetOverageUnitPrices() map[string]*int {
+func (p *Payment) GetReceivedAt() time.Time {
+	if p == nil {
+		return time.Time{}
+	}
+	return p.ReceivedAt
+}
+
+func (p *Payment) GetReference() *string {
 	if p == nil {
 		return nil
 	}
-	return p.OverageUnitPrices
+	return p.Reference
 }
 
-func (p *ProductCreditBenefitInput) GetRolloverAmount() *float64 {
+func (p *Payment) GetStatus() PaymentStatus {
+	if p == nil {
+		return ""
+	}
+	return p.Status
+}
+
+func (p *Payment) GetUpdatedAt() time.Time {
+	if p == nil {
+		return time.Time{}
+	}
+	return p.UpdatedAt
+}
+
+func (p *Payment) GetVoidedAt() *time.Time {
 	if p == nil {
 		return nil
 	}
-	return p.RolloverAmount
+	return p.VoidedAt
 }
 
-func (p *ProductCreditBenefitInput) GetRolloverDuration() *int {
-	if p == nil {
-		return nil
-	}
-	return p.RolloverDuration
-}
-
-func (p *ProductCreditBenefitInput) GetRolloverDurationUnit() *string {
-	if p == nil {
-		return nil
-	}
-	return p.RolloverDurationUnit
-}
-
-func (p *ProductCreditBenefitInput) GetExtraProperties() map[string]interface{} {
+func (p *Payment) GetExtraProperties() map[string]interface{} {
 	return p.extraProperties
 }
 
-func (p *ProductCreditBenefitInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductCreditBenefitInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
+func (p *Payment) UnmarshalJSON(data []byte) error {
+	type embed Payment
+	var unmarshaler = struct {
+		embed
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ReceivedAt *internal.DateTime `json:"receivedAt"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
+		VoidedAt   *internal.DateTime `json:"voidedAt,omitempty"`
+	}{
+		embed: embed(*p),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*p = ProductCreditBenefitInput(value)
+	*p = Payment(unmarshaler.embed)
+	p.CreatedAt = unmarshaler.CreatedAt.Time()
+	p.ReceivedAt = unmarshaler.ReceivedAt.Time()
+	p.UpdatedAt = unmarshaler.UpdatedAt.Time()
+	p.VoidedAt = unmarshaler.VoidedAt.TimePtr()
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -2353,7 +4779,25 @@ func (p *ProductCreditBenefitInput) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (p *ProductCreditBenefitInput) String() string {
+func (p *Payment) MarshalJSON() ([]byte, error) {
+	type embed Payment
+	var marshaler = struct {
+		embed
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ReceivedAt *internal.DateTime `json:"receivedAt"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
+		VoidedAt   *internal.DateTime `json:"voidedAt,omitempty"`
+	}{
+		embed:      embed(*p),
+		CreatedAt:  internal.NewDateTime(p.CreatedAt),
+		ReceivedAt: internal.NewDateTime(p.ReceivedAt),
+		UpdatedAt:  internal.NewDateTime(p.UpdatedAt),
+		VoidedAt:   internal.NewOptionalDateTime(p.VoidedAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (p *Payment) String() string {
 	if len(p.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
 			return value
@@ -2365,122 +4809,51 @@ func (p *ProductCreditBenefitInput) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-type ProductCreditBenefitInputAllocationCadence string
-
-const (
-	ProductCreditBenefitInputAllocationCadenceUpfront      ProductCreditBenefitInputAllocationCadence = "upfront"
-	ProductCreditBenefitInputAllocationCadenceMonthly      ProductCreditBenefitInputAllocationCadence = "monthly"
-	ProductCreditBenefitInputAllocationCadenceQuarterly    ProductCreditBenefitInputAllocationCadence = "quarterly"
-	ProductCreditBenefitInputAllocationCadenceSemiAnnually ProductCreditBenefitInputAllocationCadence = "semi_annually"
-)
-
-func NewProductCreditBenefitInputAllocationCadenceFromString(s string) (ProductCreditBenefitInputAllocationCadence, error) {
-	switch s {
-	case "upfront":
-		return ProductCreditBenefitInputAllocationCadenceUpfront, nil
-	case "monthly":
-		return ProductCreditBenefitInputAllocationCadenceMonthly, nil
-	case "quarterly":
-		return ProductCreditBenefitInputAllocationCadenceQuarterly, nil
-	case "semi_annually":
-		return ProductCreditBenefitInputAllocationCadenceSemiAnnually, nil
-	}
-	var t ProductCreditBenefitInputAllocationCadence
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductCreditBenefitInputAllocationCadence) Ptr() *ProductCreditBenefitInputAllocationCadence {
-	return &p
-}
-
-type ProductCreditBenefitInputCreditGrantTiming string
-
-const (
-	ProductCreditBenefitInputCreditGrantTimingOnOrderActivation ProductCreditBenefitInputCreditGrantTiming = "on_order_activation"
-	ProductCreditBenefitInputCreditGrantTimingOnPayment         ProductCreditBenefitInputCreditGrantTiming = "on_payment"
-	ProductCreditBenefitInputCreditGrantTimingOnInvoicePosted   ProductCreditBenefitInputCreditGrantTiming = "on_invoice_posted"
-)
-
-func NewProductCreditBenefitInputCreditGrantTimingFromString(s string) (ProductCreditBenefitInputCreditGrantTiming, error) {
-	switch s {
-	case "on_order_activation":
-		return ProductCreditBenefitInputCreditGrantTimingOnOrderActivation, nil
-	case "on_payment":
-		return ProductCreditBenefitInputCreditGrantTimingOnPayment, nil
-	case "on_invoice_posted":
-		return ProductCreditBenefitInputCreditGrantTimingOnInvoicePosted, nil
-	}
-	var t ProductCreditBenefitInputCreditGrantTiming
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductCreditBenefitInputCreditGrantTiming) Ptr() *ProductCreditBenefitInputCreditGrantTiming {
-	return &p
-}
-
-type ProductCreditBenefitInputRecipient string
-
-const (
-	ProductCreditBenefitInputRecipientOrganization ProductCreditBenefitInputRecipient = "organization"
-	ProductCreditBenefitInputRecipientSeat         ProductCreditBenefitInputRecipient = "seat"
-)
-
-func NewProductCreditBenefitInputRecipientFromString(s string) (ProductCreditBenefitInputRecipient, error) {
-	switch s {
-	case "organization":
-		return ProductCreditBenefitInputRecipientOrganization, nil
-	case "seat":
-		return ProductCreditBenefitInputRecipientSeat, nil
-	}
-	var t ProductCreditBenefitInputRecipient
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductCreditBenefitInputRecipient) Ptr() *ProductCreditBenefitInputRecipient {
-	return &p
-}
-
-type ProductOneTimePerUnitInput struct {
-	FeeType     *ProductOneTimePerUnitInputFeeType     `json:"feeType,omitempty" url:"feeType,omitempty"`
-	BillingType *ProductOneTimePerUnitInputBillingType `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints []*ProductSimplePricePoint             `json:"pricePoints" url:"pricePoints"`
+// Why the last attempt failed or stopped.
+type PaymentLastError struct {
+	// Why the charge failed or needs action, in Paid's own terms (`cardDeclined`, `insufficientFunds`, `authenticationRequired`, `canceled`, `processorError`). Expect new values.
+	Code string `json:"code" url:"code"`
+	// What happened, for people.
+	Message string `json:"message" url:"message"`
+	// The processor's own code, for support and logs only. Don't branch on it: it changes with the processor.
+	ProcessorCode *string `json:"processorCode,omitempty" url:"processorCode,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *ProductOneTimePerUnitInput) GetFeeType() *ProductOneTimePerUnitInputFeeType {
+func (p *PaymentLastError) GetCode() string {
+	if p == nil {
+		return ""
+	}
+	return p.Code
+}
+
+func (p *PaymentLastError) GetMessage() string {
+	if p == nil {
+		return ""
+	}
+	return p.Message
+}
+
+func (p *PaymentLastError) GetProcessorCode() *string {
 	if p == nil {
 		return nil
 	}
-	return p.FeeType
+	return p.ProcessorCode
 }
 
-func (p *ProductOneTimePerUnitInput) GetBillingType() *ProductOneTimePerUnitInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductOneTimePerUnitInput) GetPricePoints() []*ProductSimplePricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductOneTimePerUnitInput) GetExtraProperties() map[string]interface{} {
+func (p *PaymentLastError) GetExtraProperties() map[string]interface{} {
 	return p.extraProperties
 }
 
-func (p *ProductOneTimePerUnitInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductOneTimePerUnitInput
+func (p *PaymentLastError) UnmarshalJSON(data []byte) error {
+	type unmarshaler PaymentLastError
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = ProductOneTimePerUnitInput(value)
+	*p = PaymentLastError(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -2490,7 +4863,7 @@ func (p *ProductOneTimePerUnitInput) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (p *ProductOneTimePerUnitInput) String() string {
+func (p *PaymentLastError) String() string {
 	if len(p.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
 			return value
@@ -2502,481 +4875,141 @@ func (p *ProductOneTimePerUnitInput) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-type ProductOneTimePerUnitInputBillingType string
-
-const (
-	ProductOneTimePerUnitInputBillingTypeAdvance ProductOneTimePerUnitInputBillingType = "Advance"
-	ProductOneTimePerUnitInputBillingTypeArrears ProductOneTimePerUnitInputBillingType = "Arrears"
-)
-
-func NewProductOneTimePerUnitInputBillingTypeFromString(s string) (ProductOneTimePerUnitInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductOneTimePerUnitInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductOneTimePerUnitInputBillingTypeArrears, nil
-	}
-	var t ProductOneTimePerUnitInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
+// A payer-side instruction: how this customer pays what Paid bills them. A `card` is charged and a `usBankAccount` debited by Paid; a `bankTransfer` account is paid into by the payer. Every type supports every operation, but an account without bank transfer accounts (in early access) can't open one. Expect new `type` values, each with a sub-object of the same name.
+type PaymentMethod struct {
+	Type          string
+	Card          *PaymentMethodCard
+	UsBankAccount *PaymentMethodUsBankAccount
+	BankTransfer  *PaymentMethodBankTransfer
 }
 
-func (p ProductOneTimePerUnitInputBillingType) Ptr() *ProductOneTimePerUnitInputBillingType {
-	return &p
-}
-
-type ProductOneTimePerUnitInputFeeType string
-
-const (
-	ProductOneTimePerUnitInputFeeTypeSetup          ProductOneTimePerUnitInputFeeType = "setup"
-	ProductOneTimePerUnitInputFeeTypeOnboarding     ProductOneTimePerUnitInputFeeType = "onboarding"
-	ProductOneTimePerUnitInputFeeTypeImplementation ProductOneTimePerUnitInputFeeType = "implementation"
-	ProductOneTimePerUnitInputFeeTypeMigration      ProductOneTimePerUnitInputFeeType = "migration"
-	ProductOneTimePerUnitInputFeeTypeCustom         ProductOneTimePerUnitInputFeeType = "custom"
-)
-
-func NewProductOneTimePerUnitInputFeeTypeFromString(s string) (ProductOneTimePerUnitInputFeeType, error) {
-	switch s {
-	case "setup":
-		return ProductOneTimePerUnitInputFeeTypeSetup, nil
-	case "onboarding":
-		return ProductOneTimePerUnitInputFeeTypeOnboarding, nil
-	case "implementation":
-		return ProductOneTimePerUnitInputFeeTypeImplementation, nil
-	case "migration":
-		return ProductOneTimePerUnitInputFeeTypeMigration, nil
-	case "custom":
-		return ProductOneTimePerUnitInputFeeTypeCustom, nil
-	}
-	var t ProductOneTimePerUnitInputFeeType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductOneTimePerUnitInputFeeType) Ptr() *ProductOneTimePerUnitInputFeeType {
-	return &p
-}
-
-type ProductPricingInput struct {
-	PricingType                  string
-	RecurringPerUnit             *ProductRecurringPerUnitInput
-	RecurringGraduated           *ProductRecurringGraduatedInput
-	RecurringVolume              *ProductRecurringVolumeInput
-	RecurringPercentOfTotal      *ProductRecurringPercentOfTotalInput
-	UsagePerUnit                 *ProductUsagePerUnitInput
-	UsageGraduated               *ProductUsageGraduatedInput
-	UsageVolume                  *ProductUsageVolumeInput
-	UsagePrepaidCredits          *ProductUsagePrepaidCreditsInput
-	UsageBracketedPrepaidCredits *ProductUsageBracketedPrepaidCreditsInput
-	UsageCostPlus                *ProductUsageCostPlusInput
-	OneTimePerUnit               *ProductOneTimePerUnitInput
-	SeatBasedPerUnit             *ProductSeatBasedPerUnitInput
-	SeatBasedGraduated           *ProductSeatBasedGraduatedInput
-	SeatBasedVolume              *ProductSeatBasedVolumeInput
-	SeatBasedPrepaidCredits      *ProductSeatBasedPrepaidCreditsInput
-}
-
-func (p *ProductPricingInput) GetPricingType() string {
+func (p *PaymentMethod) GetType() string {
 	if p == nil {
 		return ""
 	}
-	return p.PricingType
+	return p.Type
 }
 
-func (p *ProductPricingInput) GetRecurringPerUnit() *ProductRecurringPerUnitInput {
+func (p *PaymentMethod) GetCard() *PaymentMethodCard {
 	if p == nil {
 		return nil
 	}
-	return p.RecurringPerUnit
+	return p.Card
 }
 
-func (p *ProductPricingInput) GetRecurringGraduated() *ProductRecurringGraduatedInput {
+func (p *PaymentMethod) GetUsBankAccount() *PaymentMethodUsBankAccount {
 	if p == nil {
 		return nil
 	}
-	return p.RecurringGraduated
+	return p.UsBankAccount
 }
 
-func (p *ProductPricingInput) GetRecurringVolume() *ProductRecurringVolumeInput {
+func (p *PaymentMethod) GetBankTransfer() *PaymentMethodBankTransfer {
 	if p == nil {
 		return nil
 	}
-	return p.RecurringVolume
+	return p.BankTransfer
 }
 
-func (p *ProductPricingInput) GetRecurringPercentOfTotal() *ProductRecurringPercentOfTotalInput {
-	if p == nil {
-		return nil
-	}
-	return p.RecurringPercentOfTotal
-}
-
-func (p *ProductPricingInput) GetUsagePerUnit() *ProductUsagePerUnitInput {
-	if p == nil {
-		return nil
-	}
-	return p.UsagePerUnit
-}
-
-func (p *ProductPricingInput) GetUsageGraduated() *ProductUsageGraduatedInput {
-	if p == nil {
-		return nil
-	}
-	return p.UsageGraduated
-}
-
-func (p *ProductPricingInput) GetUsageVolume() *ProductUsageVolumeInput {
-	if p == nil {
-		return nil
-	}
-	return p.UsageVolume
-}
-
-func (p *ProductPricingInput) GetUsagePrepaidCredits() *ProductUsagePrepaidCreditsInput {
-	if p == nil {
-		return nil
-	}
-	return p.UsagePrepaidCredits
-}
-
-func (p *ProductPricingInput) GetUsageBracketedPrepaidCredits() *ProductUsageBracketedPrepaidCreditsInput {
-	if p == nil {
-		return nil
-	}
-	return p.UsageBracketedPrepaidCredits
-}
-
-func (p *ProductPricingInput) GetUsageCostPlus() *ProductUsageCostPlusInput {
-	if p == nil {
-		return nil
-	}
-	return p.UsageCostPlus
-}
-
-func (p *ProductPricingInput) GetOneTimePerUnit() *ProductOneTimePerUnitInput {
-	if p == nil {
-		return nil
-	}
-	return p.OneTimePerUnit
-}
-
-func (p *ProductPricingInput) GetSeatBasedPerUnit() *ProductSeatBasedPerUnitInput {
-	if p == nil {
-		return nil
-	}
-	return p.SeatBasedPerUnit
-}
-
-func (p *ProductPricingInput) GetSeatBasedGraduated() *ProductSeatBasedGraduatedInput {
-	if p == nil {
-		return nil
-	}
-	return p.SeatBasedGraduated
-}
-
-func (p *ProductPricingInput) GetSeatBasedVolume() *ProductSeatBasedVolumeInput {
-	if p == nil {
-		return nil
-	}
-	return p.SeatBasedVolume
-}
-
-func (p *ProductPricingInput) GetSeatBasedPrepaidCredits() *ProductSeatBasedPrepaidCreditsInput {
-	if p == nil {
-		return nil
-	}
-	return p.SeatBasedPrepaidCredits
-}
-
-func (p *ProductPricingInput) UnmarshalJSON(data []byte) error {
+func (p *PaymentMethod) UnmarshalJSON(data []byte) error {
 	var unmarshaler struct {
-		PricingType string `json:"pricingType"`
+		Type string `json:"type"`
 	}
 	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	p.PricingType = unmarshaler.PricingType
-	if unmarshaler.PricingType == "" {
-		return fmt.Errorf("%T did not include discriminant pricingType", p)
+	p.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", p)
 	}
-	switch unmarshaler.PricingType {
-	case "RecurringPerUnit":
-		value := new(ProductRecurringPerUnitInput)
+	switch unmarshaler.Type {
+	case "card":
+		value := new(PaymentMethodCard)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
-		p.RecurringPerUnit = value
-	case "RecurringGraduated":
-		value := new(ProductRecurringGraduatedInput)
+		p.Card = value
+	case "usBankAccount":
+		value := new(PaymentMethodUsBankAccount)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
-		p.RecurringGraduated = value
-	case "RecurringVolume":
-		value := new(ProductRecurringVolumeInput)
+		p.UsBankAccount = value
+	case "bankTransfer":
+		value := new(PaymentMethodBankTransfer)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
-		p.RecurringVolume = value
-	case "RecurringPercentOfTotal":
-		value := new(ProductRecurringPercentOfTotalInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.RecurringPercentOfTotal = value
-	case "UsagePerUnit":
-		value := new(ProductUsagePerUnitInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.UsagePerUnit = value
-	case "UsageGraduated":
-		value := new(ProductUsageGraduatedInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.UsageGraduated = value
-	case "UsageVolume":
-		value := new(ProductUsageVolumeInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.UsageVolume = value
-	case "UsagePrepaidCredits":
-		value := new(ProductUsagePrepaidCreditsInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.UsagePrepaidCredits = value
-	case "UsageBracketedPrepaidCredits":
-		value := new(ProductUsageBracketedPrepaidCreditsInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.UsageBracketedPrepaidCredits = value
-	case "UsageCostPlus":
-		value := new(ProductUsageCostPlusInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.UsageCostPlus = value
-	case "OneTimePerUnit":
-		value := new(ProductOneTimePerUnitInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.OneTimePerUnit = value
-	case "SeatBasedPerUnit":
-		value := new(ProductSeatBasedPerUnitInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.SeatBasedPerUnit = value
-	case "SeatBasedGraduated":
-		value := new(ProductSeatBasedGraduatedInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.SeatBasedGraduated = value
-	case "SeatBasedVolume":
-		value := new(ProductSeatBasedVolumeInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.SeatBasedVolume = value
-	case "SeatBasedPrepaidCredits":
-		value := new(ProductSeatBasedPrepaidCreditsInput)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		p.SeatBasedPrepaidCredits = value
+		p.BankTransfer = value
 	}
 	return nil
 }
 
-func (p ProductPricingInput) MarshalJSON() ([]byte, error) {
+func (p PaymentMethod) MarshalJSON() ([]byte, error) {
 	if err := p.validate(); err != nil {
 		return nil, err
 	}
-	if p.RecurringPerUnit != nil {
-		return internal.MarshalJSONWithExtraProperty(p.RecurringPerUnit, "pricingType", "RecurringPerUnit")
+	if p.Card != nil {
+		return internal.MarshalJSONWithExtraProperty(p.Card, "type", "card")
 	}
-	if p.RecurringGraduated != nil {
-		return internal.MarshalJSONWithExtraProperty(p.RecurringGraduated, "pricingType", "RecurringGraduated")
+	if p.UsBankAccount != nil {
+		return internal.MarshalJSONWithExtraProperty(p.UsBankAccount, "type", "usBankAccount")
 	}
-	if p.RecurringVolume != nil {
-		return internal.MarshalJSONWithExtraProperty(p.RecurringVolume, "pricingType", "RecurringVolume")
-	}
-	if p.RecurringPercentOfTotal != nil {
-		return internal.MarshalJSONWithExtraProperty(p.RecurringPercentOfTotal, "pricingType", "RecurringPercentOfTotal")
-	}
-	if p.UsagePerUnit != nil {
-		return internal.MarshalJSONWithExtraProperty(p.UsagePerUnit, "pricingType", "UsagePerUnit")
-	}
-	if p.UsageGraduated != nil {
-		return internal.MarshalJSONWithExtraProperty(p.UsageGraduated, "pricingType", "UsageGraduated")
-	}
-	if p.UsageVolume != nil {
-		return internal.MarshalJSONWithExtraProperty(p.UsageVolume, "pricingType", "UsageVolume")
-	}
-	if p.UsagePrepaidCredits != nil {
-		return internal.MarshalJSONWithExtraProperty(p.UsagePrepaidCredits, "pricingType", "UsagePrepaidCredits")
-	}
-	if p.UsageBracketedPrepaidCredits != nil {
-		return internal.MarshalJSONWithExtraProperty(p.UsageBracketedPrepaidCredits, "pricingType", "UsageBracketedPrepaidCredits")
-	}
-	if p.UsageCostPlus != nil {
-		return internal.MarshalJSONWithExtraProperty(p.UsageCostPlus, "pricingType", "UsageCostPlus")
-	}
-	if p.OneTimePerUnit != nil {
-		return internal.MarshalJSONWithExtraProperty(p.OneTimePerUnit, "pricingType", "OneTimePerUnit")
-	}
-	if p.SeatBasedPerUnit != nil {
-		return internal.MarshalJSONWithExtraProperty(p.SeatBasedPerUnit, "pricingType", "SeatBasedPerUnit")
-	}
-	if p.SeatBasedGraduated != nil {
-		return internal.MarshalJSONWithExtraProperty(p.SeatBasedGraduated, "pricingType", "SeatBasedGraduated")
-	}
-	if p.SeatBasedVolume != nil {
-		return internal.MarshalJSONWithExtraProperty(p.SeatBasedVolume, "pricingType", "SeatBasedVolume")
-	}
-	if p.SeatBasedPrepaidCredits != nil {
-		return internal.MarshalJSONWithExtraProperty(p.SeatBasedPrepaidCredits, "pricingType", "SeatBasedPrepaidCredits")
+	if p.BankTransfer != nil {
+		return internal.MarshalJSONWithExtraProperty(p.BankTransfer, "type", "bankTransfer")
 	}
 	return nil, fmt.Errorf("type %T does not define a non-empty union type", p)
 }
 
-type ProductPricingInputVisitor interface {
-	VisitRecurringPerUnit(*ProductRecurringPerUnitInput) error
-	VisitRecurringGraduated(*ProductRecurringGraduatedInput) error
-	VisitRecurringVolume(*ProductRecurringVolumeInput) error
-	VisitRecurringPercentOfTotal(*ProductRecurringPercentOfTotalInput) error
-	VisitUsagePerUnit(*ProductUsagePerUnitInput) error
-	VisitUsageGraduated(*ProductUsageGraduatedInput) error
-	VisitUsageVolume(*ProductUsageVolumeInput) error
-	VisitUsagePrepaidCredits(*ProductUsagePrepaidCreditsInput) error
-	VisitUsageBracketedPrepaidCredits(*ProductUsageBracketedPrepaidCreditsInput) error
-	VisitUsageCostPlus(*ProductUsageCostPlusInput) error
-	VisitOneTimePerUnit(*ProductOneTimePerUnitInput) error
-	VisitSeatBasedPerUnit(*ProductSeatBasedPerUnitInput) error
-	VisitSeatBasedGraduated(*ProductSeatBasedGraduatedInput) error
-	VisitSeatBasedVolume(*ProductSeatBasedVolumeInput) error
-	VisitSeatBasedPrepaidCredits(*ProductSeatBasedPrepaidCreditsInput) error
+type PaymentMethodVisitor interface {
+	VisitCard(*PaymentMethodCard) error
+	VisitUsBankAccount(*PaymentMethodUsBankAccount) error
+	VisitBankTransfer(*PaymentMethodBankTransfer) error
 }
 
-func (p *ProductPricingInput) Accept(visitor ProductPricingInputVisitor) error {
-	if p.RecurringPerUnit != nil {
-		return visitor.VisitRecurringPerUnit(p.RecurringPerUnit)
+func (p *PaymentMethod) Accept(visitor PaymentMethodVisitor) error {
+	if p.Card != nil {
+		return visitor.VisitCard(p.Card)
 	}
-	if p.RecurringGraduated != nil {
-		return visitor.VisitRecurringGraduated(p.RecurringGraduated)
+	if p.UsBankAccount != nil {
+		return visitor.VisitUsBankAccount(p.UsBankAccount)
 	}
-	if p.RecurringVolume != nil {
-		return visitor.VisitRecurringVolume(p.RecurringVolume)
-	}
-	if p.RecurringPercentOfTotal != nil {
-		return visitor.VisitRecurringPercentOfTotal(p.RecurringPercentOfTotal)
-	}
-	if p.UsagePerUnit != nil {
-		return visitor.VisitUsagePerUnit(p.UsagePerUnit)
-	}
-	if p.UsageGraduated != nil {
-		return visitor.VisitUsageGraduated(p.UsageGraduated)
-	}
-	if p.UsageVolume != nil {
-		return visitor.VisitUsageVolume(p.UsageVolume)
-	}
-	if p.UsagePrepaidCredits != nil {
-		return visitor.VisitUsagePrepaidCredits(p.UsagePrepaidCredits)
-	}
-	if p.UsageBracketedPrepaidCredits != nil {
-		return visitor.VisitUsageBracketedPrepaidCredits(p.UsageBracketedPrepaidCredits)
-	}
-	if p.UsageCostPlus != nil {
-		return visitor.VisitUsageCostPlus(p.UsageCostPlus)
-	}
-	if p.OneTimePerUnit != nil {
-		return visitor.VisitOneTimePerUnit(p.OneTimePerUnit)
-	}
-	if p.SeatBasedPerUnit != nil {
-		return visitor.VisitSeatBasedPerUnit(p.SeatBasedPerUnit)
-	}
-	if p.SeatBasedGraduated != nil {
-		return visitor.VisitSeatBasedGraduated(p.SeatBasedGraduated)
-	}
-	if p.SeatBasedVolume != nil {
-		return visitor.VisitSeatBasedVolume(p.SeatBasedVolume)
-	}
-	if p.SeatBasedPrepaidCredits != nil {
-		return visitor.VisitSeatBasedPrepaidCredits(p.SeatBasedPrepaidCredits)
+	if p.BankTransfer != nil {
+		return visitor.VisitBankTransfer(p.BankTransfer)
 	}
 	return fmt.Errorf("type %T does not define a non-empty union type", p)
 }
 
-func (p *ProductPricingInput) validate() error {
+func (p *PaymentMethod) validate() error {
 	if p == nil {
 		return fmt.Errorf("type %T is nil", p)
 	}
 	var fields []string
-	if p.RecurringPerUnit != nil {
-		fields = append(fields, "RecurringPerUnit")
+	if p.Card != nil {
+		fields = append(fields, "card")
 	}
-	if p.RecurringGraduated != nil {
-		fields = append(fields, "RecurringGraduated")
+	if p.UsBankAccount != nil {
+		fields = append(fields, "usBankAccount")
 	}
-	if p.RecurringVolume != nil {
-		fields = append(fields, "RecurringVolume")
-	}
-	if p.RecurringPercentOfTotal != nil {
-		fields = append(fields, "RecurringPercentOfTotal")
-	}
-	if p.UsagePerUnit != nil {
-		fields = append(fields, "UsagePerUnit")
-	}
-	if p.UsageGraduated != nil {
-		fields = append(fields, "UsageGraduated")
-	}
-	if p.UsageVolume != nil {
-		fields = append(fields, "UsageVolume")
-	}
-	if p.UsagePrepaidCredits != nil {
-		fields = append(fields, "UsagePrepaidCredits")
-	}
-	if p.UsageBracketedPrepaidCredits != nil {
-		fields = append(fields, "UsageBracketedPrepaidCredits")
-	}
-	if p.UsageCostPlus != nil {
-		fields = append(fields, "UsageCostPlus")
-	}
-	if p.OneTimePerUnit != nil {
-		fields = append(fields, "OneTimePerUnit")
-	}
-	if p.SeatBasedPerUnit != nil {
-		fields = append(fields, "SeatBasedPerUnit")
-	}
-	if p.SeatBasedGraduated != nil {
-		fields = append(fields, "SeatBasedGraduated")
-	}
-	if p.SeatBasedVolume != nil {
-		fields = append(fields, "SeatBasedVolume")
-	}
-	if p.SeatBasedPrepaidCredits != nil {
-		fields = append(fields, "SeatBasedPrepaidCredits")
+	if p.BankTransfer != nil {
+		fields = append(fields, "bankTransfer")
 	}
 	if len(fields) == 0 {
-		if p.PricingType != "" {
-			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", p, p.PricingType)
+		if p.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", p, p.Type)
 		}
 		return fmt.Errorf("type %T is empty", p)
 	}
 	if len(fields) > 1 {
 		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", p, fields)
 	}
-	if p.PricingType != "" {
+	if p.Type != "" {
 		field := fields[0]
-		if p.PricingType != field {
+		if p.Type != field {
 			return fmt.Errorf(
 				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
 				p,
-				p.PricingType,
+				p.Type,
 				p,
 			)
 		}
@@ -2984,55 +5017,121 @@ func (p *ProductPricingInput) validate() error {
 	return nil
 }
 
-type ProductRecurringGraduatedInput struct {
-	BillingFrequency             ProductRecurringGraduatedInputBillingFrequency `json:"billingFrequency" url:"billingFrequency"`
-	BillingFrequencyCustomMonths *int                                           `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	BillingType                  *ProductRecurringGraduatedInputBillingType     `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints                  []*ProductTieredPricePoint                     `json:"pricePoints" url:"pricePoints"`
+type PaymentMethodBankTransfer struct {
+	// The payment method's ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `paymentMethod`.
+	Object PaymentMethodBankTransferObject `json:"object" url:"object"`
+	// When the object was created.
+	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
+	// When the payment method was withdrawn, or `null`. An archived card is detached at the processor; an archived bank transfer account leaves invoices but still receives transfers.
+	ArchivedAt   *time.Time                        `json:"archivedAt,omitempty" url:"archivedAt,omitempty"`
+	BankTransfer *PaymentMethodBankTransferDetails `json:"bankTransfer" url:"bankTransfer"`
+	// The customer this payment method pays for, always as its `cus_` ID.
+	Customer string `json:"customer" url:"customer"`
+	// `true` for an object on a live account, `false` on a test account.
+	Livemode bool `json:"livemode" url:"livemode"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata  map[string]string       `json:"metadata" url:"metadata"`
+	Processor *PaymentMethodProcessor `json:"processor" url:"processor"`
+	// When the object was last changed.
+	UpdatedAt time.Time `json:"updatedAt" url:"updatedAt"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *ProductRecurringGraduatedInput) GetBillingFrequency() ProductRecurringGraduatedInputBillingFrequency {
+func (p *PaymentMethodBankTransfer) GetID() string {
 	if p == nil {
 		return ""
 	}
-	return p.BillingFrequency
+	return p.ID
 }
 
-func (p *ProductRecurringGraduatedInput) GetBillingFrequencyCustomMonths() *int {
+func (p *PaymentMethodBankTransfer) GetObject() PaymentMethodBankTransferObject {
+	if p == nil {
+		return ""
+	}
+	return p.Object
+}
+
+func (p *PaymentMethodBankTransfer) GetCreatedAt() time.Time {
+	if p == nil {
+		return time.Time{}
+	}
+	return p.CreatedAt
+}
+
+func (p *PaymentMethodBankTransfer) GetArchivedAt() *time.Time {
 	if p == nil {
 		return nil
 	}
-	return p.BillingFrequencyCustomMonths
+	return p.ArchivedAt
 }
 
-func (p *ProductRecurringGraduatedInput) GetBillingType() *ProductRecurringGraduatedInputBillingType {
+func (p *PaymentMethodBankTransfer) GetBankTransfer() *PaymentMethodBankTransferDetails {
 	if p == nil {
 		return nil
 	}
-	return p.BillingType
+	return p.BankTransfer
 }
 
-func (p *ProductRecurringGraduatedInput) GetPricePoints() []*ProductTieredPricePoint {
+func (p *PaymentMethodBankTransfer) GetCustomer() string {
+	if p == nil {
+		return ""
+	}
+	return p.Customer
+}
+
+func (p *PaymentMethodBankTransfer) GetLivemode() bool {
+	if p == nil {
+		return false
+	}
+	return p.Livemode
+}
+
+func (p *PaymentMethodBankTransfer) GetMetadata() map[string]string {
 	if p == nil {
 		return nil
 	}
-	return p.PricePoints
+	return p.Metadata
 }
 
-func (p *ProductRecurringGraduatedInput) GetExtraProperties() map[string]interface{} {
+func (p *PaymentMethodBankTransfer) GetProcessor() *PaymentMethodProcessor {
+	if p == nil {
+		return nil
+	}
+	return p.Processor
+}
+
+func (p *PaymentMethodBankTransfer) GetUpdatedAt() time.Time {
+	if p == nil {
+		return time.Time{}
+	}
+	return p.UpdatedAt
+}
+
+func (p *PaymentMethodBankTransfer) GetExtraProperties() map[string]interface{} {
 	return p.extraProperties
 }
 
-func (p *ProductRecurringGraduatedInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductRecurringGraduatedInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
+func (p *PaymentMethodBankTransfer) UnmarshalJSON(data []byte) error {
+	type embed PaymentMethodBankTransfer
+	var unmarshaler = struct {
+		embed
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
+	}{
+		embed: embed(*p),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*p = ProductRecurringGraduatedInput(value)
+	*p = PaymentMethodBankTransfer(unmarshaler.embed)
+	p.CreatedAt = unmarshaler.CreatedAt.Time()
+	p.ArchivedAt = unmarshaler.ArchivedAt.TimePtr()
+	p.UpdatedAt = unmarshaler.UpdatedAt.Time()
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -3042,7 +5141,23 @@ func (p *ProductRecurringGraduatedInput) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (p *ProductRecurringGraduatedInput) String() string {
+func (p *PaymentMethodBankTransfer) MarshalJSON() ([]byte, error) {
+	type embed PaymentMethodBankTransfer
+	var marshaler = struct {
+		embed
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
+	}{
+		embed:      embed(*p),
+		CreatedAt:  internal.NewDateTime(p.CreatedAt),
+		ArchivedAt: internal.NewOptionalDateTime(p.ArchivedAt),
+		UpdatedAt:  internal.NewDateTime(p.UpdatedAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (p *PaymentMethodBankTransfer) String() string {
 	if len(p.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
 			return value
@@ -3054,1035 +5169,68 @@ func (p *ProductRecurringGraduatedInput) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-type ProductRecurringGraduatedInputBillingFrequency string
-
-const (
-	ProductRecurringGraduatedInputBillingFrequencyMonthly      ProductRecurringGraduatedInputBillingFrequency = "Monthly"
-	ProductRecurringGraduatedInputBillingFrequencyQuarterly    ProductRecurringGraduatedInputBillingFrequency = "Quarterly"
-	ProductRecurringGraduatedInputBillingFrequencySemiAnnually ProductRecurringGraduatedInputBillingFrequency = "Semi-Annually"
-	ProductRecurringGraduatedInputBillingFrequencyAnnual       ProductRecurringGraduatedInputBillingFrequency = "Annual"
-	ProductRecurringGraduatedInputBillingFrequencyCustom       ProductRecurringGraduatedInputBillingFrequency = "Custom"
-)
-
-func NewProductRecurringGraduatedInputBillingFrequencyFromString(s string) (ProductRecurringGraduatedInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductRecurringGraduatedInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductRecurringGraduatedInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductRecurringGraduatedInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductRecurringGraduatedInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductRecurringGraduatedInputBillingFrequencyCustom, nil
-	}
-	var t ProductRecurringGraduatedInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductRecurringGraduatedInputBillingFrequency) Ptr() *ProductRecurringGraduatedInputBillingFrequency {
-	return &p
-}
-
-type ProductRecurringGraduatedInputBillingType string
-
-const (
-	ProductRecurringGraduatedInputBillingTypeAdvance ProductRecurringGraduatedInputBillingType = "Advance"
-	ProductRecurringGraduatedInputBillingTypeArrears ProductRecurringGraduatedInputBillingType = "Arrears"
-)
-
-func NewProductRecurringGraduatedInputBillingTypeFromString(s string) (ProductRecurringGraduatedInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductRecurringGraduatedInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductRecurringGraduatedInputBillingTypeArrears, nil
-	}
-	var t ProductRecurringGraduatedInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductRecurringGraduatedInputBillingType) Ptr() *ProductRecurringGraduatedInputBillingType {
-	return &p
-}
-
-type ProductRecurringPerUnitInput struct {
-	BillingFrequency             ProductRecurringPerUnitInputBillingFrequency `json:"billingFrequency" url:"billingFrequency"`
-	BillingFrequencyCustomMonths *int                                         `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	BillingType                  *ProductRecurringPerUnitInputBillingType     `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints                  []*ProductSimplePricePoint                   `json:"pricePoints" url:"pricePoints"`
+// A dedicated account the payer sends money to, quoting `reference`. Paid matches each transfer to an invoice and never charges it.
+type PaymentMethodBankTransferDetails struct {
+	// The name the buyer pays to.
+	AccountHolderName string               `json:"accountHolderName" url:"accountHolderName"`
+	Address           *BankTransferAddress `json:"address" url:"address"`
+	// The receiving bank.
+	BankName string `json:"bankName" url:"bankName"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+	// What the buyer should put in the transfer's memo so it's matched to an invoice.
+	Reference string `json:"reference" url:"reference"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *ProductRecurringPerUnitInput) GetBillingFrequency() ProductRecurringPerUnitInputBillingFrequency {
+func (p *PaymentMethodBankTransferDetails) GetAccountHolderName() string {
 	if p == nil {
 		return ""
 	}
-	return p.BillingFrequency
+	return p.AccountHolderName
 }
 
-func (p *ProductRecurringPerUnitInput) GetBillingFrequencyCustomMonths() *int {
+func (p *PaymentMethodBankTransferDetails) GetAddress() *BankTransferAddress {
 	if p == nil {
 		return nil
 	}
-	return p.BillingFrequencyCustomMonths
+	return p.Address
 }
 
-func (p *ProductRecurringPerUnitInput) GetBillingType() *ProductRecurringPerUnitInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductRecurringPerUnitInput) GetPricePoints() []*ProductSimplePricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductRecurringPerUnitInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductRecurringPerUnitInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductRecurringPerUnitInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductRecurringPerUnitInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductRecurringPerUnitInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductRecurringPerUnitInputBillingFrequency string
-
-const (
-	ProductRecurringPerUnitInputBillingFrequencyMonthly      ProductRecurringPerUnitInputBillingFrequency = "Monthly"
-	ProductRecurringPerUnitInputBillingFrequencyQuarterly    ProductRecurringPerUnitInputBillingFrequency = "Quarterly"
-	ProductRecurringPerUnitInputBillingFrequencySemiAnnually ProductRecurringPerUnitInputBillingFrequency = "Semi-Annually"
-	ProductRecurringPerUnitInputBillingFrequencyAnnual       ProductRecurringPerUnitInputBillingFrequency = "Annual"
-	ProductRecurringPerUnitInputBillingFrequencyCustom       ProductRecurringPerUnitInputBillingFrequency = "Custom"
-)
-
-func NewProductRecurringPerUnitInputBillingFrequencyFromString(s string) (ProductRecurringPerUnitInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductRecurringPerUnitInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductRecurringPerUnitInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductRecurringPerUnitInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductRecurringPerUnitInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductRecurringPerUnitInputBillingFrequencyCustom, nil
-	}
-	var t ProductRecurringPerUnitInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductRecurringPerUnitInputBillingFrequency) Ptr() *ProductRecurringPerUnitInputBillingFrequency {
-	return &p
-}
-
-type ProductRecurringPerUnitInputBillingType string
-
-const (
-	ProductRecurringPerUnitInputBillingTypeAdvance ProductRecurringPerUnitInputBillingType = "Advance"
-	ProductRecurringPerUnitInputBillingTypeArrears ProductRecurringPerUnitInputBillingType = "Arrears"
-)
-
-func NewProductRecurringPerUnitInputBillingTypeFromString(s string) (ProductRecurringPerUnitInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductRecurringPerUnitInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductRecurringPerUnitInputBillingTypeArrears, nil
-	}
-	var t ProductRecurringPerUnitInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductRecurringPerUnitInputBillingType) Ptr() *ProductRecurringPerUnitInputBillingType {
-	return &p
-}
-
-type ProductRecurringPercentOfTotalInput struct {
-	PercentageValue              float64                                             `json:"percentageValue" url:"percentageValue"`
-	BillingFrequency             ProductRecurringPercentOfTotalInputBillingFrequency `json:"billingFrequency" url:"billingFrequency"`
-	BillingFrequencyCustomMonths *int                                                `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	BillingType                  *ProductRecurringPercentOfTotalInputBillingType     `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints                  []*ProductSimplePricePoint                          `json:"pricePoints,omitempty" url:"pricePoints,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductRecurringPercentOfTotalInput) GetPercentageValue() float64 {
-	if p == nil {
-		return 0
-	}
-	return p.PercentageValue
-}
-
-func (p *ProductRecurringPercentOfTotalInput) GetBillingFrequency() ProductRecurringPercentOfTotalInputBillingFrequency {
+func (p *PaymentMethodBankTransferDetails) GetBankName() string {
 	if p == nil {
 		return ""
 	}
-	return p.BillingFrequency
+	return p.BankName
 }
 
-func (p *ProductRecurringPercentOfTotalInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductRecurringPercentOfTotalInput) GetBillingType() *ProductRecurringPercentOfTotalInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductRecurringPercentOfTotalInput) GetPricePoints() []*ProductSimplePricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductRecurringPercentOfTotalInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductRecurringPercentOfTotalInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductRecurringPercentOfTotalInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductRecurringPercentOfTotalInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductRecurringPercentOfTotalInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductRecurringPercentOfTotalInputBillingFrequency string
-
-const (
-	ProductRecurringPercentOfTotalInputBillingFrequencyMonthly      ProductRecurringPercentOfTotalInputBillingFrequency = "Monthly"
-	ProductRecurringPercentOfTotalInputBillingFrequencyQuarterly    ProductRecurringPercentOfTotalInputBillingFrequency = "Quarterly"
-	ProductRecurringPercentOfTotalInputBillingFrequencySemiAnnually ProductRecurringPercentOfTotalInputBillingFrequency = "Semi-Annually"
-	ProductRecurringPercentOfTotalInputBillingFrequencyAnnual       ProductRecurringPercentOfTotalInputBillingFrequency = "Annual"
-	ProductRecurringPercentOfTotalInputBillingFrequencyCustom       ProductRecurringPercentOfTotalInputBillingFrequency = "Custom"
-)
-
-func NewProductRecurringPercentOfTotalInputBillingFrequencyFromString(s string) (ProductRecurringPercentOfTotalInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductRecurringPercentOfTotalInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductRecurringPercentOfTotalInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductRecurringPercentOfTotalInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductRecurringPercentOfTotalInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductRecurringPercentOfTotalInputBillingFrequencyCustom, nil
-	}
-	var t ProductRecurringPercentOfTotalInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductRecurringPercentOfTotalInputBillingFrequency) Ptr() *ProductRecurringPercentOfTotalInputBillingFrequency {
-	return &p
-}
-
-type ProductRecurringPercentOfTotalInputBillingType string
-
-const (
-	ProductRecurringPercentOfTotalInputBillingTypeAdvance ProductRecurringPercentOfTotalInputBillingType = "Advance"
-	ProductRecurringPercentOfTotalInputBillingTypeArrears ProductRecurringPercentOfTotalInputBillingType = "Arrears"
-)
-
-func NewProductRecurringPercentOfTotalInputBillingTypeFromString(s string) (ProductRecurringPercentOfTotalInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductRecurringPercentOfTotalInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductRecurringPercentOfTotalInputBillingTypeArrears, nil
-	}
-	var t ProductRecurringPercentOfTotalInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductRecurringPercentOfTotalInputBillingType) Ptr() *ProductRecurringPercentOfTotalInputBillingType {
-	return &p
-}
-
-type ProductRecurringVolumeInput struct {
-	BillingFrequency             ProductRecurringVolumeInputBillingFrequency `json:"billingFrequency" url:"billingFrequency"`
-	BillingFrequencyCustomMonths *int                                        `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	BillingType                  *ProductRecurringVolumeInputBillingType     `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints                  []*ProductTieredPricePoint                  `json:"pricePoints" url:"pricePoints"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductRecurringVolumeInput) GetBillingFrequency() ProductRecurringVolumeInputBillingFrequency {
-	if p == nil {
-		return ""
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductRecurringVolumeInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductRecurringVolumeInput) GetBillingType() *ProductRecurringVolumeInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductRecurringVolumeInput) GetPricePoints() []*ProductTieredPricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductRecurringVolumeInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductRecurringVolumeInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductRecurringVolumeInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductRecurringVolumeInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductRecurringVolumeInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductRecurringVolumeInputBillingFrequency string
-
-const (
-	ProductRecurringVolumeInputBillingFrequencyMonthly      ProductRecurringVolumeInputBillingFrequency = "Monthly"
-	ProductRecurringVolumeInputBillingFrequencyQuarterly    ProductRecurringVolumeInputBillingFrequency = "Quarterly"
-	ProductRecurringVolumeInputBillingFrequencySemiAnnually ProductRecurringVolumeInputBillingFrequency = "Semi-Annually"
-	ProductRecurringVolumeInputBillingFrequencyAnnual       ProductRecurringVolumeInputBillingFrequency = "Annual"
-	ProductRecurringVolumeInputBillingFrequencyCustom       ProductRecurringVolumeInputBillingFrequency = "Custom"
-)
-
-func NewProductRecurringVolumeInputBillingFrequencyFromString(s string) (ProductRecurringVolumeInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductRecurringVolumeInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductRecurringVolumeInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductRecurringVolumeInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductRecurringVolumeInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductRecurringVolumeInputBillingFrequencyCustom, nil
-	}
-	var t ProductRecurringVolumeInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductRecurringVolumeInputBillingFrequency) Ptr() *ProductRecurringVolumeInputBillingFrequency {
-	return &p
-}
-
-type ProductRecurringVolumeInputBillingType string
-
-const (
-	ProductRecurringVolumeInputBillingTypeAdvance ProductRecurringVolumeInputBillingType = "Advance"
-	ProductRecurringVolumeInputBillingTypeArrears ProductRecurringVolumeInputBillingType = "Arrears"
-)
-
-func NewProductRecurringVolumeInputBillingTypeFromString(s string) (ProductRecurringVolumeInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductRecurringVolumeInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductRecurringVolumeInputBillingTypeArrears, nil
-	}
-	var t ProductRecurringVolumeInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductRecurringVolumeInputBillingType) Ptr() *ProductRecurringVolumeInputBillingType {
-	return &p
-}
-
-type ProductSeatBasedGraduatedInput struct {
-	BillingFrequency             ProductSeatBasedGraduatedInputBillingFrequency `json:"billingFrequency" url:"billingFrequency"`
-	BillingFrequencyCustomMonths *int                                           `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	BillingType                  *ProductSeatBasedGraduatedInputBillingType     `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints                  []*ProductTieredPricePoint                     `json:"pricePoints" url:"pricePoints"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductSeatBasedGraduatedInput) GetBillingFrequency() ProductSeatBasedGraduatedInputBillingFrequency {
-	if p == nil {
-		return ""
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductSeatBasedGraduatedInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductSeatBasedGraduatedInput) GetBillingType() *ProductSeatBasedGraduatedInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductSeatBasedGraduatedInput) GetPricePoints() []*ProductTieredPricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductSeatBasedGraduatedInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductSeatBasedGraduatedInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductSeatBasedGraduatedInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductSeatBasedGraduatedInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductSeatBasedGraduatedInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductSeatBasedGraduatedInputBillingFrequency string
-
-const (
-	ProductSeatBasedGraduatedInputBillingFrequencyMonthly      ProductSeatBasedGraduatedInputBillingFrequency = "Monthly"
-	ProductSeatBasedGraduatedInputBillingFrequencyQuarterly    ProductSeatBasedGraduatedInputBillingFrequency = "Quarterly"
-	ProductSeatBasedGraduatedInputBillingFrequencySemiAnnually ProductSeatBasedGraduatedInputBillingFrequency = "Semi-Annually"
-	ProductSeatBasedGraduatedInputBillingFrequencyAnnual       ProductSeatBasedGraduatedInputBillingFrequency = "Annual"
-	ProductSeatBasedGraduatedInputBillingFrequencyCustom       ProductSeatBasedGraduatedInputBillingFrequency = "Custom"
-)
-
-func NewProductSeatBasedGraduatedInputBillingFrequencyFromString(s string) (ProductSeatBasedGraduatedInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductSeatBasedGraduatedInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductSeatBasedGraduatedInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductSeatBasedGraduatedInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductSeatBasedGraduatedInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductSeatBasedGraduatedInputBillingFrequencyCustom, nil
-	}
-	var t ProductSeatBasedGraduatedInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductSeatBasedGraduatedInputBillingFrequency) Ptr() *ProductSeatBasedGraduatedInputBillingFrequency {
-	return &p
-}
-
-type ProductSeatBasedGraduatedInputBillingType string
-
-const (
-	ProductSeatBasedGraduatedInputBillingTypeAdvance ProductSeatBasedGraduatedInputBillingType = "Advance"
-	ProductSeatBasedGraduatedInputBillingTypeArrears ProductSeatBasedGraduatedInputBillingType = "Arrears"
-)
-
-func NewProductSeatBasedGraduatedInputBillingTypeFromString(s string) (ProductSeatBasedGraduatedInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductSeatBasedGraduatedInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductSeatBasedGraduatedInputBillingTypeArrears, nil
-	}
-	var t ProductSeatBasedGraduatedInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductSeatBasedGraduatedInputBillingType) Ptr() *ProductSeatBasedGraduatedInputBillingType {
-	return &p
-}
-
-type ProductSeatBasedPerUnitInput struct {
-	BillingFrequency             ProductSeatBasedPerUnitInputBillingFrequency `json:"billingFrequency" url:"billingFrequency"`
-	BillingFrequencyCustomMonths *int                                         `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	BillingType                  *ProductSeatBasedPerUnitInputBillingType     `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints                  []*ProductSimplePricePoint                   `json:"pricePoints" url:"pricePoints"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductSeatBasedPerUnitInput) GetBillingFrequency() ProductSeatBasedPerUnitInputBillingFrequency {
-	if p == nil {
-		return ""
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductSeatBasedPerUnitInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductSeatBasedPerUnitInput) GetBillingType() *ProductSeatBasedPerUnitInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductSeatBasedPerUnitInput) GetPricePoints() []*ProductSimplePricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductSeatBasedPerUnitInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductSeatBasedPerUnitInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductSeatBasedPerUnitInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductSeatBasedPerUnitInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductSeatBasedPerUnitInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductSeatBasedPerUnitInputBillingFrequency string
-
-const (
-	ProductSeatBasedPerUnitInputBillingFrequencyMonthly      ProductSeatBasedPerUnitInputBillingFrequency = "Monthly"
-	ProductSeatBasedPerUnitInputBillingFrequencyQuarterly    ProductSeatBasedPerUnitInputBillingFrequency = "Quarterly"
-	ProductSeatBasedPerUnitInputBillingFrequencySemiAnnually ProductSeatBasedPerUnitInputBillingFrequency = "Semi-Annually"
-	ProductSeatBasedPerUnitInputBillingFrequencyAnnual       ProductSeatBasedPerUnitInputBillingFrequency = "Annual"
-	ProductSeatBasedPerUnitInputBillingFrequencyCustom       ProductSeatBasedPerUnitInputBillingFrequency = "Custom"
-)
-
-func NewProductSeatBasedPerUnitInputBillingFrequencyFromString(s string) (ProductSeatBasedPerUnitInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductSeatBasedPerUnitInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductSeatBasedPerUnitInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductSeatBasedPerUnitInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductSeatBasedPerUnitInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductSeatBasedPerUnitInputBillingFrequencyCustom, nil
-	}
-	var t ProductSeatBasedPerUnitInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductSeatBasedPerUnitInputBillingFrequency) Ptr() *ProductSeatBasedPerUnitInputBillingFrequency {
-	return &p
-}
-
-type ProductSeatBasedPerUnitInputBillingType string
-
-const (
-	ProductSeatBasedPerUnitInputBillingTypeAdvance ProductSeatBasedPerUnitInputBillingType = "Advance"
-	ProductSeatBasedPerUnitInputBillingTypeArrears ProductSeatBasedPerUnitInputBillingType = "Arrears"
-)
-
-func NewProductSeatBasedPerUnitInputBillingTypeFromString(s string) (ProductSeatBasedPerUnitInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductSeatBasedPerUnitInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductSeatBasedPerUnitInputBillingTypeArrears, nil
-	}
-	var t ProductSeatBasedPerUnitInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductSeatBasedPerUnitInputBillingType) Ptr() *ProductSeatBasedPerUnitInputBillingType {
-	return &p
-}
-
-type ProductSeatBasedPrepaidCreditsInput struct {
-	CreditsCurrencyID string `json:"creditsCurrencyId" url:"creditsCurrencyId"`
-	// Credit amount, exact to at most 6 decimal places.
-	CreditCost       float64  `json:"creditCost" url:"creditCost"`
-	UnitValue        *float64 `json:"unitValue,omitempty" url:"unitValue,omitempty"`
-	OverageUnitPrice *int     `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
-	// Overage price per credit in the currency's minor units (40 is $0.40 for USD, ¥40 for JPY, 0.040 KWD for KWD), keyed by uppercase ISO 4217 currency code. On an invoice, an entry for the invoice currency on any of the order's pricing or credit benefits beats every overageUnitPrice; overageUnitPrice applies only when no holder has an entry for that currency. Writes keep the two consistent for the primary currency (the organization's default when the product is priced in it, else the product's only pricing currency; an order line's own currency): a map entry for it sets overageUnitPrice, winning when a write sends both, and an overageUnitPrice sent without the map updates an existing entry for it. A write that sends only overageUnitPrice never creates a map.
-	OverageUnitPrices            map[string]*int                                     `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
-	BillingFrequency             ProductSeatBasedPrepaidCreditsInputBillingFrequency `json:"billingFrequency" url:"billingFrequency"`
-	BillingFrequencyCustomMonths *int                                                `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	BillingType                  *ProductSeatBasedPrepaidCreditsInputBillingType     `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints                  []*ProductSimplePricePoint                          `json:"pricePoints,omitempty" url:"pricePoints,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) GetCreditsCurrencyID() string {
-	if p == nil {
-		return ""
-	}
-	return p.CreditsCurrencyID
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) GetCreditCost() float64 {
-	if p == nil {
-		return 0
-	}
-	return p.CreditCost
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) GetUnitValue() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.UnitValue
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) GetOverageUnitPrice() *int {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrice
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) GetOverageUnitPrices() map[string]*int {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrices
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) GetBillingFrequency() ProductSeatBasedPrepaidCreditsInputBillingFrequency {
-	if p == nil {
-		return ""
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) GetBillingType() *ProductSeatBasedPrepaidCreditsInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) GetPricePoints() []*ProductSimplePricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductSeatBasedPrepaidCreditsInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductSeatBasedPrepaidCreditsInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductSeatBasedPrepaidCreditsInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductSeatBasedPrepaidCreditsInputBillingFrequency string
-
-const (
-	ProductSeatBasedPrepaidCreditsInputBillingFrequencyMonthly      ProductSeatBasedPrepaidCreditsInputBillingFrequency = "Monthly"
-	ProductSeatBasedPrepaidCreditsInputBillingFrequencyQuarterly    ProductSeatBasedPrepaidCreditsInputBillingFrequency = "Quarterly"
-	ProductSeatBasedPrepaidCreditsInputBillingFrequencySemiAnnually ProductSeatBasedPrepaidCreditsInputBillingFrequency = "Semi-Annually"
-	ProductSeatBasedPrepaidCreditsInputBillingFrequencyAnnual       ProductSeatBasedPrepaidCreditsInputBillingFrequency = "Annual"
-	ProductSeatBasedPrepaidCreditsInputBillingFrequencyCustom       ProductSeatBasedPrepaidCreditsInputBillingFrequency = "Custom"
-)
-
-func NewProductSeatBasedPrepaidCreditsInputBillingFrequencyFromString(s string) (ProductSeatBasedPrepaidCreditsInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductSeatBasedPrepaidCreditsInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductSeatBasedPrepaidCreditsInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductSeatBasedPrepaidCreditsInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductSeatBasedPrepaidCreditsInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductSeatBasedPrepaidCreditsInputBillingFrequencyCustom, nil
-	}
-	var t ProductSeatBasedPrepaidCreditsInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductSeatBasedPrepaidCreditsInputBillingFrequency) Ptr() *ProductSeatBasedPrepaidCreditsInputBillingFrequency {
-	return &p
-}
-
-type ProductSeatBasedPrepaidCreditsInputBillingType string
-
-const (
-	ProductSeatBasedPrepaidCreditsInputBillingTypeAdvance ProductSeatBasedPrepaidCreditsInputBillingType = "Advance"
-	ProductSeatBasedPrepaidCreditsInputBillingTypeArrears ProductSeatBasedPrepaidCreditsInputBillingType = "Arrears"
-)
-
-func NewProductSeatBasedPrepaidCreditsInputBillingTypeFromString(s string) (ProductSeatBasedPrepaidCreditsInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductSeatBasedPrepaidCreditsInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductSeatBasedPrepaidCreditsInputBillingTypeArrears, nil
-	}
-	var t ProductSeatBasedPrepaidCreditsInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductSeatBasedPrepaidCreditsInputBillingType) Ptr() *ProductSeatBasedPrepaidCreditsInputBillingType {
-	return &p
-}
-
-type ProductSeatBasedVolumeInput struct {
-	BillingFrequency             ProductSeatBasedVolumeInputBillingFrequency `json:"billingFrequency" url:"billingFrequency"`
-	BillingFrequencyCustomMonths *int                                        `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	BillingType                  *ProductSeatBasedVolumeInputBillingType     `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints                  []*ProductTieredPricePoint                  `json:"pricePoints" url:"pricePoints"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductSeatBasedVolumeInput) GetBillingFrequency() ProductSeatBasedVolumeInputBillingFrequency {
-	if p == nil {
-		return ""
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductSeatBasedVolumeInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductSeatBasedVolumeInput) GetBillingType() *ProductSeatBasedVolumeInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductSeatBasedVolumeInput) GetPricePoints() []*ProductTieredPricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductSeatBasedVolumeInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductSeatBasedVolumeInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductSeatBasedVolumeInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductSeatBasedVolumeInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductSeatBasedVolumeInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductSeatBasedVolumeInputBillingFrequency string
-
-const (
-	ProductSeatBasedVolumeInputBillingFrequencyMonthly      ProductSeatBasedVolumeInputBillingFrequency = "Monthly"
-	ProductSeatBasedVolumeInputBillingFrequencyQuarterly    ProductSeatBasedVolumeInputBillingFrequency = "Quarterly"
-	ProductSeatBasedVolumeInputBillingFrequencySemiAnnually ProductSeatBasedVolumeInputBillingFrequency = "Semi-Annually"
-	ProductSeatBasedVolumeInputBillingFrequencyAnnual       ProductSeatBasedVolumeInputBillingFrequency = "Annual"
-	ProductSeatBasedVolumeInputBillingFrequencyCustom       ProductSeatBasedVolumeInputBillingFrequency = "Custom"
-)
-
-func NewProductSeatBasedVolumeInputBillingFrequencyFromString(s string) (ProductSeatBasedVolumeInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductSeatBasedVolumeInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductSeatBasedVolumeInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductSeatBasedVolumeInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductSeatBasedVolumeInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductSeatBasedVolumeInputBillingFrequencyCustom, nil
-	}
-	var t ProductSeatBasedVolumeInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductSeatBasedVolumeInputBillingFrequency) Ptr() *ProductSeatBasedVolumeInputBillingFrequency {
-	return &p
-}
-
-type ProductSeatBasedVolumeInputBillingType string
-
-const (
-	ProductSeatBasedVolumeInputBillingTypeAdvance ProductSeatBasedVolumeInputBillingType = "Advance"
-	ProductSeatBasedVolumeInputBillingTypeArrears ProductSeatBasedVolumeInputBillingType = "Arrears"
-)
-
-func NewProductSeatBasedVolumeInputBillingTypeFromString(s string) (ProductSeatBasedVolumeInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductSeatBasedVolumeInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductSeatBasedVolumeInputBillingTypeArrears, nil
-	}
-	var t ProductSeatBasedVolumeInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductSeatBasedVolumeInputBillingType) Ptr() *ProductSeatBasedVolumeInputBillingType {
-	return &p
-}
-
-type ProductSimplePricePoint struct {
-	Currency         string                              `json:"currency" url:"currency"`
-	UnitPrice        int                                 `json:"unitPrice" url:"unitPrice"`
-	Tiers            []*ProductSimplePricePointTiersItem `json:"tiers,omitempty" url:"tiers,omitempty"`
-	MinQuantity      *int                                `json:"minQuantity,omitempty" url:"minQuantity,omitempty"`
-	MaxQuantity      *int                                `json:"maxQuantity,omitempty" url:"maxQuantity,omitempty"`
-	IncludedQuantity *int                                `json:"includedQuantity,omitempty" url:"includedQuantity,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductSimplePricePoint) GetCurrency() string {
+func (p *PaymentMethodBankTransferDetails) GetCurrency() string {
 	if p == nil {
 		return ""
 	}
 	return p.Currency
 }
 
-func (p *ProductSimplePricePoint) GetUnitPrice() int {
+func (p *PaymentMethodBankTransferDetails) GetReference() string {
 	if p == nil {
-		return 0
+		return ""
 	}
-	return p.UnitPrice
+	return p.Reference
 }
 
-func (p *ProductSimplePricePoint) GetTiers() []*ProductSimplePricePointTiersItem {
-	if p == nil {
-		return nil
-	}
-	return p.Tiers
-}
-
-func (p *ProductSimplePricePoint) GetMinQuantity() *int {
-	if p == nil {
-		return nil
-	}
-	return p.MinQuantity
-}
-
-func (p *ProductSimplePricePoint) GetMaxQuantity() *int {
-	if p == nil {
-		return nil
-	}
-	return p.MaxQuantity
-}
-
-func (p *ProductSimplePricePoint) GetIncludedQuantity() *int {
-	if p == nil {
-		return nil
-	}
-	return p.IncludedQuantity
-}
-
-func (p *ProductSimplePricePoint) GetExtraProperties() map[string]interface{} {
+func (p *PaymentMethodBankTransferDetails) GetExtraProperties() map[string]interface{} {
 	return p.extraProperties
 }
 
-func (p *ProductSimplePricePoint) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductSimplePricePoint
+func (p *PaymentMethodBankTransferDetails) UnmarshalJSON(data []byte) error {
+	type unmarshaler PaymentMethodBankTransferDetails
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = ProductSimplePricePoint(value)
+	*p = PaymentMethodBankTransferDetails(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -4092,7 +5240,7 @@ func (p *ProductSimplePricePoint) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (p *ProductSimplePricePoint) String() string {
+func (p *PaymentMethodBankTransferDetails) String() string {
 	if len(p.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
 			return value
@@ -4104,79 +5252,916 @@ func (p *ProductSimplePricePoint) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-type ProductSimplePricePointTiersItem struct {
-	FlatAmount      *int                                             `json:"flatAmount,omitempty" url:"flatAmount,omitempty"`
-	Index           *float64                                         `json:"index,omitempty" url:"index,omitempty"`
-	LowerBound      int                                              `json:"lowerBound" url:"lowerBound"`
-	Number          *int                                             `json:"number,omitempty" url:"number,omitempty"`
-	TierBillingType *ProductSimplePricePointTiersItemTierBillingType `json:"tierBillingType,omitempty" url:"tierBillingType,omitempty"`
-	UnitAmount      *int                                             `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
-	UpperBound      *int                                             `json:"upperBound,omitempty" url:"upperBound,omitempty"`
+// The type of object. Always `paymentMethod`.
+type PaymentMethodBankTransferObject string
+
+const (
+	PaymentMethodBankTransferObjectPaymentMethod PaymentMethodBankTransferObject = "paymentMethod"
+)
+
+func NewPaymentMethodBankTransferObjectFromString(s string) (PaymentMethodBankTransferObject, error) {
+	switch s {
+	case "paymentMethod":
+		return PaymentMethodBankTransferObjectPaymentMethod, nil
+	}
+	var t PaymentMethodBankTransferObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentMethodBankTransferObject) Ptr() *PaymentMethodBankTransferObject {
+	return &p
+}
+
+type PaymentMethodCard struct {
+	// The payment method's ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `paymentMethod`.
+	Object PaymentMethodCardObject `json:"object" url:"object"`
+	// When the object was created.
+	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
+	// When the payment method was withdrawn, or `null`. An archived card is detached at the processor; an archived bank transfer account leaves invoices but still receives transfers.
+	ArchivedAt *time.Time                `json:"archivedAt,omitempty" url:"archivedAt,omitempty"`
+	Card       *PaymentMethodCardDetails `json:"card" url:"card"`
+	// The customer this payment method pays for, always as its `cus_` ID.
+	Customer string `json:"customer" url:"customer"`
+	// `true` for an object on a live account, `false` on a test account.
+	Livemode bool `json:"livemode" url:"livemode"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata  map[string]string       `json:"metadata" url:"metadata"`
+	Processor *PaymentMethodProcessor `json:"processor" url:"processor"`
+	// When the object was last changed.
+	UpdatedAt time.Time `json:"updatedAt" url:"updatedAt"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *ProductSimplePricePointTiersItem) GetFlatAmount() *int {
+func (p *PaymentMethodCard) GetID() string {
+	if p == nil {
+		return ""
+	}
+	return p.ID
+}
+
+func (p *PaymentMethodCard) GetObject() PaymentMethodCardObject {
+	if p == nil {
+		return ""
+	}
+	return p.Object
+}
+
+func (p *PaymentMethodCard) GetCreatedAt() time.Time {
+	if p == nil {
+		return time.Time{}
+	}
+	return p.CreatedAt
+}
+
+func (p *PaymentMethodCard) GetArchivedAt() *time.Time {
 	if p == nil {
 		return nil
 	}
-	return p.FlatAmount
+	return p.ArchivedAt
 }
 
-func (p *ProductSimplePricePointTiersItem) GetIndex() *float64 {
+func (p *PaymentMethodCard) GetCard() *PaymentMethodCardDetails {
 	if p == nil {
 		return nil
 	}
-	return p.Index
+	return p.Card
 }
 
-func (p *ProductSimplePricePointTiersItem) GetLowerBound() int {
+func (p *PaymentMethodCard) GetCustomer() string {
+	if p == nil {
+		return ""
+	}
+	return p.Customer
+}
+
+func (p *PaymentMethodCard) GetLivemode() bool {
+	if p == nil {
+		return false
+	}
+	return p.Livemode
+}
+
+func (p *PaymentMethodCard) GetMetadata() map[string]string {
+	if p == nil {
+		return nil
+	}
+	return p.Metadata
+}
+
+func (p *PaymentMethodCard) GetProcessor() *PaymentMethodProcessor {
+	if p == nil {
+		return nil
+	}
+	return p.Processor
+}
+
+func (p *PaymentMethodCard) GetUpdatedAt() time.Time {
+	if p == nil {
+		return time.Time{}
+	}
+	return p.UpdatedAt
+}
+
+func (p *PaymentMethodCard) GetExtraProperties() map[string]interface{} {
+	return p.extraProperties
+}
+
+func (p *PaymentMethodCard) UnmarshalJSON(data []byte) error {
+	type embed PaymentMethodCard
+	var unmarshaler = struct {
+		embed
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
+	}{
+		embed: embed(*p),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*p = PaymentMethodCard(unmarshaler.embed)
+	p.CreatedAt = unmarshaler.CreatedAt.Time()
+	p.ArchivedAt = unmarshaler.ArchivedAt.TimePtr()
+	p.UpdatedAt = unmarshaler.UpdatedAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	if err != nil {
+		return err
+	}
+	p.extraProperties = extraProperties
+	p.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (p *PaymentMethodCard) MarshalJSON() ([]byte, error) {
+	type embed PaymentMethodCard
+	var marshaler = struct {
+		embed
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
+	}{
+		embed:      embed(*p),
+		CreatedAt:  internal.NewDateTime(p.CreatedAt),
+		ArchivedAt: internal.NewOptionalDateTime(p.ArchivedAt),
+		UpdatedAt:  internal.NewDateTime(p.UpdatedAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (p *PaymentMethodCard) String() string {
+	if len(p.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(p); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", p)
+}
+
+// A saved card.
+type PaymentMethodCardDetails struct {
+	// The card network. Expect new values.
+	Brand PaymentMethodCardDetailsBrand `json:"brand" url:"brand"`
+	// Expiry month, 1 to 12.
+	ExpMonth int `json:"expMonth" url:"expMonth"`
+	// Four-digit expiry year.
+	ExpYear int `json:"expYear" url:"expYear"`
+	// The last four digits of the card number.
+	Last4 string `json:"last4" url:"last4"`
+	// The wallet the card was added through, or `null` for a card entered directly. Expect new values.
+	Wallet *PaymentMethodCardDetailsWallet `json:"wallet,omitempty" url:"wallet,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (p *PaymentMethodCardDetails) GetBrand() PaymentMethodCardDetailsBrand {
+	if p == nil {
+		return ""
+	}
+	return p.Brand
+}
+
+func (p *PaymentMethodCardDetails) GetExpMonth() int {
 	if p == nil {
 		return 0
 	}
-	return p.LowerBound
+	return p.ExpMonth
 }
 
-func (p *ProductSimplePricePointTiersItem) GetNumber() *int {
+func (p *PaymentMethodCardDetails) GetExpYear() int {
+	if p == nil {
+		return 0
+	}
+	return p.ExpYear
+}
+
+func (p *PaymentMethodCardDetails) GetLast4() string {
+	if p == nil {
+		return ""
+	}
+	return p.Last4
+}
+
+func (p *PaymentMethodCardDetails) GetWallet() *PaymentMethodCardDetailsWallet {
 	if p == nil {
 		return nil
 	}
-	return p.Number
+	return p.Wallet
 }
 
-func (p *ProductSimplePricePointTiersItem) GetTierBillingType() *ProductSimplePricePointTiersItemTierBillingType {
+func (p *PaymentMethodCardDetails) GetExtraProperties() map[string]interface{} {
+	return p.extraProperties
+}
+
+func (p *PaymentMethodCardDetails) UnmarshalJSON(data []byte) error {
+	type unmarshaler PaymentMethodCardDetails
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*p = PaymentMethodCardDetails(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	if err != nil {
+		return err
+	}
+	p.extraProperties = extraProperties
+	p.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (p *PaymentMethodCardDetails) String() string {
+	if len(p.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(p); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", p)
+}
+
+// The card network. Expect new values.
+type PaymentMethodCardDetailsBrand string
+
+const (
+	PaymentMethodCardDetailsBrandAmex       PaymentMethodCardDetailsBrand = "amex"
+	PaymentMethodCardDetailsBrandDiners     PaymentMethodCardDetailsBrand = "diners"
+	PaymentMethodCardDetailsBrandDiscover   PaymentMethodCardDetailsBrand = "discover"
+	PaymentMethodCardDetailsBrandJcb        PaymentMethodCardDetailsBrand = "jcb"
+	PaymentMethodCardDetailsBrandMastercard PaymentMethodCardDetailsBrand = "mastercard"
+	PaymentMethodCardDetailsBrandUnionpay   PaymentMethodCardDetailsBrand = "unionpay"
+	PaymentMethodCardDetailsBrandVisa       PaymentMethodCardDetailsBrand = "visa"
+	PaymentMethodCardDetailsBrandUnknown    PaymentMethodCardDetailsBrand = "unknown"
+)
+
+func NewPaymentMethodCardDetailsBrandFromString(s string) (PaymentMethodCardDetailsBrand, error) {
+	switch s {
+	case "amex":
+		return PaymentMethodCardDetailsBrandAmex, nil
+	case "diners":
+		return PaymentMethodCardDetailsBrandDiners, nil
+	case "discover":
+		return PaymentMethodCardDetailsBrandDiscover, nil
+	case "jcb":
+		return PaymentMethodCardDetailsBrandJcb, nil
+	case "mastercard":
+		return PaymentMethodCardDetailsBrandMastercard, nil
+	case "unionpay":
+		return PaymentMethodCardDetailsBrandUnionpay, nil
+	case "visa":
+		return PaymentMethodCardDetailsBrandVisa, nil
+	case "unknown":
+		return PaymentMethodCardDetailsBrandUnknown, nil
+	}
+	var t PaymentMethodCardDetailsBrand
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentMethodCardDetailsBrand) Ptr() *PaymentMethodCardDetailsBrand {
+	return &p
+}
+
+// The wallet the card was added through, or `null` for a card entered directly. Expect new values.
+type PaymentMethodCardDetailsWallet string
+
+const (
+	PaymentMethodCardDetailsWalletApplePay  PaymentMethodCardDetailsWallet = "applePay"
+	PaymentMethodCardDetailsWalletGooglePay PaymentMethodCardDetailsWallet = "googlePay"
+	PaymentMethodCardDetailsWalletLink      PaymentMethodCardDetailsWallet = "link"
+)
+
+func NewPaymentMethodCardDetailsWalletFromString(s string) (PaymentMethodCardDetailsWallet, error) {
+	switch s {
+	case "applePay":
+		return PaymentMethodCardDetailsWalletApplePay, nil
+	case "googlePay":
+		return PaymentMethodCardDetailsWalletGooglePay, nil
+	case "link":
+		return PaymentMethodCardDetailsWalletLink, nil
+	}
+	var t PaymentMethodCardDetailsWallet
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentMethodCardDetailsWallet) Ptr() *PaymentMethodCardDetailsWallet {
+	return &p
+}
+
+// The type of object. Always `paymentMethod`.
+type PaymentMethodCardObject string
+
+const (
+	PaymentMethodCardObjectPaymentMethod PaymentMethodCardObject = "paymentMethod"
+)
+
+func NewPaymentMethodCardObjectFromString(s string) (PaymentMethodCardObject, error) {
+	switch s {
+	case "paymentMethod":
+		return PaymentMethodCardObjectPaymentMethod, nil
+	}
+	var t PaymentMethodCardObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentMethodCardObject) Ptr() *PaymentMethodCardObject {
+	return &p
+}
+
+// Where the payment method lives at the processor.
+type PaymentMethodProcessor struct {
+	// The processor's own ID for the payment method, for reconciliation. `null` for a bank transfer account, which has none.
+	ID *string `json:"id,omitempty" url:"id,omitempty"`
+	// The payment processor holding the payment method. Expect new values as processors are added.
+	Type PaymentMethodProcessorType `json:"type" url:"type"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (p *PaymentMethodProcessor) GetID() *string {
 	if p == nil {
 		return nil
 	}
-	return p.TierBillingType
+	return p.ID
 }
 
-func (p *ProductSimplePricePointTiersItem) GetUnitAmount() *int {
+func (p *PaymentMethodProcessor) GetType() PaymentMethodProcessorType {
+	if p == nil {
+		return ""
+	}
+	return p.Type
+}
+
+func (p *PaymentMethodProcessor) GetExtraProperties() map[string]interface{} {
+	return p.extraProperties
+}
+
+func (p *PaymentMethodProcessor) UnmarshalJSON(data []byte) error {
+	type unmarshaler PaymentMethodProcessor
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*p = PaymentMethodProcessor(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	if err != nil {
+		return err
+	}
+	p.extraProperties = extraProperties
+	p.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (p *PaymentMethodProcessor) String() string {
+	if len(p.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(p); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", p)
+}
+
+// The payment processor holding the payment method. Expect new values as processors are added.
+type PaymentMethodProcessorType string
+
+const (
+	PaymentMethodProcessorTypeStripe PaymentMethodProcessorType = "stripe"
+)
+
+func NewPaymentMethodProcessorTypeFromString(s string) (PaymentMethodProcessorType, error) {
+	switch s {
+	case "stripe":
+		return PaymentMethodProcessorTypeStripe, nil
+	}
+	var t PaymentMethodProcessorType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentMethodProcessorType) Ptr() *PaymentMethodProcessorType {
+	return &p
+}
+
+type PaymentMethodUsBankAccount struct {
+	// The payment method's ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `paymentMethod`.
+	Object PaymentMethodUsBankAccountObject `json:"object" url:"object"`
+	// When the object was created.
+	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
+	// When the payment method was withdrawn, or `null`. An archived card is detached at the processor; an archived bank transfer account leaves invoices but still receives transfers.
+	ArchivedAt *time.Time `json:"archivedAt,omitempty" url:"archivedAt,omitempty"`
+	// The customer this payment method pays for, always as its `cus_` ID.
+	Customer string `json:"customer" url:"customer"`
+	// `true` for an object on a live account, `false` on a test account.
+	Livemode bool `json:"livemode" url:"livemode"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata  map[string]string       `json:"metadata" url:"metadata"`
+	Processor *PaymentMethodProcessor `json:"processor" url:"processor"`
+	// When the object was last changed.
+	UpdatedAt     time.Time                          `json:"updatedAt" url:"updatedAt"`
+	UsBankAccount *PaymentMethodUsBankAccountDetails `json:"usBankAccount" url:"usBankAccount"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (p *PaymentMethodUsBankAccount) GetID() string {
+	if p == nil {
+		return ""
+	}
+	return p.ID
+}
+
+func (p *PaymentMethodUsBankAccount) GetObject() PaymentMethodUsBankAccountObject {
+	if p == nil {
+		return ""
+	}
+	return p.Object
+}
+
+func (p *PaymentMethodUsBankAccount) GetCreatedAt() time.Time {
+	if p == nil {
+		return time.Time{}
+	}
+	return p.CreatedAt
+}
+
+func (p *PaymentMethodUsBankAccount) GetArchivedAt() *time.Time {
 	if p == nil {
 		return nil
+	}
+	return p.ArchivedAt
+}
+
+func (p *PaymentMethodUsBankAccount) GetCustomer() string {
+	if p == nil {
+		return ""
+	}
+	return p.Customer
+}
+
+func (p *PaymentMethodUsBankAccount) GetLivemode() bool {
+	if p == nil {
+		return false
+	}
+	return p.Livemode
+}
+
+func (p *PaymentMethodUsBankAccount) GetMetadata() map[string]string {
+	if p == nil {
+		return nil
+	}
+	return p.Metadata
+}
+
+func (p *PaymentMethodUsBankAccount) GetProcessor() *PaymentMethodProcessor {
+	if p == nil {
+		return nil
+	}
+	return p.Processor
+}
+
+func (p *PaymentMethodUsBankAccount) GetUpdatedAt() time.Time {
+	if p == nil {
+		return time.Time{}
+	}
+	return p.UpdatedAt
+}
+
+func (p *PaymentMethodUsBankAccount) GetUsBankAccount() *PaymentMethodUsBankAccountDetails {
+	if p == nil {
+		return nil
+	}
+	return p.UsBankAccount
+}
+
+func (p *PaymentMethodUsBankAccount) GetExtraProperties() map[string]interface{} {
+	return p.extraProperties
+}
+
+func (p *PaymentMethodUsBankAccount) UnmarshalJSON(data []byte) error {
+	type embed PaymentMethodUsBankAccount
+	var unmarshaler = struct {
+		embed
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
+	}{
+		embed: embed(*p),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*p = PaymentMethodUsBankAccount(unmarshaler.embed)
+	p.CreatedAt = unmarshaler.CreatedAt.Time()
+	p.ArchivedAt = unmarshaler.ArchivedAt.TimePtr()
+	p.UpdatedAt = unmarshaler.UpdatedAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	if err != nil {
+		return err
+	}
+	p.extraProperties = extraProperties
+	p.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (p *PaymentMethodUsBankAccount) MarshalJSON() ([]byte, error) {
+	type embed PaymentMethodUsBankAccount
+	var marshaler = struct {
+		embed
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
+	}{
+		embed:      embed(*p),
+		CreatedAt:  internal.NewDateTime(p.CreatedAt),
+		ArchivedAt: internal.NewOptionalDateTime(p.ArchivedAt),
+		UpdatedAt:  internal.NewDateTime(p.UpdatedAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (p *PaymentMethodUsBankAccount) String() string {
+	if len(p.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(p); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", p)
+}
+
+// A US bank account Paid debits by ACH, under the mandate the buyer agreed to when it was saved. A debit settles in about four business days.
+type PaymentMethodUsBankAccountDetails struct {
+	// Whether a person or a business holds the account.
+	AccountHolderType *PaymentMethodUsBankAccountDetailsAccountHolderType `json:"accountHolderType,omitempty" url:"accountHolderType,omitempty"`
+	// Checking or savings, when the bank reports it.
+	AccountType *PaymentMethodUsBankAccountDetailsAccountType `json:"accountType,omitempty" url:"accountType,omitempty"`
+	// The bank holding the account, as the processor reports it.
+	BankName *string `json:"bankName,omitempty" url:"bankName,omitempty"`
+	// The account number's last four digits.
+	Last4 string `json:"last4" url:"last4"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (p *PaymentMethodUsBankAccountDetails) GetAccountHolderType() *PaymentMethodUsBankAccountDetailsAccountHolderType {
+	if p == nil {
+		return nil
+	}
+	return p.AccountHolderType
+}
+
+func (p *PaymentMethodUsBankAccountDetails) GetAccountType() *PaymentMethodUsBankAccountDetailsAccountType {
+	if p == nil {
+		return nil
+	}
+	return p.AccountType
+}
+
+func (p *PaymentMethodUsBankAccountDetails) GetBankName() *string {
+	if p == nil {
+		return nil
+	}
+	return p.BankName
+}
+
+func (p *PaymentMethodUsBankAccountDetails) GetLast4() string {
+	if p == nil {
+		return ""
+	}
+	return p.Last4
+}
+
+func (p *PaymentMethodUsBankAccountDetails) GetExtraProperties() map[string]interface{} {
+	return p.extraProperties
+}
+
+func (p *PaymentMethodUsBankAccountDetails) UnmarshalJSON(data []byte) error {
+	type unmarshaler PaymentMethodUsBankAccountDetails
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*p = PaymentMethodUsBankAccountDetails(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	if err != nil {
+		return err
+	}
+	p.extraProperties = extraProperties
+	p.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (p *PaymentMethodUsBankAccountDetails) String() string {
+	if len(p.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(p); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", p)
+}
+
+// Whether a person or a business holds the account.
+type PaymentMethodUsBankAccountDetailsAccountHolderType string
+
+const (
+	PaymentMethodUsBankAccountDetailsAccountHolderTypeIndividual PaymentMethodUsBankAccountDetailsAccountHolderType = "individual"
+	PaymentMethodUsBankAccountDetailsAccountHolderTypeCompany    PaymentMethodUsBankAccountDetailsAccountHolderType = "company"
+)
+
+func NewPaymentMethodUsBankAccountDetailsAccountHolderTypeFromString(s string) (PaymentMethodUsBankAccountDetailsAccountHolderType, error) {
+	switch s {
+	case "individual":
+		return PaymentMethodUsBankAccountDetailsAccountHolderTypeIndividual, nil
+	case "company":
+		return PaymentMethodUsBankAccountDetailsAccountHolderTypeCompany, nil
+	}
+	var t PaymentMethodUsBankAccountDetailsAccountHolderType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentMethodUsBankAccountDetailsAccountHolderType) Ptr() *PaymentMethodUsBankAccountDetailsAccountHolderType {
+	return &p
+}
+
+// Checking or savings, when the bank reports it.
+type PaymentMethodUsBankAccountDetailsAccountType string
+
+const (
+	PaymentMethodUsBankAccountDetailsAccountTypeChecking PaymentMethodUsBankAccountDetailsAccountType = "checking"
+	PaymentMethodUsBankAccountDetailsAccountTypeSavings  PaymentMethodUsBankAccountDetailsAccountType = "savings"
+)
+
+func NewPaymentMethodUsBankAccountDetailsAccountTypeFromString(s string) (PaymentMethodUsBankAccountDetailsAccountType, error) {
+	switch s {
+	case "checking":
+		return PaymentMethodUsBankAccountDetailsAccountTypeChecking, nil
+	case "savings":
+		return PaymentMethodUsBankAccountDetailsAccountTypeSavings, nil
+	}
+	var t PaymentMethodUsBankAccountDetailsAccountType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentMethodUsBankAccountDetailsAccountType) Ptr() *PaymentMethodUsBankAccountDetailsAccountType {
+	return &p
+}
+
+// The type of object. Always `paymentMethod`.
+type PaymentMethodUsBankAccountObject string
+
+const (
+	PaymentMethodUsBankAccountObjectPaymentMethod PaymentMethodUsBankAccountObject = "paymentMethod"
+)
+
+func NewPaymentMethodUsBankAccountObjectFromString(s string) (PaymentMethodUsBankAccountObject, error) {
+	switch s {
+	case "paymentMethod":
+		return PaymentMethodUsBankAccountObjectPaymentMethod, nil
+	}
+	var t PaymentMethodUsBankAccountObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentMethodUsBankAccountObject) Ptr() *PaymentMethodUsBankAccountObject {
+	return &p
+}
+
+// The type of object. Always `payment`.
+type PaymentObject string
+
+const (
+	PaymentObjectPayment PaymentObject = "payment"
+)
+
+func NewPaymentObjectFromString(s string) (PaymentObject, error) {
+	switch s {
+	case "payment":
+		return PaymentObjectPayment, nil
+	}
+	var t PaymentObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentObject) Ptr() *PaymentObject {
+	return &p
+}
+
+// How the money moved, in the same values as a payment method's `type` (`card`, `bankTransfer`; an ACH credit and a wire are both `bankTransfer`), plus `check`, `cash` and `other`, which only recorded payments have. Expect new values.
+type PaymentPaymentMethodType string
+
+const (
+	PaymentPaymentMethodTypeCard         PaymentPaymentMethodType = "card"
+	PaymentPaymentMethodTypeBankTransfer PaymentPaymentMethodType = "bankTransfer"
+	PaymentPaymentMethodTypeCheck        PaymentPaymentMethodType = "check"
+	PaymentPaymentMethodTypeCash         PaymentPaymentMethodType = "cash"
+	PaymentPaymentMethodTypeOther        PaymentPaymentMethodType = "other"
+)
+
+func NewPaymentPaymentMethodTypeFromString(s string) (PaymentPaymentMethodType, error) {
+	switch s {
+	case "card":
+		return PaymentPaymentMethodTypeCard, nil
+	case "bankTransfer":
+		return PaymentPaymentMethodTypeBankTransfer, nil
+	case "check":
+		return PaymentPaymentMethodTypeCheck, nil
+	case "cash":
+		return PaymentPaymentMethodTypeCash, nil
+	case "other":
+		return PaymentPaymentMethodTypeOther, nil
+	}
+	var t PaymentPaymentMethodType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentPaymentMethodType) Ptr() *PaymentPaymentMethodType {
+	return &p
+}
+
+// The charge or transfer at Paid's processor. `null` on a payment you recorded, which is the only kind `void` accepts.
+type PaymentProcessor struct {
+	// The processor's ID for the charge or transfer, for reconciliation: a PaymentIntent (`pi_…`) or a cash balance transaction (`ccsbtxn_…`).
+	ID string `json:"id" url:"id"`
+	// The payment processor holding the payment method. Expect new values as processors are added.
+	Type PaymentProcessorType `json:"type" url:"type"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (p *PaymentProcessor) GetID() string {
+	if p == nil {
+		return ""
+	}
+	return p.ID
+}
+
+func (p *PaymentProcessor) GetType() PaymentProcessorType {
+	if p == nil {
+		return ""
+	}
+	return p.Type
+}
+
+func (p *PaymentProcessor) GetExtraProperties() map[string]interface{} {
+	return p.extraProperties
+}
+
+func (p *PaymentProcessor) UnmarshalJSON(data []byte) error {
+	type unmarshaler PaymentProcessor
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*p = PaymentProcessor(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	if err != nil {
+		return err
+	}
+	p.extraProperties = extraProperties
+	p.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (p *PaymentProcessor) String() string {
+	if len(p.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(p); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", p)
+}
+
+// The payment processor holding the payment method. Expect new values as processors are added.
+type PaymentProcessorType string
+
+const (
+	PaymentProcessorTypeStripe PaymentProcessorType = "stripe"
+)
+
+func NewPaymentProcessorTypeFromString(s string) (PaymentProcessorType, error) {
+	switch s {
+	case "stripe":
+		return PaymentProcessorTypeStripe, nil
+	}
+	var t PaymentProcessorType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentProcessorType) Ptr() *PaymentProcessorType {
+	return &p
+}
+
+// `processing` while the processor works on a charge, `requiresAction` while the buyer owes a 3-D Secure step, `succeeded` once the money is in, `failed` when a charge didn't go through, `voided` once a recorded payment is voided. `failed` and `voided` are final. Expect new values.
+type PaymentStatus string
+
+const (
+	PaymentStatusProcessing     PaymentStatus = "processing"
+	PaymentStatusRequiresAction PaymentStatus = "requiresAction"
+	PaymentStatusSucceeded      PaymentStatus = "succeeded"
+	PaymentStatusFailed         PaymentStatus = "failed"
+	PaymentStatusVoided         PaymentStatus = "voided"
+)
+
+func NewPaymentStatusFromString(s string) (PaymentStatus, error) {
+	switch s {
+	case "processing":
+		return PaymentStatusProcessing, nil
+	case "requiresAction":
+		return PaymentStatusRequiresAction, nil
+	case "succeeded":
+		return PaymentStatusSucceeded, nil
+	case "failed":
+		return PaymentStatusFailed, nil
+	case "voided":
+		return PaymentStatusVoided, nil
+	}
+	var t PaymentStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentStatus) Ptr() *PaymentStatus {
+	return &p
+}
+
+// PerUnitPricing.
+type PerUnitPricing struct {
+	// The price for every `per` units, as a decimal string. In a `currency` it is in the currency's smallest unit (cents for USD): `"375"` is $3.75; a usage price can go below a cent, up to 15 decimal places, such as `"0.04"` with `per` of `"1"` for $0.0004 per token, and recurring, one-time and seat prices take whole numbers only (whole cents in USD). In a `creditCurrency` it is in credits: `"2"` is 2 credits. See [Sub-cent pricing](https://docs.paid.ai/documentation/billing/sub-cent-pricing).
+	UnitAmount string `json:"unitAmount" url:"unitAmount"`
+	// Units priced by unitAmount. Values above 1 are only for usage pricing; recurring, one-time and seat prices require 1.
+	Per *string `json:"per,omitempty" url:"per,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (p *PerUnitPricing) GetUnitAmount() string {
+	if p == nil {
+		return ""
 	}
 	return p.UnitAmount
 }
 
-func (p *ProductSimplePricePointTiersItem) GetUpperBound() *int {
+func (p *PerUnitPricing) GetPer() *string {
 	if p == nil {
 		return nil
 	}
-	return p.UpperBound
+	return p.Per
 }
 
-func (p *ProductSimplePricePointTiersItem) GetExtraProperties() map[string]interface{} {
+func (p *PerUnitPricing) GetExtraProperties() map[string]interface{} {
 	return p.extraProperties
 }
 
-func (p *ProductSimplePricePointTiersItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductSimplePricePointTiersItem
+func (p *PerUnitPricing) UnmarshalJSON(data []byte) error {
+	type unmarshaler PerUnitPricing
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = ProductSimplePricePointTiersItem(value)
+	*p = PerUnitPricing(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -4186,7 +6171,7 @@ func (p *ProductSimplePricePointTiersItem) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (p *ProductSimplePricePointTiersItem) String() string {
+func (p *PerUnitPricing) String() string {
 	if len(p.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
 			return value
@@ -4198,2697 +6183,173 @@ func (p *ProductSimplePricePointTiersItem) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-type ProductSimplePricePointTiersItemTierBillingType string
-
-const (
-	ProductSimplePricePointTiersItemTierBillingTypeFlat    ProductSimplePricePointTiersItemTierBillingType = "flat"
-	ProductSimplePricePointTiersItemTierBillingTypePerUnit ProductSimplePricePointTiersItemTierBillingType = "perUnit"
-)
-
-func NewProductSimplePricePointTiersItemTierBillingTypeFromString(s string) (ProductSimplePricePointTiersItemTierBillingType, error) {
-	switch s {
-	case "flat":
-		return ProductSimplePricePointTiersItemTierBillingTypeFlat, nil
-	case "perUnit":
-		return ProductSimplePricePointTiersItemTierBillingTypePerUnit, nil
-	}
-	var t ProductSimplePricePointTiersItemTierBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductSimplePricePointTiersItemTierBillingType) Ptr() *ProductSimplePricePointTiersItemTierBillingType {
-	return &p
-}
-
-type ProductTieredPricePoint struct {
-	Currency         string                              `json:"currency" url:"currency"`
-	UnitPrice        int                                 `json:"unitPrice" url:"unitPrice"`
-	Tiers            []*ProductTieredPricePointTiersItem `json:"tiers" url:"tiers"`
-	MinQuantity      *int                                `json:"minQuantity,omitempty" url:"minQuantity,omitempty"`
-	MaxQuantity      *int                                `json:"maxQuantity,omitempty" url:"maxQuantity,omitempty"`
-	IncludedQuantity *int                                `json:"includedQuantity,omitempty" url:"includedQuantity,omitempty"`
+// PriceTier.
+type PriceTier struct {
+	// The tier's price per unit, as a decimal string. In a `currency` it is in the currency's smallest unit (cents for USD): `"12"` is $0.12 and `"0.04"` is $0.0004; a usage price's tiers can go below a cent, up to 15 decimal places, and recurring, one-time and seat prices take whole numbers only (whole cents in USD). In a `creditCurrency` it is in credits: `"2"` is 2 credits. See [Sub-cent pricing](https://docs.paid.ai/documentation/billing/sub-cent-pricing).
+	UnitAmount string `json:"unitAmount" url:"unitAmount"`
+	// A non-negative exact decimal string, up to 15 fractional places.
+	UpTo *string `json:"upTo,omitempty" url:"upTo,omitempty"`
+	// A fixed amount for the tier, charged once rather than per unit, as a whole number: in a graduated price when the quantity reaches the tier, in a volume price only when the quantity ends in this tier. In a `currency` it is in the currency's smallest unit (cents for USD): `500` is $5.00. In a `creditCurrency` it is in whole credits: `500` is 500 credits.
+	FlatAmount *int `json:"flatAmount,omitempty" url:"flatAmount,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *ProductTieredPricePoint) GetCurrency() string {
+func (p *PriceTier) GetUnitAmount() string {
 	if p == nil {
 		return ""
-	}
-	return p.Currency
-}
-
-func (p *ProductTieredPricePoint) GetUnitPrice() int {
-	if p == nil {
-		return 0
-	}
-	return p.UnitPrice
-}
-
-func (p *ProductTieredPricePoint) GetTiers() []*ProductTieredPricePointTiersItem {
-	if p == nil {
-		return nil
-	}
-	return p.Tiers
-}
-
-func (p *ProductTieredPricePoint) GetMinQuantity() *int {
-	if p == nil {
-		return nil
-	}
-	return p.MinQuantity
-}
-
-func (p *ProductTieredPricePoint) GetMaxQuantity() *int {
-	if p == nil {
-		return nil
-	}
-	return p.MaxQuantity
-}
-
-func (p *ProductTieredPricePoint) GetIncludedQuantity() *int {
-	if p == nil {
-		return nil
-	}
-	return p.IncludedQuantity
-}
-
-func (p *ProductTieredPricePoint) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductTieredPricePoint) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductTieredPricePoint
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductTieredPricePoint(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductTieredPricePoint) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductTieredPricePointTiersItem struct {
-	FlatAmount      *int                                             `json:"flatAmount,omitempty" url:"flatAmount,omitempty"`
-	Index           *float64                                         `json:"index,omitempty" url:"index,omitempty"`
-	LowerBound      int                                              `json:"lowerBound" url:"lowerBound"`
-	Number          *int                                             `json:"number,omitempty" url:"number,omitempty"`
-	TierBillingType *ProductTieredPricePointTiersItemTierBillingType `json:"tierBillingType,omitempty" url:"tierBillingType,omitempty"`
-	UnitAmount      *int                                             `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
-	UpperBound      *int                                             `json:"upperBound,omitempty" url:"upperBound,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductTieredPricePointTiersItem) GetFlatAmount() *int {
-	if p == nil {
-		return nil
-	}
-	return p.FlatAmount
-}
-
-func (p *ProductTieredPricePointTiersItem) GetIndex() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.Index
-}
-
-func (p *ProductTieredPricePointTiersItem) GetLowerBound() int {
-	if p == nil {
-		return 0
-	}
-	return p.LowerBound
-}
-
-func (p *ProductTieredPricePointTiersItem) GetNumber() *int {
-	if p == nil {
-		return nil
-	}
-	return p.Number
-}
-
-func (p *ProductTieredPricePointTiersItem) GetTierBillingType() *ProductTieredPricePointTiersItemTierBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.TierBillingType
-}
-
-func (p *ProductTieredPricePointTiersItem) GetUnitAmount() *int {
-	if p == nil {
-		return nil
 	}
 	return p.UnitAmount
 }
 
-func (p *ProductTieredPricePointTiersItem) GetUpperBound() *int {
-	if p == nil {
-		return nil
-	}
-	return p.UpperBound
-}
-
-func (p *ProductTieredPricePointTiersItem) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductTieredPricePointTiersItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductTieredPricePointTiersItem
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductTieredPricePointTiersItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductTieredPricePointTiersItem) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductTieredPricePointTiersItemTierBillingType string
-
-const (
-	ProductTieredPricePointTiersItemTierBillingTypeFlat    ProductTieredPricePointTiersItemTierBillingType = "flat"
-	ProductTieredPricePointTiersItemTierBillingTypePerUnit ProductTieredPricePointTiersItemTierBillingType = "perUnit"
-)
-
-func NewProductTieredPricePointTiersItemTierBillingTypeFromString(s string) (ProductTieredPricePointTiersItemTierBillingType, error) {
-	switch s {
-	case "flat":
-		return ProductTieredPricePointTiersItemTierBillingTypeFlat, nil
-	case "perUnit":
-		return ProductTieredPricePointTiersItemTierBillingTypePerUnit, nil
-	}
-	var t ProductTieredPricePointTiersItemTierBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductTieredPricePointTiersItemTierBillingType) Ptr() *ProductTieredPricePointTiersItemTierBillingType {
-	return &p
-}
-
-type ProductUsageBracketedPrepaidCreditsInput struct {
-	EventName         string                                              `json:"eventName" url:"eventName"`
-	SignalType        *ProductUsageBracketedPrepaidCreditsInputSignalType `json:"signalType,omitempty" url:"signalType,omitempty"`
-	CreditsCurrencyID *string                                             `json:"creditsCurrencyId,omitempty" url:"creditsCurrencyId,omitempty"`
-	UnitValue         *float64                                            `json:"unitValue,omitempty" url:"unitValue,omitempty"`
-	OverageUnitPrice  *int                                                `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
-	// Overage price per credit in the currency's minor units (40 is $0.40 for USD, ¥40 for JPY, 0.040 KWD for KWD), keyed by uppercase ISO 4217 currency code. On an invoice, an entry for the invoice currency on any of the order's pricing or credit benefits beats every overageUnitPrice; overageUnitPrice applies only when no holder has an entry for that currency. Writes keep the two consistent for the primary currency (the organization's default when the product is priced in it, else the product's only pricing currency; an order line's own currency): a map entry for it sets overageUnitPrice, winning when a write sends both, and an overageUnitPrice sent without the map updates an existing entry for it. A write that sends only overageUnitPrice never creates a map.
-	OverageUnitPrices map[string]*int `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
-	// Credit amount, exact to at most 6 decimal places.
-	CreditRolloverAmount         *float64                                                          `json:"creditRolloverAmount,omitempty" url:"creditRolloverAmount,omitempty"`
-	PricingInput                 *ProductUsageBracketedPrepaidCreditsInputPricingInput             `json:"pricingInput" url:"pricingInput"`
-	CreditUnitBrackets           []*ProductUsageBracketedPrepaidCreditsInputCreditUnitBracketsItem `json:"creditUnitBrackets" url:"creditUnitBrackets"`
-	BillingFrequency             *ProductUsageBracketedPrepaidCreditsInputBillingFrequency         `json:"billingFrequency,omitempty" url:"billingFrequency,omitempty"`
-	BillingFrequencyCustomMonths *int                                                              `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-	BillingType *ProductUsageBracketedPrepaidCreditsInputBillingType `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints []*ProductSimplePricePoint                           `json:"pricePoints,omitempty" url:"pricePoints,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetEventName() string {
-	if p == nil {
-		return ""
-	}
-	return p.EventName
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetSignalType() *ProductUsageBracketedPrepaidCreditsInputSignalType {
-	if p == nil {
-		return nil
-	}
-	return p.SignalType
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetCreditsCurrencyID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.CreditsCurrencyID
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetUnitValue() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.UnitValue
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetOverageUnitPrice() *int {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrice
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetOverageUnitPrices() map[string]*int {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrices
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetCreditRolloverAmount() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.CreditRolloverAmount
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetPricingInput() *ProductUsageBracketedPrepaidCreditsInputPricingInput {
-	if p == nil {
-		return nil
-	}
-	return p.PricingInput
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetCreditUnitBrackets() []*ProductUsageBracketedPrepaidCreditsInputCreditUnitBracketsItem {
-	if p == nil {
-		return nil
-	}
-	return p.CreditUnitBrackets
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetBillingFrequency() *ProductUsageBracketedPrepaidCreditsInputBillingFrequency {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetBillingType() *ProductUsageBracketedPrepaidCreditsInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetPricePoints() []*ProductSimplePricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductUsageBracketedPrepaidCreditsInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductUsageBracketedPrepaidCreditsInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductUsageBracketedPrepaidCreditsInputBillingFrequency string
-
-const (
-	ProductUsageBracketedPrepaidCreditsInputBillingFrequencyMonthly      ProductUsageBracketedPrepaidCreditsInputBillingFrequency = "Monthly"
-	ProductUsageBracketedPrepaidCreditsInputBillingFrequencyQuarterly    ProductUsageBracketedPrepaidCreditsInputBillingFrequency = "Quarterly"
-	ProductUsageBracketedPrepaidCreditsInputBillingFrequencySemiAnnually ProductUsageBracketedPrepaidCreditsInputBillingFrequency = "Semi-Annually"
-	ProductUsageBracketedPrepaidCreditsInputBillingFrequencyAnnual       ProductUsageBracketedPrepaidCreditsInputBillingFrequency = "Annual"
-	ProductUsageBracketedPrepaidCreditsInputBillingFrequencyCustom       ProductUsageBracketedPrepaidCreditsInputBillingFrequency = "Custom"
-)
-
-func NewProductUsageBracketedPrepaidCreditsInputBillingFrequencyFromString(s string) (ProductUsageBracketedPrepaidCreditsInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductUsageBracketedPrepaidCreditsInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductUsageBracketedPrepaidCreditsInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductUsageBracketedPrepaidCreditsInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductUsageBracketedPrepaidCreditsInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductUsageBracketedPrepaidCreditsInputBillingFrequencyCustom, nil
-	}
-	var t ProductUsageBracketedPrepaidCreditsInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageBracketedPrepaidCreditsInputBillingFrequency) Ptr() *ProductUsageBracketedPrepaidCreditsInputBillingFrequency {
-	return &p
-}
-
-// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-type ProductUsageBracketedPrepaidCreditsInputBillingType string
-
-const (
-	ProductUsageBracketedPrepaidCreditsInputBillingTypeAdvance ProductUsageBracketedPrepaidCreditsInputBillingType = "Advance"
-	ProductUsageBracketedPrepaidCreditsInputBillingTypeArrears ProductUsageBracketedPrepaidCreditsInputBillingType = "Arrears"
-)
-
-func NewProductUsageBracketedPrepaidCreditsInputBillingTypeFromString(s string) (ProductUsageBracketedPrepaidCreditsInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductUsageBracketedPrepaidCreditsInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductUsageBracketedPrepaidCreditsInputBillingTypeArrears, nil
-	}
-	var t ProductUsageBracketedPrepaidCreditsInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageBracketedPrepaidCreditsInputBillingType) Ptr() *ProductUsageBracketedPrepaidCreditsInputBillingType {
-	return &p
-}
-
-type ProductUsageBracketedPrepaidCreditsInputCreditUnitBracketsItem struct {
-	UpTo *int `json:"upTo,omitempty" url:"upTo,omitempty"`
-	// Credit amount, exact to at most 6 decimal places.
-	CreditUnits float64 `json:"creditUnits" url:"creditUnits"`
-	// Credits burned per unit in this band (graduated), instead of the flat creditUnits per signal. Brackets must be all flat or all graduated. Requires the graduated-credit-brackets flag.
-	CreditUnitsPerUnit *float64 `json:"creditUnitsPerUnit,omitempty" url:"creditUnitsPerUnit,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInputCreditUnitBracketsItem) GetUpTo() *int {
+func (p *PriceTier) GetUpTo() *string {
 	if p == nil {
 		return nil
 	}
 	return p.UpTo
 }
 
-func (p *ProductUsageBracketedPrepaidCreditsInputCreditUnitBracketsItem) GetCreditUnits() float64 {
+func (p *PriceTier) GetFlatAmount() *int {
 	if p == nil {
+		return nil
+	}
+	return p.FlatAmount
+}
+
+func (p *PriceTier) GetExtraProperties() map[string]interface{} {
+	return p.extraProperties
+}
+
+func (p *PriceTier) UnmarshalJSON(data []byte) error {
+	type unmarshaler PriceTier
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*p = PriceTier(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	if err != nil {
+		return err
+	}
+	p.extraProperties = extraProperties
+	p.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (p *PriceTier) String() string {
+	if len(p.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(p); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", p)
+}
+
+// Makes an earlier revision of a draft the latest one.
+type RestoreChangeRequest struct {
+	// An earlier revision of this draft. Its content becomes a new, latest revision, so restoring is undone by restoring again.
+	Revision int `json:"revision" url:"revision"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (r *RestoreChangeRequest) GetRevision() int {
+	if r == nil {
 		return 0
 	}
-	return p.CreditUnits
+	return r.Revision
 }
 
-func (p *ProductUsageBracketedPrepaidCreditsInputCreditUnitBracketsItem) GetCreditUnitsPerUnit() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.CreditUnitsPerUnit
+func (r *RestoreChangeRequest) GetExtraProperties() map[string]interface{} {
+	return r.extraProperties
 }
 
-func (p *ProductUsageBracketedPrepaidCreditsInputCreditUnitBracketsItem) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInputCreditUnitBracketsItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductUsageBracketedPrepaidCreditsInputCreditUnitBracketsItem
+func (r *RestoreChangeRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler RestoreChangeRequest
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = ProductUsageBracketedPrepaidCreditsInputCreditUnitBracketsItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	*r = RestoreChangeRequest(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *r)
 	if err != nil {
 		return err
 	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
+	r.extraProperties = extraProperties
+	r.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (p *ProductUsageBracketedPrepaidCreditsInputCreditUnitBracketsItem) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+func (r *RestoreChangeRequest) String() string {
+	if len(r.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(r.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(p); err == nil {
+	if value, err := internal.StringifyJSON(r); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", p)
+	return fmt.Sprintf("%#v", r)
 }
 
-type ProductUsageBracketedPrepaidCreditsInputPricingInput struct {
-	Kind ProductUsageBracketedPrepaidCreditsInputPricingInputKind `json:"kind" url:"kind"`
-	// Key in the signal's data payload that supplies the bracket-matching quantity — for a signal with data {"rooms": 3}, use rooms. Dots address nested fields, for example dimensions.pages. Defaults to the top-level quantity field.
-	Path *string `json:"path,omitempty" url:"path,omitempty"`
+// TieredPricing.
+type TieredPricing struct {
+	// Increasing bounds, ending with an open tier.
+	Tiers []*PriceTier `json:"tiers" url:"tiers"`
+	// Units priced by each tier rate. Values above 1 are only for usage pricing; recurring, one-time and seat prices require 1.
+	Per *string `json:"per,omitempty" url:"per,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *ProductUsageBracketedPrepaidCreditsInputPricingInput) GetKind() ProductUsageBracketedPrepaidCreditsInputPricingInputKind {
-	if p == nil {
-		return ""
-	}
-	return p.Kind
-}
-
-func (p *ProductUsageBracketedPrepaidCreditsInputPricingInput) GetPath() *string {
-	if p == nil {
+func (t *TieredPricing) GetTiers() []*PriceTier {
+	if t == nil {
 		return nil
 	}
-	return p.Path
+	return t.Tiers
 }
 
-func (p *ProductUsageBracketedPrepaidCreditsInputPricingInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
+func (t *TieredPricing) GetPer() *string {
+	if t == nil {
+		return nil
+	}
+	return t.Per
 }
 
-func (p *ProductUsageBracketedPrepaidCreditsInputPricingInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductUsageBracketedPrepaidCreditsInputPricingInput
+func (t *TieredPricing) GetExtraProperties() map[string]interface{} {
+	return t.extraProperties
+}
+
+func (t *TieredPricing) UnmarshalJSON(data []byte) error {
+	type unmarshaler TieredPricing
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = ProductUsageBracketedPrepaidCreditsInputPricingInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	*t = TieredPricing(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *t)
 	if err != nil {
 		return err
 	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
+	t.extraProperties = extraProperties
+	t.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (p *ProductUsageBracketedPrepaidCreditsInputPricingInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+func (t *TieredPricing) String() string {
+	if len(t.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(t.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(p); err == nil {
+	if value, err := internal.StringifyJSON(t); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductUsageBracketedPrepaidCreditsInputPricingInputKind string
-
-const (
-	ProductUsageBracketedPrepaidCreditsInputPricingInputKindSignalQuantity ProductUsageBracketedPrepaidCreditsInputPricingInputKind = "signalQuantity"
-)
-
-func NewProductUsageBracketedPrepaidCreditsInputPricingInputKindFromString(s string) (ProductUsageBracketedPrepaidCreditsInputPricingInputKind, error) {
-	switch s {
-	case "signalQuantity":
-		return ProductUsageBracketedPrepaidCreditsInputPricingInputKindSignalQuantity, nil
-	}
-	var t ProductUsageBracketedPrepaidCreditsInputPricingInputKind
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageBracketedPrepaidCreditsInputPricingInputKind) Ptr() *ProductUsageBracketedPrepaidCreditsInputPricingInputKind {
-	return &p
-}
-
-type ProductUsageBracketedPrepaidCreditsInputSignalType string
-
-const (
-	ProductUsageBracketedPrepaidCreditsInputSignalTypeActivity ProductUsageBracketedPrepaidCreditsInputSignalType = "activity"
-	ProductUsageBracketedPrepaidCreditsInputSignalTypeOutcome  ProductUsageBracketedPrepaidCreditsInputSignalType = "outcome"
-)
-
-func NewProductUsageBracketedPrepaidCreditsInputSignalTypeFromString(s string) (ProductUsageBracketedPrepaidCreditsInputSignalType, error) {
-	switch s {
-	case "activity":
-		return ProductUsageBracketedPrepaidCreditsInputSignalTypeActivity, nil
-	case "outcome":
-		return ProductUsageBracketedPrepaidCreditsInputSignalTypeOutcome, nil
-	}
-	var t ProductUsageBracketedPrepaidCreditsInputSignalType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageBracketedPrepaidCreditsInputSignalType) Ptr() *ProductUsageBracketedPrepaidCreditsInputSignalType {
-	return &p
-}
-
-type ProductUsageCostPlusInput struct {
-	CostPlusMultiplier           float64                                    `json:"costPlusMultiplier" url:"costPlusMultiplier"`
-	SignalType                   *ProductUsageCostPlusInputSignalType       `json:"signalType,omitempty" url:"signalType,omitempty"`
-	BillingFrequency             *ProductUsageCostPlusInputBillingFrequency `json:"billingFrequency,omitempty" url:"billingFrequency,omitempty"`
-	BillingFrequencyCustomMonths *int                                       `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-	BillingType *ProductUsageCostPlusInputBillingType `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints []*ProductSimplePricePoint            `json:"pricePoints,omitempty" url:"pricePoints,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductUsageCostPlusInput) GetCostPlusMultiplier() float64 {
-	if p == nil {
-		return 0
-	}
-	return p.CostPlusMultiplier
-}
-
-func (p *ProductUsageCostPlusInput) GetSignalType() *ProductUsageCostPlusInputSignalType {
-	if p == nil {
-		return nil
-	}
-	return p.SignalType
-}
-
-func (p *ProductUsageCostPlusInput) GetBillingFrequency() *ProductUsageCostPlusInputBillingFrequency {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductUsageCostPlusInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductUsageCostPlusInput) GetBillingType() *ProductUsageCostPlusInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductUsageCostPlusInput) GetPricePoints() []*ProductSimplePricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductUsageCostPlusInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductUsageCostPlusInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductUsageCostPlusInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductUsageCostPlusInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductUsageCostPlusInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductUsageCostPlusInputBillingFrequency string
-
-const (
-	ProductUsageCostPlusInputBillingFrequencyMonthly      ProductUsageCostPlusInputBillingFrequency = "Monthly"
-	ProductUsageCostPlusInputBillingFrequencyQuarterly    ProductUsageCostPlusInputBillingFrequency = "Quarterly"
-	ProductUsageCostPlusInputBillingFrequencySemiAnnually ProductUsageCostPlusInputBillingFrequency = "Semi-Annually"
-	ProductUsageCostPlusInputBillingFrequencyAnnual       ProductUsageCostPlusInputBillingFrequency = "Annual"
-	ProductUsageCostPlusInputBillingFrequencyCustom       ProductUsageCostPlusInputBillingFrequency = "Custom"
-)
-
-func NewProductUsageCostPlusInputBillingFrequencyFromString(s string) (ProductUsageCostPlusInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductUsageCostPlusInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductUsageCostPlusInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductUsageCostPlusInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductUsageCostPlusInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductUsageCostPlusInputBillingFrequencyCustom, nil
-	}
-	var t ProductUsageCostPlusInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageCostPlusInputBillingFrequency) Ptr() *ProductUsageCostPlusInputBillingFrequency {
-	return &p
-}
-
-// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-type ProductUsageCostPlusInputBillingType string
-
-const (
-	ProductUsageCostPlusInputBillingTypeAdvance ProductUsageCostPlusInputBillingType = "Advance"
-	ProductUsageCostPlusInputBillingTypeArrears ProductUsageCostPlusInputBillingType = "Arrears"
-)
-
-func NewProductUsageCostPlusInputBillingTypeFromString(s string) (ProductUsageCostPlusInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductUsageCostPlusInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductUsageCostPlusInputBillingTypeArrears, nil
-	}
-	var t ProductUsageCostPlusInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageCostPlusInputBillingType) Ptr() *ProductUsageCostPlusInputBillingType {
-	return &p
-}
-
-type ProductUsageCostPlusInputSignalType string
-
-const (
-	ProductUsageCostPlusInputSignalTypeActivity ProductUsageCostPlusInputSignalType = "activity"
-	ProductUsageCostPlusInputSignalTypeOutcome  ProductUsageCostPlusInputSignalType = "outcome"
-)
-
-func NewProductUsageCostPlusInputSignalTypeFromString(s string) (ProductUsageCostPlusInputSignalType, error) {
-	switch s {
-	case "activity":
-		return ProductUsageCostPlusInputSignalTypeActivity, nil
-	case "outcome":
-		return ProductUsageCostPlusInputSignalTypeOutcome, nil
-	}
-	var t ProductUsageCostPlusInputSignalType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageCostPlusInputSignalType) Ptr() *ProductUsageCostPlusInputSignalType {
-	return &p
-}
-
-type ProductUsageGraduatedInput struct {
-	EventName                    string                                      `json:"eventName" url:"eventName"`
-	SignalType                   *ProductUsageGraduatedInputSignalType       `json:"signalType,omitempty" url:"signalType,omitempty"`
-	BillingFrequency             *ProductUsageGraduatedInputBillingFrequency `json:"billingFrequency,omitempty" url:"billingFrequency,omitempty"`
-	BillingFrequencyCustomMonths *int                                        `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-	BillingType *ProductUsageGraduatedInputBillingType `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints []*ProductTieredPricePoint             `json:"pricePoints" url:"pricePoints"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductUsageGraduatedInput) GetEventName() string {
-	if p == nil {
-		return ""
-	}
-	return p.EventName
-}
-
-func (p *ProductUsageGraduatedInput) GetSignalType() *ProductUsageGraduatedInputSignalType {
-	if p == nil {
-		return nil
-	}
-	return p.SignalType
-}
-
-func (p *ProductUsageGraduatedInput) GetBillingFrequency() *ProductUsageGraduatedInputBillingFrequency {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductUsageGraduatedInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductUsageGraduatedInput) GetBillingType() *ProductUsageGraduatedInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductUsageGraduatedInput) GetPricePoints() []*ProductTieredPricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductUsageGraduatedInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductUsageGraduatedInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductUsageGraduatedInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductUsageGraduatedInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductUsageGraduatedInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductUsageGraduatedInputBillingFrequency string
-
-const (
-	ProductUsageGraduatedInputBillingFrequencyMonthly      ProductUsageGraduatedInputBillingFrequency = "Monthly"
-	ProductUsageGraduatedInputBillingFrequencyQuarterly    ProductUsageGraduatedInputBillingFrequency = "Quarterly"
-	ProductUsageGraduatedInputBillingFrequencySemiAnnually ProductUsageGraduatedInputBillingFrequency = "Semi-Annually"
-	ProductUsageGraduatedInputBillingFrequencyAnnual       ProductUsageGraduatedInputBillingFrequency = "Annual"
-	ProductUsageGraduatedInputBillingFrequencyCustom       ProductUsageGraduatedInputBillingFrequency = "Custom"
-)
-
-func NewProductUsageGraduatedInputBillingFrequencyFromString(s string) (ProductUsageGraduatedInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductUsageGraduatedInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductUsageGraduatedInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductUsageGraduatedInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductUsageGraduatedInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductUsageGraduatedInputBillingFrequencyCustom, nil
-	}
-	var t ProductUsageGraduatedInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageGraduatedInputBillingFrequency) Ptr() *ProductUsageGraduatedInputBillingFrequency {
-	return &p
-}
-
-// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-type ProductUsageGraduatedInputBillingType string
-
-const (
-	ProductUsageGraduatedInputBillingTypeAdvance ProductUsageGraduatedInputBillingType = "Advance"
-	ProductUsageGraduatedInputBillingTypeArrears ProductUsageGraduatedInputBillingType = "Arrears"
-)
-
-func NewProductUsageGraduatedInputBillingTypeFromString(s string) (ProductUsageGraduatedInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductUsageGraduatedInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductUsageGraduatedInputBillingTypeArrears, nil
-	}
-	var t ProductUsageGraduatedInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageGraduatedInputBillingType) Ptr() *ProductUsageGraduatedInputBillingType {
-	return &p
-}
-
-type ProductUsageGraduatedInputSignalType string
-
-const (
-	ProductUsageGraduatedInputSignalTypeActivity ProductUsageGraduatedInputSignalType = "activity"
-	ProductUsageGraduatedInputSignalTypeOutcome  ProductUsageGraduatedInputSignalType = "outcome"
-)
-
-func NewProductUsageGraduatedInputSignalTypeFromString(s string) (ProductUsageGraduatedInputSignalType, error) {
-	switch s {
-	case "activity":
-		return ProductUsageGraduatedInputSignalTypeActivity, nil
-	case "outcome":
-		return ProductUsageGraduatedInputSignalTypeOutcome, nil
-	}
-	var t ProductUsageGraduatedInputSignalType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageGraduatedInputSignalType) Ptr() *ProductUsageGraduatedInputSignalType {
-	return &p
-}
-
-type ProductUsagePerUnitInput struct {
-	EventName                    string                                    `json:"eventName" url:"eventName"`
-	SignalType                   *ProductUsagePerUnitInputSignalType       `json:"signalType,omitempty" url:"signalType,omitempty"`
-	BillingFrequency             *ProductUsagePerUnitInputBillingFrequency `json:"billingFrequency,omitempty" url:"billingFrequency,omitempty"`
-	BillingFrequencyCustomMonths *int                                      `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-	BillingType *ProductUsagePerUnitInputBillingType `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints []*ProductSimplePricePoint           `json:"pricePoints" url:"pricePoints"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductUsagePerUnitInput) GetEventName() string {
-	if p == nil {
-		return ""
-	}
-	return p.EventName
-}
-
-func (p *ProductUsagePerUnitInput) GetSignalType() *ProductUsagePerUnitInputSignalType {
-	if p == nil {
-		return nil
-	}
-	return p.SignalType
-}
-
-func (p *ProductUsagePerUnitInput) GetBillingFrequency() *ProductUsagePerUnitInputBillingFrequency {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductUsagePerUnitInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductUsagePerUnitInput) GetBillingType() *ProductUsagePerUnitInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductUsagePerUnitInput) GetPricePoints() []*ProductSimplePricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductUsagePerUnitInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductUsagePerUnitInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductUsagePerUnitInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductUsagePerUnitInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductUsagePerUnitInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductUsagePerUnitInputBillingFrequency string
-
-const (
-	ProductUsagePerUnitInputBillingFrequencyMonthly      ProductUsagePerUnitInputBillingFrequency = "Monthly"
-	ProductUsagePerUnitInputBillingFrequencyQuarterly    ProductUsagePerUnitInputBillingFrequency = "Quarterly"
-	ProductUsagePerUnitInputBillingFrequencySemiAnnually ProductUsagePerUnitInputBillingFrequency = "Semi-Annually"
-	ProductUsagePerUnitInputBillingFrequencyAnnual       ProductUsagePerUnitInputBillingFrequency = "Annual"
-	ProductUsagePerUnitInputBillingFrequencyCustom       ProductUsagePerUnitInputBillingFrequency = "Custom"
-)
-
-func NewProductUsagePerUnitInputBillingFrequencyFromString(s string) (ProductUsagePerUnitInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductUsagePerUnitInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductUsagePerUnitInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductUsagePerUnitInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductUsagePerUnitInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductUsagePerUnitInputBillingFrequencyCustom, nil
-	}
-	var t ProductUsagePerUnitInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsagePerUnitInputBillingFrequency) Ptr() *ProductUsagePerUnitInputBillingFrequency {
-	return &p
-}
-
-// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-type ProductUsagePerUnitInputBillingType string
-
-const (
-	ProductUsagePerUnitInputBillingTypeAdvance ProductUsagePerUnitInputBillingType = "Advance"
-	ProductUsagePerUnitInputBillingTypeArrears ProductUsagePerUnitInputBillingType = "Arrears"
-)
-
-func NewProductUsagePerUnitInputBillingTypeFromString(s string) (ProductUsagePerUnitInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductUsagePerUnitInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductUsagePerUnitInputBillingTypeArrears, nil
-	}
-	var t ProductUsagePerUnitInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsagePerUnitInputBillingType) Ptr() *ProductUsagePerUnitInputBillingType {
-	return &p
-}
-
-type ProductUsagePerUnitInputSignalType string
-
-const (
-	ProductUsagePerUnitInputSignalTypeActivity ProductUsagePerUnitInputSignalType = "activity"
-	ProductUsagePerUnitInputSignalTypeOutcome  ProductUsagePerUnitInputSignalType = "outcome"
-)
-
-func NewProductUsagePerUnitInputSignalTypeFromString(s string) (ProductUsagePerUnitInputSignalType, error) {
-	switch s {
-	case "activity":
-		return ProductUsagePerUnitInputSignalTypeActivity, nil
-	case "outcome":
-		return ProductUsagePerUnitInputSignalTypeOutcome, nil
-	}
-	var t ProductUsagePerUnitInputSignalType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsagePerUnitInputSignalType) Ptr() *ProductUsagePerUnitInputSignalType {
-	return &p
-}
-
-type ProductUsagePrepaidCreditsInput struct {
-	EventName         string                                     `json:"eventName" url:"eventName"`
-	SignalType        *ProductUsagePrepaidCreditsInputSignalType `json:"signalType,omitempty" url:"signalType,omitempty"`
-	CreditsCurrencyID string                                     `json:"creditsCurrencyId" url:"creditsCurrencyId"`
-	// Credit amount, exact to at most 6 decimal places.
-	CreditCost       float64  `json:"creditCost" url:"creditCost"`
-	UnitValue        *float64 `json:"unitValue,omitempty" url:"unitValue,omitempty"`
-	OverageUnitPrice *int     `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
-	// Overage price per credit in the currency's minor units (40 is $0.40 for USD, ¥40 for JPY, 0.040 KWD for KWD), keyed by uppercase ISO 4217 currency code. On an invoice, an entry for the invoice currency on any of the order's pricing or credit benefits beats every overageUnitPrice; overageUnitPrice applies only when no holder has an entry for that currency. Writes keep the two consistent for the primary currency (the organization's default when the product is priced in it, else the product's only pricing currency; an order line's own currency): a map entry for it sets overageUnitPrice, winning when a write sends both, and an overageUnitPrice sent without the map updates an existing entry for it. A write that sends only overageUnitPrice never creates a map.
-	OverageUnitPrices            map[string]*int                                  `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
-	PricingInput                 *ProductUsagePrepaidCreditsInputPricingInput     `json:"pricingInput,omitempty" url:"pricingInput,omitempty"`
-	BillingFrequency             *ProductUsagePrepaidCreditsInputBillingFrequency `json:"billingFrequency,omitempty" url:"billingFrequency,omitempty"`
-	BillingFrequencyCustomMonths *int                                             `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-	BillingType *ProductUsagePrepaidCreditsInputBillingType `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints []*ProductSimplePricePoint                  `json:"pricePoints,omitempty" url:"pricePoints,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetEventName() string {
-	if p == nil {
-		return ""
-	}
-	return p.EventName
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetSignalType() *ProductUsagePrepaidCreditsInputSignalType {
-	if p == nil {
-		return nil
-	}
-	return p.SignalType
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetCreditsCurrencyID() string {
-	if p == nil {
-		return ""
-	}
-	return p.CreditsCurrencyID
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetCreditCost() float64 {
-	if p == nil {
-		return 0
-	}
-	return p.CreditCost
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetUnitValue() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.UnitValue
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetOverageUnitPrice() *int {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrice
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetOverageUnitPrices() map[string]*int {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrices
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetPricingInput() *ProductUsagePrepaidCreditsInputPricingInput {
-	if p == nil {
-		return nil
-	}
-	return p.PricingInput
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetBillingFrequency() *ProductUsagePrepaidCreditsInputBillingFrequency {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetBillingType() *ProductUsagePrepaidCreditsInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetPricePoints() []*ProductSimplePricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductUsagePrepaidCreditsInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductUsagePrepaidCreditsInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductUsagePrepaidCreditsInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductUsagePrepaidCreditsInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductUsagePrepaidCreditsInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductUsagePrepaidCreditsInputBillingFrequency string
-
-const (
-	ProductUsagePrepaidCreditsInputBillingFrequencyMonthly      ProductUsagePrepaidCreditsInputBillingFrequency = "Monthly"
-	ProductUsagePrepaidCreditsInputBillingFrequencyQuarterly    ProductUsagePrepaidCreditsInputBillingFrequency = "Quarterly"
-	ProductUsagePrepaidCreditsInputBillingFrequencySemiAnnually ProductUsagePrepaidCreditsInputBillingFrequency = "Semi-Annually"
-	ProductUsagePrepaidCreditsInputBillingFrequencyAnnual       ProductUsagePrepaidCreditsInputBillingFrequency = "Annual"
-	ProductUsagePrepaidCreditsInputBillingFrequencyCustom       ProductUsagePrepaidCreditsInputBillingFrequency = "Custom"
-)
-
-func NewProductUsagePrepaidCreditsInputBillingFrequencyFromString(s string) (ProductUsagePrepaidCreditsInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductUsagePrepaidCreditsInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductUsagePrepaidCreditsInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductUsagePrepaidCreditsInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductUsagePrepaidCreditsInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductUsagePrepaidCreditsInputBillingFrequencyCustom, nil
-	}
-	var t ProductUsagePrepaidCreditsInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsagePrepaidCreditsInputBillingFrequency) Ptr() *ProductUsagePrepaidCreditsInputBillingFrequency {
-	return &p
-}
-
-// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-type ProductUsagePrepaidCreditsInputBillingType string
-
-const (
-	ProductUsagePrepaidCreditsInputBillingTypeAdvance ProductUsagePrepaidCreditsInputBillingType = "Advance"
-	ProductUsagePrepaidCreditsInputBillingTypeArrears ProductUsagePrepaidCreditsInputBillingType = "Arrears"
-)
-
-func NewProductUsagePrepaidCreditsInputBillingTypeFromString(s string) (ProductUsagePrepaidCreditsInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductUsagePrepaidCreditsInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductUsagePrepaidCreditsInputBillingTypeArrears, nil
-	}
-	var t ProductUsagePrepaidCreditsInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsagePrepaidCreditsInputBillingType) Ptr() *ProductUsagePrepaidCreditsInputBillingType {
-	return &p
-}
-
-type ProductUsagePrepaidCreditsInputPricingInput struct {
-	Kind ProductUsagePrepaidCreditsInputPricingInputKind `json:"kind" url:"kind"`
-	// Key in the signal's data payload that supplies the quantity multiplied by creditCost — for a signal with data {"rooms": 3}, use rooms. Dots address nested fields, for example dimensions.pages. Defaults to the top-level quantity field.
-	Path *string `json:"path,omitempty" url:"path,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductUsagePrepaidCreditsInputPricingInput) GetKind() ProductUsagePrepaidCreditsInputPricingInputKind {
-	if p == nil {
-		return ""
-	}
-	return p.Kind
-}
-
-func (p *ProductUsagePrepaidCreditsInputPricingInput) GetPath() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Path
-}
-
-func (p *ProductUsagePrepaidCreditsInputPricingInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductUsagePrepaidCreditsInputPricingInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductUsagePrepaidCreditsInputPricingInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductUsagePrepaidCreditsInputPricingInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductUsagePrepaidCreditsInputPricingInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductUsagePrepaidCreditsInputPricingInputKind string
-
-const (
-	ProductUsagePrepaidCreditsInputPricingInputKindSignalQuantity ProductUsagePrepaidCreditsInputPricingInputKind = "signalQuantity"
-)
-
-func NewProductUsagePrepaidCreditsInputPricingInputKindFromString(s string) (ProductUsagePrepaidCreditsInputPricingInputKind, error) {
-	switch s {
-	case "signalQuantity":
-		return ProductUsagePrepaidCreditsInputPricingInputKindSignalQuantity, nil
-	}
-	var t ProductUsagePrepaidCreditsInputPricingInputKind
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsagePrepaidCreditsInputPricingInputKind) Ptr() *ProductUsagePrepaidCreditsInputPricingInputKind {
-	return &p
-}
-
-type ProductUsagePrepaidCreditsInputSignalType string
-
-const (
-	ProductUsagePrepaidCreditsInputSignalTypeActivity ProductUsagePrepaidCreditsInputSignalType = "activity"
-	ProductUsagePrepaidCreditsInputSignalTypeOutcome  ProductUsagePrepaidCreditsInputSignalType = "outcome"
-)
-
-func NewProductUsagePrepaidCreditsInputSignalTypeFromString(s string) (ProductUsagePrepaidCreditsInputSignalType, error) {
-	switch s {
-	case "activity":
-		return ProductUsagePrepaidCreditsInputSignalTypeActivity, nil
-	case "outcome":
-		return ProductUsagePrepaidCreditsInputSignalTypeOutcome, nil
-	}
-	var t ProductUsagePrepaidCreditsInputSignalType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsagePrepaidCreditsInputSignalType) Ptr() *ProductUsagePrepaidCreditsInputSignalType {
-	return &p
-}
-
-type ProductUsageVolumeInput struct {
-	EventName                    string                                   `json:"eventName" url:"eventName"`
-	SignalType                   *ProductUsageVolumeInputSignalType       `json:"signalType,omitempty" url:"signalType,omitempty"`
-	BillingFrequency             *ProductUsageVolumeInputBillingFrequency `json:"billingFrequency,omitempty" url:"billingFrequency,omitempty"`
-	BillingFrequencyCustomMonths *int                                     `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-	BillingType *ProductUsageVolumeInputBillingType `json:"billingType,omitempty" url:"billingType,omitempty"`
-	PricePoints []*ProductTieredPricePoint          `json:"pricePoints" url:"pricePoints"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductUsageVolumeInput) GetEventName() string {
-	if p == nil {
-		return ""
-	}
-	return p.EventName
-}
-
-func (p *ProductUsageVolumeInput) GetSignalType() *ProductUsageVolumeInputSignalType {
-	if p == nil {
-		return nil
-	}
-	return p.SignalType
-}
-
-func (p *ProductUsageVolumeInput) GetBillingFrequency() *ProductUsageVolumeInputBillingFrequency {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductUsageVolumeInput) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProductUsageVolumeInput) GetBillingType() *ProductUsageVolumeInputBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductUsageVolumeInput) GetPricePoints() []*ProductTieredPricePoint {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductUsageVolumeInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductUsageVolumeInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductUsageVolumeInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductUsageVolumeInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductUsageVolumeInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductUsageVolumeInputBillingFrequency string
-
-const (
-	ProductUsageVolumeInputBillingFrequencyMonthly      ProductUsageVolumeInputBillingFrequency = "Monthly"
-	ProductUsageVolumeInputBillingFrequencyQuarterly    ProductUsageVolumeInputBillingFrequency = "Quarterly"
-	ProductUsageVolumeInputBillingFrequencySemiAnnually ProductUsageVolumeInputBillingFrequency = "Semi-Annually"
-	ProductUsageVolumeInputBillingFrequencyAnnual       ProductUsageVolumeInputBillingFrequency = "Annual"
-	ProductUsageVolumeInputBillingFrequencyCustom       ProductUsageVolumeInputBillingFrequency = "Custom"
-)
-
-func NewProductUsageVolumeInputBillingFrequencyFromString(s string) (ProductUsageVolumeInputBillingFrequency, error) {
-	switch s {
-	case "Monthly":
-		return ProductUsageVolumeInputBillingFrequencyMonthly, nil
-	case "Quarterly":
-		return ProductUsageVolumeInputBillingFrequencyQuarterly, nil
-	case "Semi-Annually":
-		return ProductUsageVolumeInputBillingFrequencySemiAnnually, nil
-	case "Annual":
-		return ProductUsageVolumeInputBillingFrequencyAnnual, nil
-	case "Custom":
-		return ProductUsageVolumeInputBillingFrequencyCustom, nil
-	}
-	var t ProductUsageVolumeInputBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageVolumeInputBillingFrequency) Ptr() *ProductUsageVolumeInputBillingFrequency {
-	return &p
-}
-
-// When usage is billed. Usage must use Arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time attribute.
-type ProductUsageVolumeInputBillingType string
-
-const (
-	ProductUsageVolumeInputBillingTypeAdvance ProductUsageVolumeInputBillingType = "Advance"
-	ProductUsageVolumeInputBillingTypeArrears ProductUsageVolumeInputBillingType = "Arrears"
-)
-
-func NewProductUsageVolumeInputBillingTypeFromString(s string) (ProductUsageVolumeInputBillingType, error) {
-	switch s {
-	case "Advance":
-		return ProductUsageVolumeInputBillingTypeAdvance, nil
-	case "Arrears":
-		return ProductUsageVolumeInputBillingTypeArrears, nil
-	}
-	var t ProductUsageVolumeInputBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageVolumeInputBillingType) Ptr() *ProductUsageVolumeInputBillingType {
-	return &p
-}
-
-type ProductUsageVolumeInputSignalType string
-
-const (
-	ProductUsageVolumeInputSignalTypeActivity ProductUsageVolumeInputSignalType = "activity"
-	ProductUsageVolumeInputSignalTypeOutcome  ProductUsageVolumeInputSignalType = "outcome"
-)
-
-func NewProductUsageVolumeInputSignalTypeFromString(s string) (ProductUsageVolumeInputSignalType, error) {
-	switch s {
-	case "activity":
-		return ProductUsageVolumeInputSignalTypeActivity, nil
-	case "outcome":
-		return ProductUsageVolumeInputSignalTypeOutcome, nil
-	}
-	var t ProductUsageVolumeInputSignalType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductUsageVolumeInputSignalType) Ptr() *ProductUsageVolumeInputSignalType {
-	return &p
-}
-
-type SignalsMetadataResponse struct {
-	Signals []*SignalsMetadataResponseSignalsItem `json:"signals" url:"signals"`
-	Meta    *SignalsMetadataResponseMeta          `json:"meta" url:"meta"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (s *SignalsMetadataResponse) GetSignals() []*SignalsMetadataResponseSignalsItem {
-	if s == nil {
-		return nil
-	}
-	return s.Signals
-}
-
-func (s *SignalsMetadataResponse) GetMeta() *SignalsMetadataResponseMeta {
-	if s == nil {
-		return nil
-	}
-	return s.Meta
-}
-
-func (s *SignalsMetadataResponse) GetExtraProperties() map[string]interface{} {
-	return s.extraProperties
-}
-
-func (s *SignalsMetadataResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler SignalsMetadataResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*s = SignalsMetadataResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *s)
-	if err != nil {
-		return err
-	}
-	s.extraProperties = extraProperties
-	s.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (s *SignalsMetadataResponse) String() string {
-	if len(s.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(s); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", s)
-}
-
-type SignalsMetadataResponseMeta struct {
-	FromDate string `json:"fromDate" url:"fromDate"`
-	ToDate   string `json:"toDate" url:"toDate"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (s *SignalsMetadataResponseMeta) GetFromDate() string {
-	if s == nil {
-		return ""
-	}
-	return s.FromDate
-}
-
-func (s *SignalsMetadataResponseMeta) GetToDate() string {
-	if s == nil {
-		return ""
-	}
-	return s.ToDate
-}
-
-func (s *SignalsMetadataResponseMeta) GetExtraProperties() map[string]interface{} {
-	return s.extraProperties
-}
-
-func (s *SignalsMetadataResponseMeta) UnmarshalJSON(data []byte) error {
-	type unmarshaler SignalsMetadataResponseMeta
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*s = SignalsMetadataResponseMeta(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *s)
-	if err != nil {
-		return err
-	}
-	s.extraProperties = extraProperties
-	s.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (s *SignalsMetadataResponseMeta) String() string {
-	if len(s.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(s); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", s)
-}
-
-type SignalsMetadataResponseSignalsItem struct {
-	SignalName string                                         `json:"signalName" url:"signalName"`
-	Paths      []*SignalsMetadataResponseSignalsItemPathsItem `json:"paths" url:"paths"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (s *SignalsMetadataResponseSignalsItem) GetSignalName() string {
-	if s == nil {
-		return ""
-	}
-	return s.SignalName
-}
-
-func (s *SignalsMetadataResponseSignalsItem) GetPaths() []*SignalsMetadataResponseSignalsItemPathsItem {
-	if s == nil {
-		return nil
-	}
-	return s.Paths
-}
-
-func (s *SignalsMetadataResponseSignalsItem) GetExtraProperties() map[string]interface{} {
-	return s.extraProperties
-}
-
-func (s *SignalsMetadataResponseSignalsItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler SignalsMetadataResponseSignalsItem
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*s = SignalsMetadataResponseSignalsItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *s)
-	if err != nil {
-		return err
-	}
-	s.extraProperties = extraProperties
-	s.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (s *SignalsMetadataResponseSignalsItem) String() string {
-	if len(s.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(s); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", s)
-}
-
-type SignalsMetadataResponseSignalsItemPathsItem struct {
-	// JSON path inside the signal `data` payload, usable in queries as e.g. `data.<path>::String`.
-	Path string `json:"path" url:"path"`
-	// ClickHouse dynamic types observed for this path within the window's hours.
-	Types []string `json:"types" url:"types"`
-	// True when a signal summary can be grouped by this key for your organization. Declared keys are listed first.
-	Declared bool `json:"declared" url:"declared"`
-	// Deprecated: no longer returned. Use `declared` to tell whether a summary can be grouped by this key.
-	Slot *SignalsMetadataResponseSignalsItemPathsItemSlot `json:"slot,omitempty" url:"slot,omitempty"`
-	// How many signals of this name received in the window's hours carried this path. Each revision of an edited signal counts again and deleted signals stay counted, so read it as a measure of use rather than a count of distinct or live signals. Omitted when not available.
-	Signals *int `json:"signals,omitempty" url:"signals,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (s *SignalsMetadataResponseSignalsItemPathsItem) GetPath() string {
-	if s == nil {
-		return ""
-	}
-	return s.Path
-}
-
-func (s *SignalsMetadataResponseSignalsItemPathsItem) GetTypes() []string {
-	if s == nil {
-		return nil
-	}
-	return s.Types
-}
-
-func (s *SignalsMetadataResponseSignalsItemPathsItem) GetDeclared() bool {
-	if s == nil {
-		return false
-	}
-	return s.Declared
-}
-
-func (s *SignalsMetadataResponseSignalsItemPathsItem) GetSlot() *SignalsMetadataResponseSignalsItemPathsItemSlot {
-	if s == nil {
-		return nil
-	}
-	return s.Slot
-}
-
-func (s *SignalsMetadataResponseSignalsItemPathsItem) GetSignals() *int {
-	if s == nil {
-		return nil
-	}
-	return s.Signals
-}
-
-func (s *SignalsMetadataResponseSignalsItemPathsItem) GetExtraProperties() map[string]interface{} {
-	return s.extraProperties
-}
-
-func (s *SignalsMetadataResponseSignalsItemPathsItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler SignalsMetadataResponseSignalsItemPathsItem
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*s = SignalsMetadataResponseSignalsItemPathsItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *s)
-	if err != nil {
-		return err
-	}
-	s.extraProperties = extraProperties
-	s.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (s *SignalsMetadataResponseSignalsItemPathsItem) String() string {
-	if len(s.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(s); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", s)
-}
-
-// Deprecated: no longer returned. Use `declared` to tell whether a summary can be grouped by this key.
-type SignalsMetadataResponseSignalsItemPathsItemSlot string
-
-const (
-	SignalsMetadataResponseSignalsItemPathsItemSlotDim1 SignalsMetadataResponseSignalsItemPathsItemSlot = "dim_1"
-	SignalsMetadataResponseSignalsItemPathsItemSlotDim2 SignalsMetadataResponseSignalsItemPathsItemSlot = "dim_2"
-	SignalsMetadataResponseSignalsItemPathsItemSlotDim3 SignalsMetadataResponseSignalsItemPathsItemSlot = "dim_3"
-	SignalsMetadataResponseSignalsItemPathsItemSlotDim4 SignalsMetadataResponseSignalsItemPathsItemSlot = "dim_4"
-	SignalsMetadataResponseSignalsItemPathsItemSlotDim5 SignalsMetadataResponseSignalsItemPathsItemSlot = "dim_5"
-)
-
-func NewSignalsMetadataResponseSignalsItemPathsItemSlotFromString(s string) (SignalsMetadataResponseSignalsItemPathsItemSlot, error) {
-	switch s {
-	case "dim_1":
-		return SignalsMetadataResponseSignalsItemPathsItemSlotDim1, nil
-	case "dim_2":
-		return SignalsMetadataResponseSignalsItemPathsItemSlotDim2, nil
-	case "dim_3":
-		return SignalsMetadataResponseSignalsItemPathsItemSlotDim3, nil
-	case "dim_4":
-		return SignalsMetadataResponseSignalsItemPathsItemSlotDim4, nil
-	case "dim_5":
-		return SignalsMetadataResponseSignalsItemPathsItemSlotDim5, nil
-	}
-	var t SignalsMetadataResponseSignalsItemPathsItemSlot
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (s SignalsMetadataResponseSignalsItemPathsItemSlot) Ptr() *SignalsMetadataResponseSignalsItemPathsItemSlot {
-	return &s
-}
-
-type ValidateCustomViewRequest struct {
-	// Enable customer unit navigation for a customer-scoped view. Setting true requires customer hierarchies to be enabled for your organization, and every query must support unit selection. Existing views default to false.
-	HierarchyEnabled *bool `json:"hierarchyEnabled,omitempty" url:"hierarchyEnabled,omitempty"`
-	// Send the customer's unit caps to the render bundle as `context.caps`. Needs `hierarchyEnabled` on a customer-scoped view. Turn it on only for views that draw cap usage: each load then reads cap usage from billing. Caps are spend policy, so an API key also needs `read:billing` to receive them in the data (they are left out otherwise) or to mint this view's embed token. Defaults to false.
-	CapsEnabled *bool `json:"capsEnabled,omitempty" url:"capsEnabled,omitempty"`
-	// Query list to validate (same shape and gates as createCustomView).
-	Queries []*CustomViewQuery `json:"queries,omitempty" url:"queries,omitempty"`
-	// Render bundle to validate (same gates as createCustomView: size cap, self-contained, not truncated, paid:data listener).
-	RenderBundle *string `json:"renderBundle,omitempty" url:"renderBundle,omitempty"`
-	// Period to validate together with the queries (required when a query uses the {period_start}/{period_end} placeholders).
-	Period *ValidateCustomViewRequestPeriod `json:"period,omitempty" url:"period,omitempty"`
-	// Filter declarations to validate together with the queries (required for every {filter_<name>:String} placeholder they reference).
-	Filters []*CustomViewFilter `json:"filters,omitempty" url:"filters,omitempty"`
-	// The scope the view will be created with (default 'customer'). Customer-scoped SQL is compiled against the per-customer analytics views (which cannot read org-wide analytics.* directly), matching how it runs at embed time; pass 'organization' for an org-wide view.
-	Scope *ValidateCustomViewRequestScope `json:"scope,omitempty" url:"scope,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (v *ValidateCustomViewRequest) GetHierarchyEnabled() *bool {
-	if v == nil {
-		return nil
-	}
-	return v.HierarchyEnabled
-}
-
-func (v *ValidateCustomViewRequest) GetCapsEnabled() *bool {
-	if v == nil {
-		return nil
-	}
-	return v.CapsEnabled
-}
-
-func (v *ValidateCustomViewRequest) GetQueries() []*CustomViewQuery {
-	if v == nil {
-		return nil
-	}
-	return v.Queries
-}
-
-func (v *ValidateCustomViewRequest) GetRenderBundle() *string {
-	if v == nil {
-		return nil
-	}
-	return v.RenderBundle
-}
-
-func (v *ValidateCustomViewRequest) GetPeriod() *ValidateCustomViewRequestPeriod {
-	if v == nil {
-		return nil
-	}
-	return v.Period
-}
-
-func (v *ValidateCustomViewRequest) GetFilters() []*CustomViewFilter {
-	if v == nil {
-		return nil
-	}
-	return v.Filters
-}
-
-func (v *ValidateCustomViewRequest) GetScope() *ValidateCustomViewRequestScope {
-	if v == nil {
-		return nil
-	}
-	return v.Scope
-}
-
-func (v *ValidateCustomViewRequest) GetExtraProperties() map[string]interface{} {
-	return v.extraProperties
-}
-
-func (v *ValidateCustomViewRequest) UnmarshalJSON(data []byte) error {
-	type unmarshaler ValidateCustomViewRequest
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*v = ValidateCustomViewRequest(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *v)
-	if err != nil {
-		return err
-	}
-	v.extraProperties = extraProperties
-	v.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (v *ValidateCustomViewRequest) String() string {
-	if len(v.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(v.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(v); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", v)
-}
-
-// Period to validate together with the queries (required when a query uses the {period_start}/{period_end} placeholders).
-type ValidateCustomViewRequestPeriod struct {
-	// 'relative' = a rolling window ending today (set `unit` + `amount`); 'absolute' = a fixed calendar range (set `start` + `end`).
-	Kind ValidateCustomViewRequestPeriodKind `json:"kind" url:"kind"`
-	// relative only: the unit of the rolling window.
-	Unit *ValidateCustomViewRequestPeriodUnit `json:"unit,omitempty" url:"unit,omitempty"`
-	// relative only: how many units back from today (e.g. unit 'day', amount 30 = last 30 days).
-	Amount *int `json:"amount,omitempty" url:"amount,omitempty"`
-	// absolute only: inclusive start date (YYYY-MM-DD).
-	Start *string `json:"start,omitempty" url:"start,omitempty"`
-	// absolute only: inclusive end date (YYYY-MM-DD).
-	End *string `json:"end,omitempty" url:"end,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (v *ValidateCustomViewRequestPeriod) GetKind() ValidateCustomViewRequestPeriodKind {
-	if v == nil {
-		return ""
-	}
-	return v.Kind
-}
-
-func (v *ValidateCustomViewRequestPeriod) GetUnit() *ValidateCustomViewRequestPeriodUnit {
-	if v == nil {
-		return nil
-	}
-	return v.Unit
-}
-
-func (v *ValidateCustomViewRequestPeriod) GetAmount() *int {
-	if v == nil {
-		return nil
-	}
-	return v.Amount
-}
-
-func (v *ValidateCustomViewRequestPeriod) GetStart() *string {
-	if v == nil {
-		return nil
-	}
-	return v.Start
-}
-
-func (v *ValidateCustomViewRequestPeriod) GetEnd() *string {
-	if v == nil {
-		return nil
-	}
-	return v.End
-}
-
-func (v *ValidateCustomViewRequestPeriod) GetExtraProperties() map[string]interface{} {
-	return v.extraProperties
-}
-
-func (v *ValidateCustomViewRequestPeriod) UnmarshalJSON(data []byte) error {
-	type unmarshaler ValidateCustomViewRequestPeriod
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*v = ValidateCustomViewRequestPeriod(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *v)
-	if err != nil {
-		return err
-	}
-	v.extraProperties = extraProperties
-	v.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (v *ValidateCustomViewRequestPeriod) String() string {
-	if len(v.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(v.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(v); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", v)
-}
-
-// 'relative' = a rolling window ending today (set `unit` + `amount`); 'absolute' = a fixed calendar range (set `start` + `end`).
-type ValidateCustomViewRequestPeriodKind string
-
-const (
-	ValidateCustomViewRequestPeriodKindRelative ValidateCustomViewRequestPeriodKind = "relative"
-	ValidateCustomViewRequestPeriodKindAbsolute ValidateCustomViewRequestPeriodKind = "absolute"
-)
-
-func NewValidateCustomViewRequestPeriodKindFromString(s string) (ValidateCustomViewRequestPeriodKind, error) {
-	switch s {
-	case "relative":
-		return ValidateCustomViewRequestPeriodKindRelative, nil
-	case "absolute":
-		return ValidateCustomViewRequestPeriodKindAbsolute, nil
-	}
-	var t ValidateCustomViewRequestPeriodKind
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (v ValidateCustomViewRequestPeriodKind) Ptr() *ValidateCustomViewRequestPeriodKind {
-	return &v
-}
-
-// relative only: the unit of the rolling window.
-type ValidateCustomViewRequestPeriodUnit string
-
-const (
-	ValidateCustomViewRequestPeriodUnitDay   ValidateCustomViewRequestPeriodUnit = "day"
-	ValidateCustomViewRequestPeriodUnitMonth ValidateCustomViewRequestPeriodUnit = "month"
-	ValidateCustomViewRequestPeriodUnitYear  ValidateCustomViewRequestPeriodUnit = "year"
-)
-
-func NewValidateCustomViewRequestPeriodUnitFromString(s string) (ValidateCustomViewRequestPeriodUnit, error) {
-	switch s {
-	case "day":
-		return ValidateCustomViewRequestPeriodUnitDay, nil
-	case "month":
-		return ValidateCustomViewRequestPeriodUnitMonth, nil
-	case "year":
-		return ValidateCustomViewRequestPeriodUnitYear, nil
-	}
-	var t ValidateCustomViewRequestPeriodUnit
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (v ValidateCustomViewRequestPeriodUnit) Ptr() *ValidateCustomViewRequestPeriodUnit {
-	return &v
-}
-
-// The scope the view will be created with (default 'customer'). Customer-scoped SQL is compiled against the per-customer analytics views (which cannot read org-wide analytics.* directly), matching how it runs at embed time; pass 'organization' for an org-wide view.
-type ValidateCustomViewRequestScope string
-
-const (
-	ValidateCustomViewRequestScopeCustomer     ValidateCustomViewRequestScope = "customer"
-	ValidateCustomViewRequestScopeOrganization ValidateCustomViewRequestScope = "organization"
-)
-
-func NewValidateCustomViewRequestScopeFromString(s string) (ValidateCustomViewRequestScope, error) {
-	switch s {
-	case "customer":
-		return ValidateCustomViewRequestScopeCustomer, nil
-	case "organization":
-		return ValidateCustomViewRequestScopeOrganization, nil
-	}
-	var t ValidateCustomViewRequestScope
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (v ValidateCustomViewRequestScope) Ptr() *ValidateCustomViewRequestScope {
-	return &v
-}
-
-type ValidateCustomViewResponse struct {
-	// True when every provided part passed validation. A valid payload will not be rejected by createCustomView/updateCustomView for content reasons.
-	Valid bool `json:"valid" url:"valid"`
-	// ALL problems found (empty when valid). Fix every finding in one revision instead of re-submitting once per error.
-	Findings []*CustomViewValidationFinding `json:"findings" url:"findings"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (v *ValidateCustomViewResponse) GetValid() bool {
-	if v == nil {
-		return false
-	}
-	return v.Valid
-}
-
-func (v *ValidateCustomViewResponse) GetFindings() []*CustomViewValidationFinding {
-	if v == nil {
-		return nil
-	}
-	return v.Findings
-}
-
-func (v *ValidateCustomViewResponse) GetExtraProperties() map[string]interface{} {
-	return v.extraProperties
-}
-
-func (v *ValidateCustomViewResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler ValidateCustomViewResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*v = ValidateCustomViewResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *v)
-	if err != nil {
-		return err
-	}
-	v.extraProperties = extraProperties
-	v.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (v *ValidateCustomViewResponse) String() string {
-	if len(v.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(v.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(v); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", v)
-}
-
-type ValueMetricFormulaVariable struct {
-	ID          string                          `json:"id" url:"id"`
-	Label       string                          `json:"label" url:"label"`
-	Type        *ValueMetricFormulaVariableType `json:"type,omitempty" url:"type,omitempty"`
-	Description *string                         `json:"description,omitempty" url:"description,omitempty"`
-	// Display-only hint. 'percent' renders a stored 0.02 as 2%. 'duration' requires formatUnit. Calculations always use the stored raw value.
-	Format     *ValueMetricFormulaVariableFormat     `json:"format,omitempty" url:"format,omitempty"`
-	FormatUnit *ValueMetricFormulaVariableFormatUnit `json:"formatUnit,omitempty" url:"formatUnit,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (v *ValueMetricFormulaVariable) GetID() string {
-	if v == nil {
-		return ""
-	}
-	return v.ID
-}
-
-func (v *ValueMetricFormulaVariable) GetLabel() string {
-	if v == nil {
-		return ""
-	}
-	return v.Label
-}
-
-func (v *ValueMetricFormulaVariable) GetType() *ValueMetricFormulaVariableType {
-	if v == nil {
-		return nil
-	}
-	return v.Type
-}
-
-func (v *ValueMetricFormulaVariable) GetDescription() *string {
-	if v == nil {
-		return nil
-	}
-	return v.Description
-}
-
-func (v *ValueMetricFormulaVariable) GetFormat() *ValueMetricFormulaVariableFormat {
-	if v == nil {
-		return nil
-	}
-	return v.Format
-}
-
-func (v *ValueMetricFormulaVariable) GetFormatUnit() *ValueMetricFormulaVariableFormatUnit {
-	if v == nil {
-		return nil
-	}
-	return v.FormatUnit
-}
-
-func (v *ValueMetricFormulaVariable) GetExtraProperties() map[string]interface{} {
-	return v.extraProperties
-}
-
-func (v *ValueMetricFormulaVariable) UnmarshalJSON(data []byte) error {
-	type unmarshaler ValueMetricFormulaVariable
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*v = ValueMetricFormulaVariable(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *v)
-	if err != nil {
-		return err
-	}
-	v.extraProperties = extraProperties
-	v.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (v *ValueMetricFormulaVariable) String() string {
-	if len(v.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(v.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(v); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", v)
-}
-
-// Display-only hint. 'percent' renders a stored 0.02 as 2%. 'duration' requires formatUnit. Calculations always use the stored raw value.
-type ValueMetricFormulaVariableFormat string
-
-const (
-	ValueMetricFormulaVariableFormatPercent  ValueMetricFormulaVariableFormat = "percent"
-	ValueMetricFormulaVariableFormatDuration ValueMetricFormulaVariableFormat = "duration"
-)
-
-func NewValueMetricFormulaVariableFormatFromString(s string) (ValueMetricFormulaVariableFormat, error) {
-	switch s {
-	case "percent":
-		return ValueMetricFormulaVariableFormatPercent, nil
-	case "duration":
-		return ValueMetricFormulaVariableFormatDuration, nil
-	}
-	var t ValueMetricFormulaVariableFormat
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (v ValueMetricFormulaVariableFormat) Ptr() *ValueMetricFormulaVariableFormat {
-	return &v
-}
-
-type ValueMetricFormulaVariableFormatUnit string
-
-const (
-	ValueMetricFormulaVariableFormatUnitSeconds ValueMetricFormulaVariableFormatUnit = "seconds"
-	ValueMetricFormulaVariableFormatUnitMinutes ValueMetricFormulaVariableFormatUnit = "minutes"
-	ValueMetricFormulaVariableFormatUnitHours   ValueMetricFormulaVariableFormatUnit = "hours"
-	ValueMetricFormulaVariableFormatUnitDays    ValueMetricFormulaVariableFormatUnit = "days"
-)
-
-func NewValueMetricFormulaVariableFormatUnitFromString(s string) (ValueMetricFormulaVariableFormatUnit, error) {
-	switch s {
-	case "seconds":
-		return ValueMetricFormulaVariableFormatUnitSeconds, nil
-	case "minutes":
-		return ValueMetricFormulaVariableFormatUnitMinutes, nil
-	case "hours":
-		return ValueMetricFormulaVariableFormatUnitHours, nil
-	case "days":
-		return ValueMetricFormulaVariableFormatUnitDays, nil
-	}
-	var t ValueMetricFormulaVariableFormatUnit
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (v ValueMetricFormulaVariableFormatUnit) Ptr() *ValueMetricFormulaVariableFormatUnit {
-	return &v
-}
-
-type ValueMetricFormulaVariableType string
-
-const (
-	ValueMetricFormulaVariableTypeNumber   ValueMetricFormulaVariableType = "number"
-	ValueMetricFormulaVariableTypeString   ValueMetricFormulaVariableType = "string"
-	ValueMetricFormulaVariableTypeBoolean  ValueMetricFormulaVariableType = "boolean"
-	ValueMetricFormulaVariableTypeDuration ValueMetricFormulaVariableType = "duration"
-)
-
-func NewValueMetricFormulaVariableTypeFromString(s string) (ValueMetricFormulaVariableType, error) {
-	switch s {
-	case "number":
-		return ValueMetricFormulaVariableTypeNumber, nil
-	case "string":
-		return ValueMetricFormulaVariableTypeString, nil
-	case "boolean":
-		return ValueMetricFormulaVariableTypeBoolean, nil
-	case "duration":
-		return ValueMetricFormulaVariableTypeDuration, nil
-	}
-	var t ValueMetricFormulaVariableType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (v ValueMetricFormulaVariableType) Ptr() *ValueMetricFormulaVariableType {
-	return &v
-}
-
-type ValueMetricUnit struct {
-	// 'monetary' = already a currency amount; 'duration' = a length of time (set durationUnit); 'custom' = a user-defined unit (set unit + unitDisplay).
-	Type ValueMetricUnitType `json:"type" url:"type"`
-	// Duration only: the time unit measured.
-	DurationUnit *ValueMetricUnitDurationUnit `json:"durationUnit,omitempty" url:"durationUnit,omitempty"`
-	// Custom only: the machine-readable unit name, e.g. 'tickets'.
-	Unit *string `json:"unit,omitempty" url:"unit,omitempty"`
-	// Custom only: the customer-facing label shown on value receipts.
-	UnitDisplay *string `json:"unitDisplay,omitempty" url:"unitDisplay,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (v *ValueMetricUnit) GetType() ValueMetricUnitType {
-	if v == nil {
-		return ""
-	}
-	return v.Type
-}
-
-func (v *ValueMetricUnit) GetDurationUnit() *ValueMetricUnitDurationUnit {
-	if v == nil {
-		return nil
-	}
-	return v.DurationUnit
-}
-
-func (v *ValueMetricUnit) GetUnit() *string {
-	if v == nil {
-		return nil
-	}
-	return v.Unit
-}
-
-func (v *ValueMetricUnit) GetUnitDisplay() *string {
-	if v == nil {
-		return nil
-	}
-	return v.UnitDisplay
-}
-
-func (v *ValueMetricUnit) GetExtraProperties() map[string]interface{} {
-	return v.extraProperties
-}
-
-func (v *ValueMetricUnit) UnmarshalJSON(data []byte) error {
-	type unmarshaler ValueMetricUnit
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*v = ValueMetricUnit(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *v)
-	if err != nil {
-		return err
-	}
-	v.extraProperties = extraProperties
-	v.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (v *ValueMetricUnit) String() string {
-	if len(v.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(v.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(v); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", v)
-}
-
-// Duration only: the time unit measured.
-type ValueMetricUnitDurationUnit string
-
-const (
-	ValueMetricUnitDurationUnitSeconds ValueMetricUnitDurationUnit = "seconds"
-	ValueMetricUnitDurationUnitMinutes ValueMetricUnitDurationUnit = "minutes"
-	ValueMetricUnitDurationUnitHours   ValueMetricUnitDurationUnit = "hours"
-	ValueMetricUnitDurationUnitDays    ValueMetricUnitDurationUnit = "days"
-)
-
-func NewValueMetricUnitDurationUnitFromString(s string) (ValueMetricUnitDurationUnit, error) {
-	switch s {
-	case "seconds":
-		return ValueMetricUnitDurationUnitSeconds, nil
-	case "minutes":
-		return ValueMetricUnitDurationUnitMinutes, nil
-	case "hours":
-		return ValueMetricUnitDurationUnitHours, nil
-	case "days":
-		return ValueMetricUnitDurationUnitDays, nil
-	}
-	var t ValueMetricUnitDurationUnit
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (v ValueMetricUnitDurationUnit) Ptr() *ValueMetricUnitDurationUnit {
-	return &v
-}
-
-// 'monetary' = already a currency amount; 'duration' = a length of time (set durationUnit); 'custom' = a user-defined unit (set unit + unitDisplay).
-type ValueMetricUnitType string
-
-const (
-	ValueMetricUnitTypeMonetary ValueMetricUnitType = "monetary"
-	ValueMetricUnitTypeDuration ValueMetricUnitType = "duration"
-	ValueMetricUnitTypeCustom   ValueMetricUnitType = "custom"
-)
-
-func NewValueMetricUnitTypeFromString(s string) (ValueMetricUnitType, error) {
-	switch s {
-	case "monetary":
-		return ValueMetricUnitTypeMonetary, nil
-	case "duration":
-		return ValueMetricUnitTypeDuration, nil
-	case "custom":
-		return ValueMetricUnitTypeCustom, nil
-	}
-	var t ValueMetricUnitType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (v ValueMetricUnitType) Ptr() *ValueMetricUnitType {
-	return &v
-}
-
-type ValueMetricValidationResponse struct {
-	Valid  bool                                       `json:"valid" url:"valid"`
-	Errors []*ValueMetricValidationResponseErrorsItem `json:"errors" url:"errors"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (v *ValueMetricValidationResponse) GetValid() bool {
-	if v == nil {
-		return false
-	}
-	return v.Valid
-}
-
-func (v *ValueMetricValidationResponse) GetErrors() []*ValueMetricValidationResponseErrorsItem {
-	if v == nil {
-		return nil
-	}
-	return v.Errors
-}
-
-func (v *ValueMetricValidationResponse) GetExtraProperties() map[string]interface{} {
-	return v.extraProperties
-}
-
-func (v *ValueMetricValidationResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler ValueMetricValidationResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*v = ValueMetricValidationResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *v)
-	if err != nil {
-		return err
-	}
-	v.extraProperties = extraProperties
-	v.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (v *ValueMetricValidationResponse) String() string {
-	if len(v.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(v.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(v); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", v)
-}
-
-type ValueMetricValidationResponseErrorsItem struct {
-	Path    string `json:"path" url:"path"`
-	Message string `json:"message" url:"message"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (v *ValueMetricValidationResponseErrorsItem) GetPath() string {
-	if v == nil {
-		return ""
-	}
-	return v.Path
-}
-
-func (v *ValueMetricValidationResponseErrorsItem) GetMessage() string {
-	if v == nil {
-		return ""
-	}
-	return v.Message
-}
-
-func (v *ValueMetricValidationResponseErrorsItem) GetExtraProperties() map[string]interface{} {
-	return v.extraProperties
-}
-
-func (v *ValueMetricValidationResponseErrorsItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler ValueMetricValidationResponseErrorsItem
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*v = ValueMetricValidationResponseErrorsItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *v)
-	if err != nil {
-		return err
-	}
-	v.extraProperties = extraProperties
-	v.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (v *ValueMetricValidationResponseErrorsItem) String() string {
-	if len(v.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(v.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(v); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", v)
-}
-
-type ValueModelAuthoringGuide struct {
-	Overview           string                                  `json:"overview" url:"overview"`
-	Workflow           []string                                `json:"workflow" url:"workflow"`
-	Categories         map[string]string                       `json:"categories" url:"categories"`
-	Units              string                                  `json:"units" url:"units"`
-	Formulas           []string                                `json:"formulas" url:"formulas"`
-	SignalBinding      string                                  `json:"signalBinding" url:"signalBinding"`
-	MonetaryConversion string                                  `json:"monetaryConversion" url:"monetaryConversion"`
-	Concurrency        string                                  `json:"concurrency" url:"concurrency"`
-	Limitations        []string                                `json:"limitations" url:"limitations"`
-	Examples           []*ValueModelAuthoringGuideExamplesItem `json:"examples" url:"examples"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (v *ValueModelAuthoringGuide) GetOverview() string {
-	if v == nil {
-		return ""
-	}
-	return v.Overview
-}
-
-func (v *ValueModelAuthoringGuide) GetWorkflow() []string {
-	if v == nil {
-		return nil
-	}
-	return v.Workflow
-}
-
-func (v *ValueModelAuthoringGuide) GetCategories() map[string]string {
-	if v == nil {
-		return nil
-	}
-	return v.Categories
-}
-
-func (v *ValueModelAuthoringGuide) GetUnits() string {
-	if v == nil {
-		return ""
-	}
-	return v.Units
-}
-
-func (v *ValueModelAuthoringGuide) GetFormulas() []string {
-	if v == nil {
-		return nil
-	}
-	return v.Formulas
-}
-
-func (v *ValueModelAuthoringGuide) GetSignalBinding() string {
-	if v == nil {
-		return ""
-	}
-	return v.SignalBinding
-}
-
-func (v *ValueModelAuthoringGuide) GetMonetaryConversion() string {
-	if v == nil {
-		return ""
-	}
-	return v.MonetaryConversion
-}
-
-func (v *ValueModelAuthoringGuide) GetConcurrency() string {
-	if v == nil {
-		return ""
-	}
-	return v.Concurrency
-}
-
-func (v *ValueModelAuthoringGuide) GetLimitations() []string {
-	if v == nil {
-		return nil
-	}
-	return v.Limitations
-}
-
-func (v *ValueModelAuthoringGuide) GetExamples() []*ValueModelAuthoringGuideExamplesItem {
-	if v == nil {
-		return nil
-	}
-	return v.Examples
-}
-
-func (v *ValueModelAuthoringGuide) GetExtraProperties() map[string]interface{} {
-	return v.extraProperties
-}
-
-func (v *ValueModelAuthoringGuide) UnmarshalJSON(data []byte) error {
-	type unmarshaler ValueModelAuthoringGuide
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*v = ValueModelAuthoringGuide(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *v)
-	if err != nil {
-		return err
-	}
-	v.extraProperties = extraProperties
-	v.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (v *ValueModelAuthoringGuide) String() string {
-	if len(v.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(v.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(v); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", v)
-}
-
-type ValueModelAuthoringGuideExamplesItem struct {
-	Title       string                 `json:"title" url:"title"`
-	Explanation string                 `json:"explanation" url:"explanation"`
-	Request     map[string]interface{} `json:"request" url:"request"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (v *ValueModelAuthoringGuideExamplesItem) GetTitle() string {
-	if v == nil {
-		return ""
-	}
-	return v.Title
-}
-
-func (v *ValueModelAuthoringGuideExamplesItem) GetExplanation() string {
-	if v == nil {
-		return ""
-	}
-	return v.Explanation
-}
-
-func (v *ValueModelAuthoringGuideExamplesItem) GetRequest() map[string]interface{} {
-	if v == nil {
-		return nil
-	}
-	return v.Request
-}
-
-func (v *ValueModelAuthoringGuideExamplesItem) GetExtraProperties() map[string]interface{} {
-	return v.extraProperties
-}
-
-func (v *ValueModelAuthoringGuideExamplesItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler ValueModelAuthoringGuideExamplesItem
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*v = ValueModelAuthoringGuideExamplesItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *v)
-	if err != nil {
-		return err
-	}
-	v.extraProperties = extraProperties
-	v.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (v *ValueModelAuthoringGuideExamplesItem) String() string {
-	if len(v.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(v.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(v); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", v)
+	return fmt.Sprintf("%#v", t)
 }

@@ -5,53 +5,89 @@ package api
 import (
 	json "encoding/json"
 	fmt "fmt"
-	internal "github.com/paid-ai/paid-go/v2/internal"
+	internal "github.com/paid-ai/paid-go/v3/internal"
 	time "time"
 )
 
+type ArchiveProductsRequest struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Product string `json:"-" url:"-"`
+}
+
 type CreateProductRequest struct {
+	// The resource name.
 	Name string `json:"name" url:"-"`
-	// What your customers see on invoices, up to 250 characters. Omit it or send null to use the product name.
-	DisplayName *string                `json:"displayName,omitempty" url:"-"`
-	Description *string                `json:"description,omitempty" url:"-"`
-	Active      *bool                  `json:"active,omitempty" url:"-"`
-	ProductCode *string                `json:"productCode,omitempty" url:"-"`
-	ExternalID  *string                `json:"externalId,omitempty" url:"-"`
-	Metadata    map[string]interface{} `json:"metadata,omitempty" url:"-"`
-}
-
-type GetProductByExternalIDRequest struct {
-	ExternalID string `json:"-" url:"-"`
-}
-
-type GetProductByIDRequest struct {
-	ID string `json:"-" url:"-"`
+	// Available for new orders and checkout; defaults to true.
+	Active *bool `json:"active,omitempty" url:"-"`
+	// What the resource represents.
+	Description *string `json:"description,omitempty" url:"-"`
+	// What your customers see on invoices, credit notes, checkout and the portal; null uses the resource name.
+	DisplayName *string `json:"displayName,omitempty" url:"-"`
+	// Your stable identifier, 1 to 255 characters after surrounding spaces are removed, unique across your products, archived ones included, and compared exactly, case included. Can't be cleared once set.
+	ExternalID *string `json:"externalId,omitempty" url:"-"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// Your accounting or SKU code.
+	ProductCode *string `json:"productCode,omitempty" url:"-"`
 }
 
 type ListProductsRequest struct {
-	Limit  *int `json:"-" url:"limit,omitempty"`
-	Offset *int `json:"-" url:"offset,omitempty"`
-	// Search by product name (case-insensitive, matches anywhere in the name).
-	Name *string `json:"-" url:"name,omitempty"`
-	// Filter by the product's active flag: true or false.
-	Active *bool `json:"-" url:"active,omitempty"`
-	// Filter by archived state: true returns only archived products, false only non-archived. Omit to include both.
-	Archived *bool `json:"-" url:"archived,omitempty"`
+	// Filter by availability.
+	Active *ListProductsRequestActive `json:"-" url:"active,omitempty"`
+	// The `nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// Your stable identifier, 1 to 255 characters.
+	ExternalID *string `json:"-" url:"externalId,omitempty"`
+	// Pass `true` to include archived objects.
+	IncludeArchived *ListProductsRequestIncludeArchived `json:"-" url:"includeArchived,omitempty"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"-" url:"limit,omitempty"`
 }
 
+type RetrieveProductsRequest struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Product string `json:"-" url:"-"`
+}
+
+type SearchProductsRequest struct {
+	// The `nextCursor` of the previous page, sent with the same `filters`. Leave it out, or send null, for the first page.
+	Cursor *string `json:"cursor,omitempty" url:"-"`
+	// Up to 20 entries, every one of which must hold: a condition `{ field, op, values }`, or a group `{ "or": [conditions] }` that holds when at least one of its conditions does. Leave it out, or send `[]`, to match every object, as the list does.
+	Filters []*SearchProductsRequestFiltersItem `json:"filters,omitempty" url:"-"`
+	// `true` to include archived objects. `false`, or leaving it out, leaves them out, as the list does.
+	IncludeArchived *bool `json:"includeArchived,omitempty" url:"-"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"limit,omitempty" url:"-"`
+}
+
+// A Product resource.
 type Product struct {
-	ID   string `json:"id" url:"id"`
+	// The Product ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `product`.
+	Object ProductObject `json:"object" url:"object"`
+	// When the object was created.
+	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
+	// Available for new orders and checkout.
+	Active bool `json:"active" url:"active"`
+	// When this resource was archived, or null.
+	ArchivedAt *time.Time `json:"archivedAt,omitempty" url:"archivedAt,omitempty"`
+	// What the resource represents.
+	Description *string `json:"description,omitempty" url:"description,omitempty"`
+	// What your customers see on invoices, credit notes, checkout and the portal; null uses the resource name.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// Your stable identifier, 1 to 255 characters.
+	ExternalID *string `json:"externalId,omitempty" url:"externalId,omitempty"`
+	// `true` for an object on a live account, `false` on a test account.
+	Livemode bool `json:"livemode" url:"livemode"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata" url:"metadata"`
+	// The resource name.
 	Name string `json:"name" url:"name"`
-	// What your customers see on invoices. Null means invoices show the product name.
-	DisplayName *string                `json:"displayName,omitempty" url:"displayName,omitempty"`
-	Description *string                `json:"description,omitempty" url:"description,omitempty"`
-	CreatedAt   time.Time              `json:"createdAt" url:"createdAt"`
-	UpdatedAt   time.Time              `json:"updatedAt" url:"updatedAt"`
-	Active      bool                   `json:"active" url:"active"`
-	ProductCode *string                `json:"productCode,omitempty" url:"productCode,omitempty"`
-	ExternalID  *string                `json:"externalId,omitempty" url:"externalId,omitempty"`
-	ArchivedAt  *time.Time             `json:"archivedAt,omitempty" url:"archivedAt,omitempty"`
-	Metadata    map[string]interface{} `json:"metadata,omitempty" url:"metadata,omitempty"`
+	// Your accounting or SKU code.
+	ProductCode *string `json:"productCode,omitempty" url:"productCode,omitempty"`
+	// When the object was last changed.
+	UpdatedAt time.Time `json:"updatedAt" url:"updatedAt"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
@@ -64,25 +100,11 @@ func (p *Product) GetID() string {
 	return p.ID
 }
 
-func (p *Product) GetName() string {
+func (p *Product) GetObject() ProductObject {
 	if p == nil {
 		return ""
 	}
-	return p.Name
-}
-
-func (p *Product) GetDisplayName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.DisplayName
-}
-
-func (p *Product) GetDescription() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Description
+	return p.Object
 }
 
 func (p *Product) GetCreatedAt() time.Time {
@@ -92,32 +114,11 @@ func (p *Product) GetCreatedAt() time.Time {
 	return p.CreatedAt
 }
 
-func (p *Product) GetUpdatedAt() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.UpdatedAt
-}
-
 func (p *Product) GetActive() bool {
 	if p == nil {
 		return false
 	}
 	return p.Active
-}
-
-func (p *Product) GetProductCode() *string {
-	if p == nil {
-		return nil
-	}
-	return p.ProductCode
-}
-
-func (p *Product) GetExternalID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.ExternalID
 }
 
 func (p *Product) GetArchivedAt() *time.Time {
@@ -127,11 +128,60 @@ func (p *Product) GetArchivedAt() *time.Time {
 	return p.ArchivedAt
 }
 
-func (p *Product) GetMetadata() map[string]interface{} {
+func (p *Product) GetDescription() *string {
+	if p == nil {
+		return nil
+	}
+	return p.Description
+}
+
+func (p *Product) GetDisplayName() *string {
+	if p == nil {
+		return nil
+	}
+	return p.DisplayName
+}
+
+func (p *Product) GetExternalID() *string {
+	if p == nil {
+		return nil
+	}
+	return p.ExternalID
+}
+
+func (p *Product) GetLivemode() bool {
+	if p == nil {
+		return false
+	}
+	return p.Livemode
+}
+
+func (p *Product) GetMetadata() map[string]string {
 	if p == nil {
 		return nil
 	}
 	return p.Metadata
+}
+
+func (p *Product) GetName() string {
+	if p == nil {
+		return ""
+	}
+	return p.Name
+}
+
+func (p *Product) GetProductCode() *string {
+	if p == nil {
+		return nil
+	}
+	return p.ProductCode
+}
+
+func (p *Product) GetUpdatedAt() time.Time {
+	if p == nil {
+		return time.Time{}
+	}
+	return p.UpdatedAt
 }
 
 func (p *Product) GetExtraProperties() map[string]interface{} {
@@ -143,8 +193,8 @@ func (p *Product) UnmarshalJSON(data []byte) error {
 	var unmarshaler = struct {
 		embed
 		CreatedAt  *internal.DateTime `json:"createdAt"`
-		UpdatedAt  *internal.DateTime `json:"updatedAt"`
 		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
 	}{
 		embed: embed(*p),
 	}
@@ -153,8 +203,8 @@ func (p *Product) UnmarshalJSON(data []byte) error {
 	}
 	*p = Product(unmarshaler.embed)
 	p.CreatedAt = unmarshaler.CreatedAt.Time()
-	p.UpdatedAt = unmarshaler.UpdatedAt.Time()
 	p.ArchivedAt = unmarshaler.ArchivedAt.TimePtr()
+	p.UpdatedAt = unmarshaler.UpdatedAt.Time()
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -169,13 +219,13 @@ func (p *Product) MarshalJSON() ([]byte, error) {
 	var marshaler = struct {
 		embed
 		CreatedAt  *internal.DateTime `json:"createdAt"`
-		UpdatedAt  *internal.DateTime `json:"updatedAt"`
 		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
 	}{
 		embed:      embed(*p),
 		CreatedAt:  internal.NewDateTime(p.CreatedAt),
-		UpdatedAt:  internal.NewDateTime(p.UpdatedAt),
 		ArchivedAt: internal.NewOptionalDateTime(p.ArchivedAt),
+		UpdatedAt:  internal.NewDateTime(p.UpdatedAt),
 	}
 	return json.Marshal(marshaler)
 }
@@ -192,499 +242,60 @@ func (p *Product) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-type ProductAttributeOutput struct {
-	ProductAttributeID string                        `json:"productAttributeId" url:"productAttributeId"`
-	Name               string                        `json:"name" url:"name"`
-	Active             bool                          `json:"active" url:"active"`
-	Pricing            *ProductPricingOutput         `json:"pricing,omitempty" url:"pricing,omitempty"`
-	CreditBenefits     []*ProductCreditBenefitOutput `json:"creditBenefits" url:"creditBenefits"`
+// A page of a list, newest first.
+type ProductList struct {
+	// The type of object. Always `list`.
+	Object ProductListObject `json:"object" url:"object"`
+	// The resources on this page.
+	Data []*Product `json:"data" url:"data"`
+	// Whether another page follows this one.
+	HasMore bool `json:"hasMore" url:"hasMore"`
+	// Send it as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"nextCursor,omitempty" url:"nextCursor,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *ProductAttributeOutput) GetProductAttributeID() string {
+func (p *ProductList) GetObject() ProductListObject {
 	if p == nil {
 		return ""
 	}
-	return p.ProductAttributeID
+	return p.Object
 }
 
-func (p *ProductAttributeOutput) GetName() string {
-	if p == nil {
-		return ""
-	}
-	return p.Name
-}
-
-func (p *ProductAttributeOutput) GetActive() bool {
-	if p == nil {
-		return false
-	}
-	return p.Active
-}
-
-func (p *ProductAttributeOutput) GetPricing() *ProductPricingOutput {
-	if p == nil {
-		return nil
-	}
-	return p.Pricing
-}
-
-func (p *ProductAttributeOutput) GetCreditBenefits() []*ProductCreditBenefitOutput {
-	if p == nil {
-		return nil
-	}
-	return p.CreditBenefits
-}
-
-func (p *ProductAttributeOutput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductAttributeOutput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductAttributeOutput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductAttributeOutput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductAttributeOutput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductAttributeUpsert struct {
-	ProductAttributeID *string                      `json:"productAttributeId,omitempty" url:"productAttributeId,omitempty"`
-	Name               string                       `json:"name" url:"name"`
-	Active             *bool                        `json:"active,omitempty" url:"active,omitempty"`
-	Pricing            *ProductPricingInput         `json:"pricing" url:"pricing"`
-	CreditBenefits     []*ProductCreditBenefitInput `json:"creditBenefits,omitempty" url:"creditBenefits,omitempty"`
-	TaxCode            *string                      `json:"taxCode,omitempty" url:"taxCode,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductAttributeUpsert) GetProductAttributeID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.ProductAttributeID
-}
-
-func (p *ProductAttributeUpsert) GetName() string {
-	if p == nil {
-		return ""
-	}
-	return p.Name
-}
-
-func (p *ProductAttributeUpsert) GetActive() *bool {
-	if p == nil {
-		return nil
-	}
-	return p.Active
-}
-
-func (p *ProductAttributeUpsert) GetPricing() *ProductPricingInput {
-	if p == nil {
-		return nil
-	}
-	return p.Pricing
-}
-
-func (p *ProductAttributeUpsert) GetCreditBenefits() []*ProductCreditBenefitInput {
-	if p == nil {
-		return nil
-	}
-	return p.CreditBenefits
-}
-
-func (p *ProductAttributeUpsert) GetTaxCode() *string {
-	if p == nil {
-		return nil
-	}
-	return p.TaxCode
-}
-
-func (p *ProductAttributeUpsert) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductAttributeUpsert) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductAttributeUpsert
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductAttributeUpsert(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductAttributeUpsert) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductCreditBenefitOutput struct {
-	ID                string   `json:"id" url:"id"`
-	CreditsCurrencyID *string  `json:"creditsCurrencyId,omitempty" url:"creditsCurrencyId,omitempty"`
-	Amount            float64  `json:"amount" url:"amount"`
-	Recipient         string   `json:"recipient" url:"recipient"`
-	IsInfiniteTotal   bool     `json:"isInfiniteTotal" url:"isInfiniteTotal"`
-	AllocationCadence string   `json:"allocationCadence" url:"allocationCadence"`
-	CreditGrantTiming *string  `json:"creditGrantTiming,omitempty" url:"creditGrantTiming,omitempty"`
-	OverageUnitPrice  *float64 `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
-	// Overage price per credit in the currency's minor units (40 is $0.40 for USD, ¥40 for JPY, 0.040 KWD for KWD), keyed by uppercase ISO 4217 currency code. On an invoice, an entry for the invoice currency on any of the order's pricing or credit benefits beats every overageUnitPrice; overageUnitPrice applies only when no holder has an entry for that currency. Writes keep the two consistent for the primary currency (the organization's default when the product is priced in it, else the product's only pricing currency; an order line's own currency): a map entry for it sets overageUnitPrice, winning when a write sends both, and an overageUnitPrice sent without the map updates an existing entry for it. A write that sends only overageUnitPrice never creates a map.
-	OverageUnitPrices    map[string]*float64 `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
-	RolloverAmount       *float64            `json:"rolloverAmount,omitempty" url:"rolloverAmount,omitempty"`
-	RolloverDuration     *float64            `json:"rolloverDuration,omitempty" url:"rolloverDuration,omitempty"`
-	RolloverDurationUnit *string             `json:"rolloverDurationUnit,omitempty" url:"rolloverDurationUnit,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductCreditBenefitOutput) GetID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ID
-}
-
-func (p *ProductCreditBenefitOutput) GetCreditsCurrencyID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.CreditsCurrencyID
-}
-
-func (p *ProductCreditBenefitOutput) GetAmount() float64 {
-	if p == nil {
-		return 0
-	}
-	return p.Amount
-}
-
-func (p *ProductCreditBenefitOutput) GetRecipient() string {
-	if p == nil {
-		return ""
-	}
-	return p.Recipient
-}
-
-func (p *ProductCreditBenefitOutput) GetIsInfiniteTotal() bool {
-	if p == nil {
-		return false
-	}
-	return p.IsInfiniteTotal
-}
-
-func (p *ProductCreditBenefitOutput) GetAllocationCadence() string {
-	if p == nil {
-		return ""
-	}
-	return p.AllocationCadence
-}
-
-func (p *ProductCreditBenefitOutput) GetCreditGrantTiming() *string {
-	if p == nil {
-		return nil
-	}
-	return p.CreditGrantTiming
-}
-
-func (p *ProductCreditBenefitOutput) GetOverageUnitPrice() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrice
-}
-
-func (p *ProductCreditBenefitOutput) GetOverageUnitPrices() map[string]*float64 {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrices
-}
-
-func (p *ProductCreditBenefitOutput) GetRolloverAmount() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.RolloverAmount
-}
-
-func (p *ProductCreditBenefitOutput) GetRolloverDuration() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.RolloverDuration
-}
-
-func (p *ProductCreditBenefitOutput) GetRolloverDurationUnit() *string {
-	if p == nil {
-		return nil
-	}
-	return p.RolloverDurationUnit
-}
-
-func (p *ProductCreditBenefitOutput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductCreditBenefitOutput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductCreditBenefitOutput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProductCreditBenefitOutput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductCreditBenefitOutput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductDetail struct {
-	ID   string `json:"id" url:"id"`
-	Name string `json:"name" url:"name"`
-	// What your customers see on invoices. Null means invoices show the product name.
-	DisplayName       *string                   `json:"displayName,omitempty" url:"displayName,omitempty"`
-	Description       *string                   `json:"description,omitempty" url:"description,omitempty"`
-	CreatedAt         time.Time                 `json:"createdAt" url:"createdAt"`
-	UpdatedAt         time.Time                 `json:"updatedAt" url:"updatedAt"`
-	Active            bool                      `json:"active" url:"active"`
-	ProductCode       *string                   `json:"productCode,omitempty" url:"productCode,omitempty"`
-	ExternalID        *string                   `json:"externalId,omitempty" url:"externalId,omitempty"`
-	ArchivedAt        *time.Time                `json:"archivedAt,omitempty" url:"archivedAt,omitempty"`
-	Metadata          map[string]interface{}    `json:"metadata,omitempty" url:"metadata,omitempty"`
-	ProductAttributes []*ProductAttributeOutput `json:"productAttributes" url:"productAttributes"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductDetail) GetID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ID
-}
-
-func (p *ProductDetail) GetName() string {
-	if p == nil {
-		return ""
-	}
-	return p.Name
-}
-
-func (p *ProductDetail) GetDisplayName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.DisplayName
-}
-
-func (p *ProductDetail) GetDescription() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Description
-}
-
-func (p *ProductDetail) GetCreatedAt() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.CreatedAt
-}
-
-func (p *ProductDetail) GetUpdatedAt() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.UpdatedAt
-}
-
-func (p *ProductDetail) GetActive() bool {
-	if p == nil {
-		return false
-	}
-	return p.Active
-}
-
-func (p *ProductDetail) GetProductCode() *string {
-	if p == nil {
-		return nil
-	}
-	return p.ProductCode
-}
-
-func (p *ProductDetail) GetExternalID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.ExternalID
-}
-
-func (p *ProductDetail) GetArchivedAt() *time.Time {
-	if p == nil {
-		return nil
-	}
-	return p.ArchivedAt
-}
-
-func (p *ProductDetail) GetMetadata() map[string]interface{} {
-	if p == nil {
-		return nil
-	}
-	return p.Metadata
-}
-
-func (p *ProductDetail) GetProductAttributes() []*ProductAttributeOutput {
-	if p == nil {
-		return nil
-	}
-	return p.ProductAttributes
-}
-
-func (p *ProductDetail) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductDetail) UnmarshalJSON(data []byte) error {
-	type embed ProductDetail
-	var unmarshaler = struct {
-		embed
-		CreatedAt  *internal.DateTime `json:"createdAt"`
-		UpdatedAt  *internal.DateTime `json:"updatedAt"`
-		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = ProductDetail(unmarshaler.embed)
-	p.CreatedAt = unmarshaler.CreatedAt.Time()
-	p.UpdatedAt = unmarshaler.UpdatedAt.Time()
-	p.ArchivedAt = unmarshaler.ArchivedAt.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductDetail) MarshalJSON() ([]byte, error) {
-	type embed ProductDetail
-	var marshaler = struct {
-		embed
-		CreatedAt  *internal.DateTime `json:"createdAt"`
-		UpdatedAt  *internal.DateTime `json:"updatedAt"`
-		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
-	}{
-		embed:      embed(*p),
-		CreatedAt:  internal.NewDateTime(p.CreatedAt),
-		UpdatedAt:  internal.NewDateTime(p.UpdatedAt),
-		ArchivedAt: internal.NewOptionalDateTime(p.ArchivedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (p *ProductDetail) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductListResponse struct {
-	Data       []*Product  `json:"data" url:"data"`
-	Pagination *Pagination `json:"pagination" url:"pagination"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProductListResponse) GetData() []*Product {
+func (p *ProductList) GetData() []*Product {
 	if p == nil {
 		return nil
 	}
 	return p.Data
 }
 
-func (p *ProductListResponse) GetPagination() *Pagination {
+func (p *ProductList) GetHasMore() bool {
+	if p == nil {
+		return false
+	}
+	return p.HasMore
+}
+
+func (p *ProductList) GetNextCursor() *string {
 	if p == nil {
 		return nil
 	}
-	return p.Pagination
+	return p.NextCursor
 }
 
-func (p *ProductListResponse) GetExtraProperties() map[string]interface{} {
+func (p *ProductList) GetExtraProperties() map[string]interface{} {
 	return p.extraProperties
 }
 
-func (p *ProductListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductListResponse
+func (p *ProductList) UnmarshalJSON(data []byte) error {
+	type unmarshaler ProductList
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = ProductListResponse(value)
+	*p = ProductList(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -694,7 +305,7 @@ func (p *ProductListResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (p *ProductListResponse) String() string {
+func (p *ProductList) String() string {
 	if len(p.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
 			return value
@@ -706,600 +317,338 @@ func (p *ProductListResponse) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-type ProductPricePointOutput struct {
-	Currency         string                      `json:"currency" url:"currency"`
-	UnitPrice        float64                     `json:"unitPrice" url:"unitPrice"`
-	Tiers            []*ProductPricingTierOutput `json:"tiers,omitempty" url:"tiers,omitempty"`
-	MinQuantity      *float64                    `json:"minQuantity,omitempty" url:"minQuantity,omitempty"`
-	MaxQuantity      *float64                    `json:"maxQuantity,omitempty" url:"maxQuantity,omitempty"`
-	IncludedQuantity *float64                    `json:"includedQuantity,omitempty" url:"includedQuantity,omitempty"`
+// The type of object. Always `list`.
+type ProductListObject string
+
+const (
+	ProductListObjectList ProductListObject = "list"
+)
+
+func NewProductListObjectFromString(s string) (ProductListObject, error) {
+	switch s {
+	case "list":
+		return ProductListObjectList, nil
+	}
+	var t ProductListObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p ProductListObject) Ptr() *ProductListObject {
+	return &p
+}
+
+// The type of object. Always `product`.
+type ProductObject string
+
+const (
+	ProductObjectProduct ProductObject = "product"
+)
+
+func NewProductObjectFromString(s string) (ProductObject, error) {
+	switch s {
+	case "product":
+		return ProductObjectProduct, nil
+	}
+	var t ProductObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p ProductObject) Ptr() *ProductObject {
+	return &p
+}
+
+// One condition on a field of the products searched.
+type SearchProductsCondition struct {
+	// The field to compare, with the operators it takes:
+	// - `name` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The product's `name`. Every operator ignores case.
+	// - `displayName` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The product's `displayName`. Every operator ignores case. A product whose `displayName` is null has none.
+	// - `description` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The product's `description`. Every operator ignores case. A product whose `description` is null has none.
+	// - `externalId` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): Your `externalId` for the product. `eq`, `ne`, `in` and `notIn` compare exactly, case included, as the list's filter does. A product whose `externalId` is null has none.
+	// - `productCode` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The product's `productCode`. Every operator ignores case. A product whose `productCode` is null has none.
+	// - `active` (`eq`): The product's `active`: `true` matches products that can be sold, `false` the rest.
+	// - `createdAt` (`gt`, `gte`, `lt`, `lte`): When the product was created.
+	// - `updatedAt` (`gt`, `gte`, `lt`, `lte`): When the product was last changed.
+	// - `metadata.<key>` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The value stored under `<key>` in the object's `metadata`, everything after `metadata.` taken whole as the key (dots included, up to 255 characters, no NUL). Only a value stored as a string counts: a number or boolean saved through the legacy API has no value for search, even where the object returns it as a string. `eq`, `ne`, `in` and `notIn` compare exactly, case included.
+	Field string `json:"field" url:"field"`
+	// How to compare. `eq` and `ne` take one value, `in` and `notIn` a list. `gt`, `gte`, `lt` and `lte` compare a number or a timestamp with one value. `startsWith` matches the start of a text field's value and `contains` any part of it, both ignoring case, with one value; `contains` needs at least 3 characters. Each field takes only the operators listed against it. A field with no value (null on the object returned) matches no condition, `ne` and `notIn` included.
+	Op SearchProductsConditionOp `json:"op" url:"op"`
+	// The values to compare with, as strings, 1 to 100 of 1 to 500 characters each, without the NUL character; exactly one for every operator but `in` and `notIn`. An amount is an optional `-` and 1 to 18 digits of minor units (`"100000"`), a timestamp ISO 8601 UTC ending in `Z` with at most 3 fractional-second digits, a boolean `"true"` or `"false"`, a currency a lowercase ISO 4217 code.
+	Values []string `json:"values" url:"values"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *ProductPricePointOutput) GetCurrency() string {
-	if p == nil {
+func (s *SearchProductsCondition) GetField() string {
+	if s == nil {
 		return ""
 	}
-	return p.Currency
+	return s.Field
 }
 
-func (p *ProductPricePointOutput) GetUnitPrice() float64 {
-	if p == nil {
-		return 0
+func (s *SearchProductsCondition) GetOp() SearchProductsConditionOp {
+	if s == nil {
+		return ""
 	}
-	return p.UnitPrice
+	return s.Op
 }
 
-func (p *ProductPricePointOutput) GetTiers() []*ProductPricingTierOutput {
-	if p == nil {
+func (s *SearchProductsCondition) GetValues() []string {
+	if s == nil {
 		return nil
 	}
-	return p.Tiers
+	return s.Values
 }
 
-func (p *ProductPricePointOutput) GetMinQuantity() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.MinQuantity
+func (s *SearchProductsCondition) GetExtraProperties() map[string]interface{} {
+	return s.extraProperties
 }
 
-func (p *ProductPricePointOutput) GetMaxQuantity() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.MaxQuantity
-}
-
-func (p *ProductPricePointOutput) GetIncludedQuantity() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.IncludedQuantity
-}
-
-func (p *ProductPricePointOutput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductPricePointOutput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductPricePointOutput
+func (s *SearchProductsCondition) UnmarshalJSON(data []byte) error {
+	type unmarshaler SearchProductsCondition
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = ProductPricePointOutput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	*s = SearchProductsCondition(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *s)
 	if err != nil {
 		return err
 	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
+	s.extraProperties = extraProperties
+	s.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (p *ProductPricePointOutput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+func (s *SearchProductsCondition) String() string {
+	if len(s.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(p); err == nil {
+	if value, err := internal.StringifyJSON(s); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", p)
+	return fmt.Sprintf("%#v", s)
 }
 
-type ProductPricingOutput struct {
-	PricingType       ProductPricingOutputPricingType `json:"pricingType" url:"pricingType"`
-	ChargeType        string                          `json:"chargeType" url:"chargeType"`
-	PricingModel      *string                         `json:"pricingModel,omitempty" url:"pricingModel,omitempty"`
-	EventName         *string                         `json:"eventName,omitempty" url:"eventName,omitempty"`
-	SignalType        *ProductPricingOutputSignalType `json:"signalType,omitempty" url:"signalType,omitempty"`
-	BillingFrequency  *string                         `json:"billingFrequency,omitempty" url:"billingFrequency,omitempty"`
-	BillingType       *string                         `json:"billingType,omitempty" url:"billingType,omitempty"`
-	CreditsCurrencyID *string                         `json:"creditsCurrencyId,omitempty" url:"creditsCurrencyId,omitempty"`
-	CreditCost        *float64                        `json:"creditCost,omitempty" url:"creditCost,omitempty"`
-	UnitValue         *float64                        `json:"unitValue,omitempty" url:"unitValue,omitempty"`
-	OverageUnitPrice  *float64                        `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
-	// Overage price per credit in the currency's minor units (40 is $0.40 for USD, ¥40 for JPY, 0.040 KWD for KWD), keyed by uppercase ISO 4217 currency code. On an invoice, an entry for the invoice currency on any of the order's pricing or credit benefits beats every overageUnitPrice; overageUnitPrice applies only when no holder has an entry for that currency. Writes keep the two consistent for the primary currency (the organization's default when the product is priced in it, else the product's only pricing currency; an order line's own currency): a map entry for it sets overageUnitPrice, winning when a write sends both, and an overageUnitPrice sent without the map updates an existing entry for it. A write that sends only overageUnitPrice never creates a map.
-	OverageUnitPrices  map[string]*float64        `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
-	PercentageValue    *float64                   `json:"percentageValue,omitempty" url:"percentageValue,omitempty"`
-	CostPlusMultiplier *float64                   `json:"costPlusMultiplier,omitempty" url:"costPlusMultiplier,omitempty"`
-	PricePoints        []*ProductPricePointOutput `json:"pricePoints" url:"pricePoints"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (p *ProductPricingOutput) GetPricingType() ProductPricingOutputPricingType {
-	if p == nil {
-		return ""
-	}
-	return p.PricingType
-}
-
-func (p *ProductPricingOutput) GetChargeType() string {
-	if p == nil {
-		return ""
-	}
-	return p.ChargeType
-}
-
-func (p *ProductPricingOutput) GetPricingModel() *string {
-	if p == nil {
-		return nil
-	}
-	return p.PricingModel
-}
-
-func (p *ProductPricingOutput) GetEventName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.EventName
-}
-
-func (p *ProductPricingOutput) GetSignalType() *ProductPricingOutputSignalType {
-	if p == nil {
-		return nil
-	}
-	return p.SignalType
-}
-
-func (p *ProductPricingOutput) GetBillingFrequency() *string {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProductPricingOutput) GetBillingType() *string {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProductPricingOutput) GetCreditsCurrencyID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.CreditsCurrencyID
-}
-
-func (p *ProductPricingOutput) GetCreditCost() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.CreditCost
-}
-
-func (p *ProductPricingOutput) GetUnitValue() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.UnitValue
-}
-
-func (p *ProductPricingOutput) GetOverageUnitPrice() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrice
-}
-
-func (p *ProductPricingOutput) GetOverageUnitPrices() map[string]*float64 {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrices
-}
-
-func (p *ProductPricingOutput) GetPercentageValue() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.PercentageValue
-}
-
-func (p *ProductPricingOutput) GetCostPlusMultiplier() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.CostPlusMultiplier
-}
-
-func (p *ProductPricingOutput) GetPricePoints() []*ProductPricePointOutput {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProductPricingOutput) GetExtraProperties() map[string]interface{} {
-	return p.ExtraProperties
-}
-
-func (p *ProductPricingOutput) UnmarshalJSON(data []byte) error {
-	type embed ProductPricingOutput
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = ProductPricingOutput(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.ExtraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProductPricingOutput) MarshalJSON() ([]byte, error) {
-	type embed ProductPricingOutput
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, p.ExtraProperties)
-}
-
-func (p *ProductPricingOutput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProductPricingOutputPricingType string
+// How to compare. `eq` and `ne` take one value, `in` and `notIn` a list. `gt`, `gte`, `lt` and `lte` compare a number or a timestamp with one value. `startsWith` matches the start of a text field's value and `contains` any part of it, both ignoring case, with one value; `contains` needs at least 3 characters. Each field takes only the operators listed against it. A field with no value (null on the object returned) matches no condition, `ne` and `notIn` included.
+type SearchProductsConditionOp string
 
 const (
-	ProductPricingOutputPricingTypeRecurringPerUnit             ProductPricingOutputPricingType = "RecurringPerUnit"
-	ProductPricingOutputPricingTypeRecurringGraduated           ProductPricingOutputPricingType = "RecurringGraduated"
-	ProductPricingOutputPricingTypeRecurringVolume              ProductPricingOutputPricingType = "RecurringVolume"
-	ProductPricingOutputPricingTypeRecurringPercentOfTotal      ProductPricingOutputPricingType = "RecurringPercentOfTotal"
-	ProductPricingOutputPricingTypeUsagePerUnit                 ProductPricingOutputPricingType = "UsagePerUnit"
-	ProductPricingOutputPricingTypeUsageGraduated               ProductPricingOutputPricingType = "UsageGraduated"
-	ProductPricingOutputPricingTypeUsageVolume                  ProductPricingOutputPricingType = "UsageVolume"
-	ProductPricingOutputPricingTypeUsagePrepaidCredits          ProductPricingOutputPricingType = "UsagePrepaidCredits"
-	ProductPricingOutputPricingTypeUsageBracketedPrepaidCredits ProductPricingOutputPricingType = "UsageBracketedPrepaidCredits"
-	ProductPricingOutputPricingTypeUsageCostPlus                ProductPricingOutputPricingType = "UsageCostPlus"
-	ProductPricingOutputPricingTypeOneTimePerUnit               ProductPricingOutputPricingType = "OneTimePerUnit"
-	ProductPricingOutputPricingTypeSeatBasedPerUnit             ProductPricingOutputPricingType = "SeatBasedPerUnit"
-	ProductPricingOutputPricingTypeSeatBasedGraduated           ProductPricingOutputPricingType = "SeatBasedGraduated"
-	ProductPricingOutputPricingTypeSeatBasedVolume              ProductPricingOutputPricingType = "SeatBasedVolume"
-	ProductPricingOutputPricingTypeSeatBasedPrepaidCredits      ProductPricingOutputPricingType = "SeatBasedPrepaidCredits"
+	SearchProductsConditionOpEq         SearchProductsConditionOp = "eq"
+	SearchProductsConditionOpNe         SearchProductsConditionOp = "ne"
+	SearchProductsConditionOpIn         SearchProductsConditionOp = "in"
+	SearchProductsConditionOpNotIn      SearchProductsConditionOp = "notIn"
+	SearchProductsConditionOpGt         SearchProductsConditionOp = "gt"
+	SearchProductsConditionOpGte        SearchProductsConditionOp = "gte"
+	SearchProductsConditionOpLt         SearchProductsConditionOp = "lt"
+	SearchProductsConditionOpLte        SearchProductsConditionOp = "lte"
+	SearchProductsConditionOpStartsWith SearchProductsConditionOp = "startsWith"
+	SearchProductsConditionOpContains   SearchProductsConditionOp = "contains"
 )
 
-func NewProductPricingOutputPricingTypeFromString(s string) (ProductPricingOutputPricingType, error) {
+func NewSearchProductsConditionOpFromString(s string) (SearchProductsConditionOp, error) {
 	switch s {
-	case "RecurringPerUnit":
-		return ProductPricingOutputPricingTypeRecurringPerUnit, nil
-	case "RecurringGraduated":
-		return ProductPricingOutputPricingTypeRecurringGraduated, nil
-	case "RecurringVolume":
-		return ProductPricingOutputPricingTypeRecurringVolume, nil
-	case "RecurringPercentOfTotal":
-		return ProductPricingOutputPricingTypeRecurringPercentOfTotal, nil
-	case "UsagePerUnit":
-		return ProductPricingOutputPricingTypeUsagePerUnit, nil
-	case "UsageGraduated":
-		return ProductPricingOutputPricingTypeUsageGraduated, nil
-	case "UsageVolume":
-		return ProductPricingOutputPricingTypeUsageVolume, nil
-	case "UsagePrepaidCredits":
-		return ProductPricingOutputPricingTypeUsagePrepaidCredits, nil
-	case "UsageBracketedPrepaidCredits":
-		return ProductPricingOutputPricingTypeUsageBracketedPrepaidCredits, nil
-	case "UsageCostPlus":
-		return ProductPricingOutputPricingTypeUsageCostPlus, nil
-	case "OneTimePerUnit":
-		return ProductPricingOutputPricingTypeOneTimePerUnit, nil
-	case "SeatBasedPerUnit":
-		return ProductPricingOutputPricingTypeSeatBasedPerUnit, nil
-	case "SeatBasedGraduated":
-		return ProductPricingOutputPricingTypeSeatBasedGraduated, nil
-	case "SeatBasedVolume":
-		return ProductPricingOutputPricingTypeSeatBasedVolume, nil
-	case "SeatBasedPrepaidCredits":
-		return ProductPricingOutputPricingTypeSeatBasedPrepaidCredits, nil
+	case "eq":
+		return SearchProductsConditionOpEq, nil
+	case "ne":
+		return SearchProductsConditionOpNe, nil
+	case "in":
+		return SearchProductsConditionOpIn, nil
+	case "notIn":
+		return SearchProductsConditionOpNotIn, nil
+	case "gt":
+		return SearchProductsConditionOpGt, nil
+	case "gte":
+		return SearchProductsConditionOpGte, nil
+	case "lt":
+		return SearchProductsConditionOpLt, nil
+	case "lte":
+		return SearchProductsConditionOpLte, nil
+	case "startsWith":
+		return SearchProductsConditionOpStartsWith, nil
+	case "contains":
+		return SearchProductsConditionOpContains, nil
 	}
-	var t ProductPricingOutputPricingType
+	var t SearchProductsConditionOp
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (p ProductPricingOutputPricingType) Ptr() *ProductPricingOutputPricingType {
-	return &p
+func (s SearchProductsConditionOp) Ptr() *SearchProductsConditionOp {
+	return &s
 }
 
-type ProductPricingOutputSignalType string
-
-const (
-	ProductPricingOutputSignalTypeActivity ProductPricingOutputSignalType = "activity"
-	ProductPricingOutputSignalTypeOutcome  ProductPricingOutputSignalType = "outcome"
-)
-
-func NewProductPricingOutputSignalTypeFromString(s string) (ProductPricingOutputSignalType, error) {
-	switch s {
-	case "activity":
-		return ProductPricingOutputSignalTypeActivity, nil
-	case "outcome":
-		return ProductPricingOutputSignalTypeOutcome, nil
-	}
-	var t ProductPricingOutputSignalType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProductPricingOutputSignalType) Ptr() *ProductPricingOutputSignalType {
-	return &p
-}
-
-type ProductPricingTierOutput struct {
-	FlatAmount      *float64                                 `json:"flatAmount,omitempty" url:"flatAmount,omitempty"`
-	Index           *float64                                 `json:"index,omitempty" url:"index,omitempty"`
-	LowerBound      float64                                  `json:"lowerBound" url:"lowerBound"`
-	Number          *float64                                 `json:"number,omitempty" url:"number,omitempty"`
-	TierBillingType *ProductPricingTierOutputTierBillingType `json:"tierBillingType,omitempty" url:"tierBillingType,omitempty"`
-	UnitAmount      *float64                                 `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
-	UpperBound      *float64                                 `json:"upperBound,omitempty" url:"upperBound,omitempty"`
+// Conditions of which at least one must hold. A group holds conditions only, never another group.
+type SearchProductsGroup struct {
+	// 1 to 10 conditions, at least one of which must hold. Groups don't nest.
+	Or []*SearchProductsCondition `json:"or" url:"or"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *ProductPricingTierOutput) GetFlatAmount() *float64 {
-	if p == nil {
+func (s *SearchProductsGroup) GetOr() []*SearchProductsCondition {
+	if s == nil {
 		return nil
 	}
-	return p.FlatAmount
+	return s.Or
 }
 
-func (p *ProductPricingTierOutput) GetIndex() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.Index
+func (s *SearchProductsGroup) GetExtraProperties() map[string]interface{} {
+	return s.extraProperties
 }
 
-func (p *ProductPricingTierOutput) GetLowerBound() float64 {
-	if p == nil {
-		return 0
-	}
-	return p.LowerBound
-}
-
-func (p *ProductPricingTierOutput) GetNumber() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.Number
-}
-
-func (p *ProductPricingTierOutput) GetTierBillingType() *ProductPricingTierOutputTierBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.TierBillingType
-}
-
-func (p *ProductPricingTierOutput) GetUnitAmount() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.UnitAmount
-}
-
-func (p *ProductPricingTierOutput) GetUpperBound() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.UpperBound
-}
-
-func (p *ProductPricingTierOutput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProductPricingTierOutput) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProductPricingTierOutput
+func (s *SearchProductsGroup) UnmarshalJSON(data []byte) error {
+	type unmarshaler SearchProductsGroup
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = ProductPricingTierOutput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	*s = SearchProductsGroup(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *s)
 	if err != nil {
 		return err
 	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
+	s.extraProperties = extraProperties
+	s.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (p *ProductPricingTierOutput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+func (s *SearchProductsGroup) String() string {
+	if len(s.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(p); err == nil {
+	if value, err := internal.StringifyJSON(s); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", p)
+	return fmt.Sprintf("%#v", s)
 }
 
-type ProductPricingTierOutputTierBillingType string
+type ListProductsRequestActive string
 
 const (
-	ProductPricingTierOutputTierBillingTypeFlat    ProductPricingTierOutputTierBillingType = "flat"
-	ProductPricingTierOutputTierBillingTypePerUnit ProductPricingTierOutputTierBillingType = "perUnit"
+	ListProductsRequestActiveTrue  ListProductsRequestActive = "true"
+	ListProductsRequestActiveFalse ListProductsRequestActive = "false"
 )
 
-func NewProductPricingTierOutputTierBillingTypeFromString(s string) (ProductPricingTierOutputTierBillingType, error) {
+func NewListProductsRequestActiveFromString(s string) (ListProductsRequestActive, error) {
 	switch s {
-	case "flat":
-		return ProductPricingTierOutputTierBillingTypeFlat, nil
-	case "perUnit":
-		return ProductPricingTierOutputTierBillingTypePerUnit, nil
+	case "true":
+		return ListProductsRequestActiveTrue, nil
+	case "false":
+		return ListProductsRequestActiveFalse, nil
 	}
-	var t ProductPricingTierOutputTierBillingType
+	var t ListProductsRequestActive
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (p ProductPricingTierOutputTierBillingType) Ptr() *ProductPricingTierOutputTierBillingType {
-	return &p
+func (l ListProductsRequestActive) Ptr() *ListProductsRequestActive {
+	return &l
+}
+
+type ListProductsRequestIncludeArchived string
+
+const (
+	ListProductsRequestIncludeArchivedTrue  ListProductsRequestIncludeArchived = "true"
+	ListProductsRequestIncludeArchivedFalse ListProductsRequestIncludeArchived = "false"
+)
+
+func NewListProductsRequestIncludeArchivedFromString(s string) (ListProductsRequestIncludeArchived, error) {
+	switch s {
+	case "true":
+		return ListProductsRequestIncludeArchivedTrue, nil
+	case "false":
+		return ListProductsRequestIncludeArchivedFalse, nil
+	}
+	var t ListProductsRequestIncludeArchived
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (l ListProductsRequestIncludeArchived) Ptr() *ListProductsRequestIncludeArchived {
+	return &l
+}
+
+// A condition, or an `or` group of conditions of which at least one must hold. An entry with an `or` key is a group.
+type SearchProductsRequestFiltersItem struct {
+	SearchProductsCondition *SearchProductsCondition
+	SearchProductsGroup     *SearchProductsGroup
+
+	typ string
+}
+
+func (s *SearchProductsRequestFiltersItem) GetSearchProductsCondition() *SearchProductsCondition {
+	if s == nil {
+		return nil
+	}
+	return s.SearchProductsCondition
+}
+
+func (s *SearchProductsRequestFiltersItem) GetSearchProductsGroup() *SearchProductsGroup {
+	if s == nil {
+		return nil
+	}
+	return s.SearchProductsGroup
+}
+
+func (s *SearchProductsRequestFiltersItem) UnmarshalJSON(data []byte) error {
+	valueSearchProductsCondition := new(SearchProductsCondition)
+	if err := json.Unmarshal(data, &valueSearchProductsCondition); err == nil {
+		s.typ = "SearchProductsCondition"
+		s.SearchProductsCondition = valueSearchProductsCondition
+		return nil
+	}
+	valueSearchProductsGroup := new(SearchProductsGroup)
+	if err := json.Unmarshal(data, &valueSearchProductsGroup); err == nil {
+		s.typ = "SearchProductsGroup"
+		s.SearchProductsGroup = valueSearchProductsGroup
+		return nil
+	}
+	return fmt.Errorf("%s cannot be deserialized as a %T", data, s)
+}
+
+func (s SearchProductsRequestFiltersItem) MarshalJSON() ([]byte, error) {
+	if s.typ == "SearchProductsCondition" || s.SearchProductsCondition != nil {
+		return json.Marshal(s.SearchProductsCondition)
+	}
+	if s.typ == "SearchProductsGroup" || s.SearchProductsGroup != nil {
+		return json.Marshal(s.SearchProductsGroup)
+	}
+	return nil, fmt.Errorf("type %T does not include a non-empty union type", s)
+}
+
+type SearchProductsRequestFiltersItemVisitor interface {
+	VisitSearchProductsCondition(*SearchProductsCondition) error
+	VisitSearchProductsGroup(*SearchProductsGroup) error
+}
+
+func (s *SearchProductsRequestFiltersItem) Accept(visitor SearchProductsRequestFiltersItemVisitor) error {
+	if s.typ == "SearchProductsCondition" || s.SearchProductsCondition != nil {
+		return visitor.VisitSearchProductsCondition(s.SearchProductsCondition)
+	}
+	if s.typ == "SearchProductsGroup" || s.SearchProductsGroup != nil {
+		return visitor.VisitSearchProductsGroup(s.SearchProductsGroup)
+	}
+	return fmt.Errorf("type %T does not include a non-empty union type", s)
 }
 
 type UpdateProductRequest struct {
-	Name *string `json:"name,omitempty" url:"name,omitempty"`
-	// What your customers see on invoices, up to 250 characters. Omit it or send null to use the product name.
-	DisplayName       *string                   `json:"displayName,omitempty" url:"displayName,omitempty"`
-	Description       *string                   `json:"description,omitempty" url:"description,omitempty"`
-	Active            *bool                     `json:"active,omitempty" url:"active,omitempty"`
-	ProductCode       *string                   `json:"productCode,omitempty" url:"productCode,omitempty"`
-	ExternalID        *string                   `json:"externalId,omitempty" url:"externalId,omitempty"`
-	Metadata          map[string]interface{}    `json:"metadata,omitempty" url:"metadata,omitempty"`
-	ProductAttributes []*ProductAttributeUpsert `json:"productAttributes,omitempty" url:"productAttributes,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (u *UpdateProductRequest) GetName() *string {
-	if u == nil {
-		return nil
-	}
-	return u.Name
-}
-
-func (u *UpdateProductRequest) GetDisplayName() *string {
-	if u == nil {
-		return nil
-	}
-	return u.DisplayName
-}
-
-func (u *UpdateProductRequest) GetDescription() *string {
-	if u == nil {
-		return nil
-	}
-	return u.Description
-}
-
-func (u *UpdateProductRequest) GetActive() *bool {
-	if u == nil {
-		return nil
-	}
-	return u.Active
-}
-
-func (u *UpdateProductRequest) GetProductCode() *string {
-	if u == nil {
-		return nil
-	}
-	return u.ProductCode
-}
-
-func (u *UpdateProductRequest) GetExternalID() *string {
-	if u == nil {
-		return nil
-	}
-	return u.ExternalID
-}
-
-func (u *UpdateProductRequest) GetMetadata() map[string]interface{} {
-	if u == nil {
-		return nil
-	}
-	return u.Metadata
-}
-
-func (u *UpdateProductRequest) GetProductAttributes() []*ProductAttributeUpsert {
-	if u == nil {
-		return nil
-	}
-	return u.ProductAttributes
-}
-
-func (u *UpdateProductRequest) GetExtraProperties() map[string]interface{} {
-	return u.extraProperties
-}
-
-func (u *UpdateProductRequest) UnmarshalJSON(data []byte) error {
-	type unmarshaler UpdateProductRequest
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*u = UpdateProductRequest(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *u)
-	if err != nil {
-		return err
-	}
-	u.extraProperties = extraProperties
-	u.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (u *UpdateProductRequest) String() string {
-	if len(u.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(u.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(u); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", u)
-}
-
-type UpdateProductByExternalIDRequest struct {
-	ExternalID string                `json:"-" url:"-"`
-	Body       *UpdateProductRequest `json:"-" url:"-"`
-}
-
-func (u *UpdateProductByExternalIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(UpdateProductRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	u.Body = body
-	return nil
-}
-
-func (u *UpdateProductByExternalIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(u.Body)
-}
-
-type UpdateProductByIDRequest struct {
-	ID   string                `json:"-" url:"-"`
-	Body *UpdateProductRequest `json:"-" url:"-"`
-}
-
-func (u *UpdateProductByIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(UpdateProductRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	u.Body = body
-	return nil
-}
-
-func (u *UpdateProductByIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(u.Body)
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Product string `json:"-" url:"-"`
+	// Available for new orders and checkout.
+	Active *bool `json:"active,omitempty" url:"-"`
+	// What the resource represents.
+	Description *string `json:"description,omitempty" url:"-"`
+	// What your customers see on invoices, credit notes, checkout and the portal; null uses the resource name.
+	DisplayName *string `json:"displayName,omitempty" url:"-"`
+	// Your stable identifier, 1 to 255 characters after surrounding spaces are removed, unique across your products, archived ones included, and compared exactly, case included; a taken one is `resource_exists`. Can't be cleared. Changing it is refused with `external_id_scopes_meter` while an emitting warehouse meter is scoped to the product. After a change, a signal sent under the old ID is stored with no product: it is not refused, and it no longer counts for this product. The old ID is free at once, and another product can take it; signals sent under it then count for that product. Past signals, orders and invoices stay with the product.
+	ExternalID *string `json:"externalId,omitempty" url:"-"`
+	// String key-value pairs of your own, up to 500 characters per value. Replaces the whole map; `{}` clears it. Refused for a product whose saved metadata holds values other than strings.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// The resource name.
+	Name *string `json:"name,omitempty" url:"-"`
+	// Your accounting or SKU code.
+	ProductCode *string `json:"productCode,omitempty" url:"-"`
 }
