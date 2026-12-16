@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/paid-ai/paid-go/v2/core"
+	"github.com/paid-ai/paid-go/v3/core"
 )
 
 // ErrorDecoder decodes *http.Response errors and returns a

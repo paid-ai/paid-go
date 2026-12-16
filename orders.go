@@ -5,1170 +5,186 @@ package api
 import (
 	json "encoding/json"
 	fmt "fmt"
-	internal "github.com/paid-ai/paid-go/v2/internal"
+	internal "github.com/paid-ai/paid-go/v3/internal"
 	time "time"
 )
 
-type ActivateOrderByIDRequest struct {
-	ID string `json:"-" url:"-"`
+type ActivateOrdersRequest struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Order string `json:"-" url:"-"`
 }
 
-type BatchSeatAssignmentsRequest struct {
-	ID          string                                        `json:"-" url:"-"`
-	Assignments []*BatchSeatAssignmentsRequestAssignmentsItem `json:"assignments,omitempty" url:"-"`
+type CreateRateCardOrderRequest struct {
+	// Required. The currency the order bills in, as a lowercase ISO 4217 code, e.g. `usd`. Must be one of the account's active currencies; an order keeps its currency if the currency is made inactive later.
+	Currency string `json:"currency" url:"-"`
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Customer string `json:"customer" url:"-"`
+	// The rate card lines assigned before activation, and any recurring price lines, such as a flat platform fee or a price that grants credits. At least one rate card line is required, and a price can appear once.
+	Lines []*CreateRateCardOrderRequestLinesItem `json:"lines,omitempty" url:"-"`
+	// When billing starts.
+	StartsAt time.Time `json:"startsAt" url:"-"`
+	// Up to 100 `con_` contacts of the customer who pays (the customer's `parent`, else the customer), who receive the order's invoice emails. Left out or `[]`, the order lists none and its emails go to the customer's billing and accounts payable contacts. Another customer's contact is `customer_mismatch` and an archived one `resource_archived`, both with `param: billingContacts[i]`.
+	BillingContacts []string `json:"billingContacts,omitempty" url:"-"`
+	// When the order invoices: every calendar month, on `anchorDay`, or on the day it starts when `anchorDay` is left out.
+	BillingCycle *CreateRateCardOrderRequestBillingCycle `json:"billingCycle,omitempty" url:"-"`
+	// Exclusive end; null means no end.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"-"`
+	// Your stable identifier, 1 to 255 characters.
+	ExternalID      *string               `json:"externalId,omitempty" url:"-"`
+	InvoiceSettings *OrderInvoiceSettings `json:"invoiceSettings,omitempty" url:"-"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// The resource name.
+	Name *string `json:"name,omitempty" url:"-"`
+	// Changes to the list price for this deal: contracted prices, discounts and surcharges. They belong to the order: deleting a draft order deletes them, and on a running order only an amendment adds or ends entries. Defaults to none.
+	NegotiatedPricing []*NegotiatedPricingEntryInput `json:"negotiatedPricing,omitempty" url:"-"`
+	// Invoice payment terms.
+	PaymentTerms *CreateRateCardOrderRequestPaymentTerms `json:"paymentTerms,omitempty" url:"-"`
+	// Purchase-order number printed on invoices.
+	PurchaseOrderNumber *string `json:"purchaseOrderNumber,omitempty" url:"-"`
 }
 
-type CreateOrderRequest struct {
-	CustomerID        string              `json:"customerId" url:"-"`
-	BillingCustomerID *string             `json:"billingCustomerId,omitempty" url:"-"`
-	BillingContactIDs []string            `json:"billingContactIds,omitempty" url:"-"`
-	Name              *string             `json:"name,omitempty" url:"-"`
-	StartDate         *time.Time          `json:"startDate,omitempty" url:"-"`
-	EndDate           *time.Time          `json:"endDate,omitempty" url:"-"`
-	SubscriptionTerms *int                `json:"subscriptionTerms,omitempty" url:"-"`
-	CreationState     *OrderCreationState `json:"creationState,omitempty" url:"-"`
-	// Day of month for billing anchor (1-31). Defaults to start date day if not provided.
-	BillingAnchor            *int                            `json:"billingAnchor,omitempty" url:"-"`
-	PaymentTerms             *CreateOrderRequestPaymentTerms `json:"paymentTerms,omitempty" url:"-"`
-	ExternalID               *string                         `json:"externalId,omitempty" url:"-"`
-	Metadata                 map[string]interface{}          `json:"metadata,omitempty" url:"-"`
-	Currency                 *string                         `json:"currency,omitempty" url:"-"`
-	AutoPostInvoices         *bool                           `json:"autoPostInvoices,omitempty" url:"-"`
-	AutoSendBillingEmails    *bool                           `json:"autoSendBillingEmails,omitempty" url:"-"`
-	AutoSendPaymentEmails    *bool                           `json:"autoSendPaymentEmails,omitempty" url:"-"`
-	Lines                    []*CreateOrderLineRequest       `json:"lines,omitempty" url:"-"`
-	BillingFrequencyOverride *OrderBillingFrequencyOverride  `json:"billingFrequencyOverride,omitempty" url:"-"`
-	// Purchase order number printed on invoices generated from this order.
-	PurchaseOrderReference *string `json:"purchaseOrderReference,omitempty" url:"-"`
-}
-
-func (c *CreateOrderRequest) UnmarshalJSON(data []byte) error {
-	type unmarshaler CreateOrderRequest
+func (c *CreateRateCardOrderRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreateRateCardOrderRequest
 	var body unmarshaler
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
-	*c = CreateOrderRequest(body)
+	*c = CreateRateCardOrderRequest(body)
 	return nil
 }
 
-func (c *CreateOrderRequest) MarshalJSON() ([]byte, error) {
-	type embed CreateOrderRequest
+func (c *CreateRateCardOrderRequest) MarshalJSON() ([]byte, error) {
+	type embed CreateRateCardOrderRequest
 	var marshaler = struct {
 		embed
-		StartDate *internal.DateTime `json:"startDate,omitempty"`
-		EndDate   *internal.DateTime `json:"endDate,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
 	}{
-		embed:     embed(*c),
-		StartDate: internal.NewOptionalDateTime(c.StartDate),
-		EndDate:   internal.NewOptionalDateTime(c.EndDate),
+		embed:    embed(*c),
+		StartsAt: internal.NewDateTime(c.StartsAt),
+		EndsAt:   internal.NewOptionalDateTime(c.EndsAt),
 	}
 	return json.Marshal(marshaler)
 }
 
-type DeleteOrderByIDRequest struct {
-	ID string `json:"-" url:"-"`
+type DeactivateOrdersRequest struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Order string `json:"-" url:"-"`
 }
 
-type GetOrderByIDRequest struct {
-	ID string `json:"-" url:"-"`
-}
-
-type GetOrderLinesRequest struct {
-	ID     string `json:"-" url:"-"`
-	Limit  *int   `json:"-" url:"limit,omitempty"`
-	Offset *int   `json:"-" url:"offset,omitempty"`
-}
-
-type ListOrderSeatsRequest struct {
-	ID                string                       `json:"-" url:"-"`
-	Limit             *int                         `json:"-" url:"limit,omitempty"`
-	Offset            *int                         `json:"-" url:"offset,omitempty"`
-	ProductExternalID *string                      `json:"-" url:"productExternalId,omitempty"`
-	Status            *ListOrderSeatsRequestStatus `json:"-" url:"status,omitempty"`
+type DeleteOrdersRequest struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Order string `json:"-" url:"-"`
 }
 
 type ListOrdersRequest struct {
-	Limit  *int `json:"-" url:"limit,omitempty"`
-	Offset *int `json:"-" url:"offset,omitempty"`
-	// Filter by customer ID.
-	CustomerID *string `json:"-" url:"customerId,omitempty"`
-	// Filter by customer external ID.
-	ExternalCustomerID *string `json:"-" url:"externalCustomerId,omitempty"`
-	// Filter by the order's external ID (exact match).
+	// The `nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Customer *string `json:"-" url:"customer,omitempty"`
+	// Exclusive end filter.
+	EndsAtLt *time.Time `json:"-" url:"endsAt[lt],omitempty"`
+	// Your stable identifier, 1 to 255 characters.
 	ExternalID *string `json:"-" url:"externalId,omitempty"`
-	// Filter by creation state: draft or active.
-	CreationState *ListOrdersRequestCreationState `json:"-" url:"creationState,omitempty"`
-	// Filter by derived order status. draft: not yet activated. paused: billing is paused. ended: end date is in the past. active: activated, not paused, and not ended.
-	Status *OrderStatusFilter `json:"-" url:"status,omitempty"`
-	// Only orders whose start date is on or after this date. Accepts an ISO 8601 date or date-time. Date-only values (e.g. 2026-06-30) are treated as UTC; date-times without an explicit timezone offset are ambiguous, so include one (e.g. 2026-06-30T00:00:00-05:00) when precision matters.
-	StartDateFrom *string `json:"-" url:"startDateFrom,omitempty"`
-	// Only orders whose start date is on or before this date. Accepts an ISO 8601 date or date-time. Date-only values (e.g. 2026-06-30) are treated as UTC; date-times without an explicit timezone offset are ambiguous, so include one (e.g. 2026-06-30T00:00:00-05:00) when precision matters.
-	StartDateTo *string `json:"-" url:"startDateTo,omitempty"`
-	// Only orders whose end date is on or after this date. Orders without an end date are not matched. Accepts an ISO 8601 date or date-time. Date-only values (e.g. 2026-06-30) are treated as UTC; date-times without an explicit timezone offset are ambiguous, so include one (e.g. 2026-06-30T00:00:00-05:00) when precision matters.
-	EndDateFrom *string `json:"-" url:"endDateFrom,omitempty"`
-	// Only orders whose end date is on or before this date. Orders without an end date are not matched. Accepts an ISO 8601 date or date-time. Date-only values (e.g. 2026-06-30) are treated as UTC; date-times without an explicit timezone offset are ambiguous, so include one (e.g. 2026-06-30T00:00:00-05:00) when precision matters.
-	EndDateTo *string `json:"-" url:"endDateTo,omitempty"`
+	// Include ended orders; defaults to true.
+	IncludeEnded *ListOrdersRequestIncludeEnded `json:"-" url:"includeEnded,omitempty"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"-" url:"limit,omitempty"`
+	// Inclusive start filter.
+	StartsAtGte *time.Time `json:"-" url:"startsAt[gte],omitempty"`
+	// Order lifecycle state.
+	Status *ListOrdersRequestStatus `json:"-" url:"status,omitempty"`
 }
 
-type BatchSeatAssignmentsResponse struct {
-	Data []*OrderSeat `json:"data" url:"data"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
+type PauseOrderRequest struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Order string `json:"-" url:"-"`
+	// Why invoicing is paused, recorded with the pause and in the audit log. Up to 500 characters. When none is sent, `Paused through the API` is recorded.
+	Reason *string `json:"reason,omitempty" url:"-"`
 }
 
-func (b *BatchSeatAssignmentsResponse) GetData() []*OrderSeat {
-	if b == nil {
-		return nil
-	}
-	return b.Data
+type ResumeOrdersRequest struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Order string `json:"-" url:"-"`
 }
 
-func (b *BatchSeatAssignmentsResponse) GetExtraProperties() map[string]interface{} {
-	return b.extraProperties
+type RetrieveOrdersRequest struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Order string `json:"-" url:"-"`
 }
 
-func (b *BatchSeatAssignmentsResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler BatchSeatAssignmentsResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*b = BatchSeatAssignmentsResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *b)
-	if err != nil {
-		return err
-	}
-	b.extraProperties = extraProperties
-	b.rawJSON = json.RawMessage(data)
-	return nil
+type SearchOrdersRequest struct {
+	// The `nextCursor` of the previous page, sent with the same `filters`. Leave it out, or send null, for the first page.
+	Cursor *string `json:"cursor,omitempty" url:"-"`
+	// Up to 20 entries, every one of which must hold: a condition `{ field, op, values }`, or a group `{ "or": [conditions] }` that holds when at least one of its conditions does. Leave it out, or send `[]`, to match every object, as the list does.
+	Filters []*SearchOrdersRequestFiltersItem `json:"filters,omitempty" url:"-"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"limit,omitempty" url:"-"`
 }
 
-func (b *BatchSeatAssignmentsResponse) String() string {
-	if len(b.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(b.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(b); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", b)
-}
-
-type CreateOrderLineAttributeRequest struct {
-	Name     string                                  `json:"name" url:"name"`
-	Quantity *int                                    `json:"quantity,omitempty" url:"quantity,omitempty"`
-	Pricing  *CreateOrderLineAttributeRequestPricing `json:"pricing" url:"pricing"`
+// A rate card line on a new order.
+type CreateRateCardOrderLine struct {
+	// The rate card to bill. The line pins the version in effect at its start.
+	RateCard *CreateRateCardOrderLineRateCard `json:"rateCard" url:"rateCard"`
+	// Exclusive line end.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// The resource name.
+	Name *string `json:"name,omitempty" url:"name,omitempty"`
+	// Line start; defaults to the order.
+	StartsAt *time.Time `json:"startsAt,omitempty" url:"startsAt,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (c *CreateOrderLineAttributeRequest) GetName() string {
-	if c == nil {
-		return ""
-	}
-	return c.Name
-}
-
-func (c *CreateOrderLineAttributeRequest) GetQuantity() *int {
+func (c *CreateRateCardOrderLine) GetRateCard() *CreateRateCardOrderLineRateCard {
 	if c == nil {
 		return nil
 	}
-	return c.Quantity
+	return c.RateCard
 }
 
-func (c *CreateOrderLineAttributeRequest) GetPricing() *CreateOrderLineAttributeRequestPricing {
+func (c *CreateRateCardOrderLine) GetEndsAt() *time.Time {
 	if c == nil {
 		return nil
 	}
-	return c.Pricing
+	return c.EndsAt
 }
 
-func (c *CreateOrderLineAttributeRequest) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreateOrderLineAttributeRequest) UnmarshalJSON(data []byte) error {
-	type unmarshaler CreateOrderLineAttributeRequest
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CreateOrderLineAttributeRequest(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreateOrderLineAttributeRequest) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreateOrderLineAttributeRequestPricing struct {
-	EventName  *string                                          `json:"eventName,omitempty" url:"eventName,omitempty"`
-	ChargeType CreateOrderLineAttributeRequestPricingChargeType `json:"chargeType" url:"chargeType"`
-	// Single flat price point for this order attribute override. Do not send a currency-keyed map here.
-	PricePoints                  *CreateOrderLineAttributeRequestPricingPricePoints      `json:"pricePoints" url:"pricePoints"`
-	PricingModel                 CreateOrderLineAttributeRequestPricingPricingModel      `json:"pricingModel" url:"pricingModel"`
-	BillingFrequency             *CreateOrderLineAttributeRequestPricingBillingFrequency `json:"billingFrequency,omitempty" url:"billingFrequency,omitempty"`
-	BillingFrequencyCustomMonths *int                                                    `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	// When the charge is billed. A usage charge must use arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time charge.
-	BillingType       *CreateOrderLineAttributeRequestPricingBillingType `json:"billingType,omitempty" url:"billingType,omitempty"`
-	SignalType        *CreateOrderLineAttributeRequestPricingSignalType  `json:"signalType,omitempty" url:"signalType,omitempty"`
-	CreditsCurrencyID *string                                            `json:"creditsCurrencyId,omitempty" url:"creditsCurrencyId,omitempty"`
-	// Credit amount, exact to at most 6 decimal places.
-	CreditCost       *float64 `json:"creditCost,omitempty" url:"creditCost,omitempty"`
-	OverageUnitPrice *int     `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
-	// Overage price per credit in the currency's minor units (40 is $0.40 for USD, ¥40 for JPY, 0.040 KWD for KWD), keyed by uppercase ISO 4217 currency code. On an invoice, an entry for the invoice currency on any of the order's pricing or credit benefits beats every overageUnitPrice; overageUnitPrice applies only when no holder has an entry for that currency. Writes keep the two consistent for the primary currency (the organization's default when the product is priced in it, else the product's only pricing currency; an order line's own currency): a map entry for it sets overageUnitPrice, winning when a write sends both, and an overageUnitPrice sent without the map updates an existing entry for it. A write that sends only overageUnitPrice never creates a map.
-	OverageUnitPrices map[string]*int `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
-	// Credit amount, exact to at most 6 decimal places.
-	CreditRolloverAmount *float64                                                        `json:"creditRolloverAmount,omitempty" url:"creditRolloverAmount,omitempty"`
-	CreditBenefits       []*CreateOrderLineAttributeRequestPricingCreditBenefitsItem     `json:"creditBenefits,omitempty" url:"creditBenefits,omitempty"`
-	PricingInput         *CreateOrderLineAttributeRequestPricingPricingInput             `json:"pricingInput,omitempty" url:"pricingInput,omitempty"`
-	CreditUnitBrackets   []*CreateOrderLineAttributeRequestPricingCreditUnitBracketsItem `json:"creditUnitBrackets,omitempty" url:"creditUnitBrackets,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetEventName() *string {
-	if c == nil {
-		return nil
-	}
-	return c.EventName
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetChargeType() CreateOrderLineAttributeRequestPricingChargeType {
-	if c == nil {
-		return ""
-	}
-	return c.ChargeType
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetPricePoints() *CreateOrderLineAttributeRequestPricingPricePoints {
-	if c == nil {
-		return nil
-	}
-	return c.PricePoints
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetPricingModel() CreateOrderLineAttributeRequestPricingPricingModel {
-	if c == nil {
-		return ""
-	}
-	return c.PricingModel
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetBillingFrequency() *CreateOrderLineAttributeRequestPricingBillingFrequency {
-	if c == nil {
-		return nil
-	}
-	return c.BillingFrequency
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetBillingFrequencyCustomMonths() *int {
-	if c == nil {
-		return nil
-	}
-	return c.BillingFrequencyCustomMonths
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetBillingType() *CreateOrderLineAttributeRequestPricingBillingType {
-	if c == nil {
-		return nil
-	}
-	return c.BillingType
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetSignalType() *CreateOrderLineAttributeRequestPricingSignalType {
-	if c == nil {
-		return nil
-	}
-	return c.SignalType
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetCreditsCurrencyID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CreditsCurrencyID
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetCreditCost() *float64 {
-	if c == nil {
-		return nil
-	}
-	return c.CreditCost
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetOverageUnitPrice() *int {
-	if c == nil {
-		return nil
-	}
-	return c.OverageUnitPrice
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetOverageUnitPrices() map[string]*int {
-	if c == nil {
-		return nil
-	}
-	return c.OverageUnitPrices
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetCreditRolloverAmount() *float64 {
-	if c == nil {
-		return nil
-	}
-	return c.CreditRolloverAmount
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetCreditBenefits() []*CreateOrderLineAttributeRequestPricingCreditBenefitsItem {
-	if c == nil {
-		return nil
-	}
-	return c.CreditBenefits
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetPricingInput() *CreateOrderLineAttributeRequestPricingPricingInput {
-	if c == nil {
-		return nil
-	}
-	return c.PricingInput
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetCreditUnitBrackets() []*CreateOrderLineAttributeRequestPricingCreditUnitBracketsItem {
-	if c == nil {
-		return nil
-	}
-	return c.CreditUnitBrackets
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) UnmarshalJSON(data []byte) error {
-	type unmarshaler CreateOrderLineAttributeRequestPricing
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CreateOrderLineAttributeRequestPricing(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreateOrderLineAttributeRequestPricing) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreateOrderLineAttributeRequestPricingBillingFrequency string
-
-const (
-	CreateOrderLineAttributeRequestPricingBillingFrequencyMonthly      CreateOrderLineAttributeRequestPricingBillingFrequency = "monthly"
-	CreateOrderLineAttributeRequestPricingBillingFrequencyQuarterly    CreateOrderLineAttributeRequestPricingBillingFrequency = "quarterly"
-	CreateOrderLineAttributeRequestPricingBillingFrequencySemiAnnually CreateOrderLineAttributeRequestPricingBillingFrequency = "semiAnnually"
-	CreateOrderLineAttributeRequestPricingBillingFrequencyAnnual       CreateOrderLineAttributeRequestPricingBillingFrequency = "annual"
-	CreateOrderLineAttributeRequestPricingBillingFrequencyCustom       CreateOrderLineAttributeRequestPricingBillingFrequency = "custom"
-)
-
-func NewCreateOrderLineAttributeRequestPricingBillingFrequencyFromString(s string) (CreateOrderLineAttributeRequestPricingBillingFrequency, error) {
-	switch s {
-	case "monthly":
-		return CreateOrderLineAttributeRequestPricingBillingFrequencyMonthly, nil
-	case "quarterly":
-		return CreateOrderLineAttributeRequestPricingBillingFrequencyQuarterly, nil
-	case "semiAnnually":
-		return CreateOrderLineAttributeRequestPricingBillingFrequencySemiAnnually, nil
-	case "annual":
-		return CreateOrderLineAttributeRequestPricingBillingFrequencyAnnual, nil
-	case "custom":
-		return CreateOrderLineAttributeRequestPricingBillingFrequencyCustom, nil
-	}
-	var t CreateOrderLineAttributeRequestPricingBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreateOrderLineAttributeRequestPricingBillingFrequency) Ptr() *CreateOrderLineAttributeRequestPricingBillingFrequency {
-	return &c
-}
-
-// When the charge is billed. A usage charge must use arrears, prepaid credits included; to sell credits up front, add a credit benefit to a recurring, seat or one-time charge.
-type CreateOrderLineAttributeRequestPricingBillingType string
-
-const (
-	CreateOrderLineAttributeRequestPricingBillingTypeAdvance CreateOrderLineAttributeRequestPricingBillingType = "advance"
-	CreateOrderLineAttributeRequestPricingBillingTypeArrears CreateOrderLineAttributeRequestPricingBillingType = "arrears"
-)
-
-func NewCreateOrderLineAttributeRequestPricingBillingTypeFromString(s string) (CreateOrderLineAttributeRequestPricingBillingType, error) {
-	switch s {
-	case "advance":
-		return CreateOrderLineAttributeRequestPricingBillingTypeAdvance, nil
-	case "arrears":
-		return CreateOrderLineAttributeRequestPricingBillingTypeArrears, nil
-	}
-	var t CreateOrderLineAttributeRequestPricingBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreateOrderLineAttributeRequestPricingBillingType) Ptr() *CreateOrderLineAttributeRequestPricingBillingType {
-	return &c
-}
-
-type CreateOrderLineAttributeRequestPricingChargeType string
-
-const (
-	CreateOrderLineAttributeRequestPricingChargeTypeUsage     CreateOrderLineAttributeRequestPricingChargeType = "usage"
-	CreateOrderLineAttributeRequestPricingChargeTypeRecurring CreateOrderLineAttributeRequestPricingChargeType = "recurring"
-	CreateOrderLineAttributeRequestPricingChargeTypeOneTime   CreateOrderLineAttributeRequestPricingChargeType = "oneTime"
-	CreateOrderLineAttributeRequestPricingChargeTypeSeatBased CreateOrderLineAttributeRequestPricingChargeType = "seatBased"
-)
-
-func NewCreateOrderLineAttributeRequestPricingChargeTypeFromString(s string) (CreateOrderLineAttributeRequestPricingChargeType, error) {
-	switch s {
-	case "usage":
-		return CreateOrderLineAttributeRequestPricingChargeTypeUsage, nil
-	case "recurring":
-		return CreateOrderLineAttributeRequestPricingChargeTypeRecurring, nil
-	case "oneTime":
-		return CreateOrderLineAttributeRequestPricingChargeTypeOneTime, nil
-	case "seatBased":
-		return CreateOrderLineAttributeRequestPricingChargeTypeSeatBased, nil
-	}
-	var t CreateOrderLineAttributeRequestPricingChargeType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreateOrderLineAttributeRequestPricingChargeType) Ptr() *CreateOrderLineAttributeRequestPricingChargeType {
-	return &c
-}
-
-type CreateOrderLineAttributeRequestPricingCreditBenefitsItem struct {
-	ID                string                                                             `json:"id" url:"id"`
-	CreditsCurrencyID *string                                                            `json:"creditsCurrencyId,omitempty" url:"creditsCurrencyId,omitempty"`
-	Recipient         *CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipient `json:"recipient,omitempty" url:"recipient,omitempty"`
-	// Credit amount, exact to at most 6 decimal places.
-	Amount           float64 `json:"amount" url:"amount"`
-	OverageUnitPrice *int    `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
-	// Overage price per credit in the currency's minor units (40 is $0.40 for USD, ¥40 for JPY, 0.040 KWD for KWD), keyed by uppercase ISO 4217 currency code. On an invoice, an entry for the invoice currency on any of the order's pricing or credit benefits beats every overageUnitPrice; overageUnitPrice applies only when no holder has an entry for that currency. Writes keep the two consistent for the primary currency (the organization's default when the product is priced in it, else the product's only pricing currency; an order line's own currency): a map entry for it sets overageUnitPrice, winning when a write sends both, and an overageUnitPrice sent without the map updates an existing entry for it. A write that sends only overageUnitPrice never creates a map.
-	OverageUnitPrices map[string]*int `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
-	// Credit amount, exact to at most 6 decimal places.
-	RolloverAmount       *float64                                                                      `json:"rolloverAmount,omitempty" url:"rolloverAmount,omitempty"`
-	RolloverDuration     *int                                                                          `json:"rolloverDuration,omitempty" url:"rolloverDuration,omitempty"`
-	RolloverDurationUnit *CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnit `json:"rolloverDurationUnit,omitempty" url:"rolloverDurationUnit,omitempty"`
-	AllocationCadence    *CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadence    `json:"allocationCadence,omitempty" url:"allocationCadence,omitempty"`
-	CreditGrantTiming    *CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTiming    `json:"creditGrantTiming,omitempty" url:"creditGrantTiming,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ID
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetCreditsCurrencyID() *string {
-	if c == nil {
-		return nil
-	}
-	return c.CreditsCurrencyID
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetRecipient() *CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipient {
-	if c == nil {
-		return nil
-	}
-	return c.Recipient
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetAmount() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.Amount
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetOverageUnitPrice() *int {
-	if c == nil {
-		return nil
-	}
-	return c.OverageUnitPrice
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetOverageUnitPrices() map[string]*int {
-	if c == nil {
-		return nil
-	}
-	return c.OverageUnitPrices
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetRolloverAmount() *float64 {
-	if c == nil {
-		return nil
-	}
-	return c.RolloverAmount
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetRolloverDuration() *int {
-	if c == nil {
-		return nil
-	}
-	return c.RolloverDuration
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetRolloverDurationUnit() *CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnit {
-	if c == nil {
-		return nil
-	}
-	return c.RolloverDurationUnit
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetAllocationCadence() *CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadence {
-	if c == nil {
-		return nil
-	}
-	return c.AllocationCadence
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetCreditGrantTiming() *CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTiming {
-	if c == nil {
-		return nil
-	}
-	return c.CreditGrantTiming
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler CreateOrderLineAttributeRequestPricingCreditBenefitsItem
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CreateOrderLineAttributeRequestPricingCreditBenefitsItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditBenefitsItem) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadence string
-
-const (
-	CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadenceUpfront      CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadence = "upfront"
-	CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadenceMonthly      CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadence = "monthly"
-	CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadenceQuarterly    CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadence = "quarterly"
-	CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadenceSemiAnnually CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadence = "semi_annually"
-)
-
-func NewCreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadenceFromString(s string) (CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadence, error) {
-	switch s {
-	case "upfront":
-		return CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadenceUpfront, nil
-	case "monthly":
-		return CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadenceMonthly, nil
-	case "quarterly":
-		return CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadenceQuarterly, nil
-	case "semi_annually":
-		return CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadenceSemiAnnually, nil
-	}
-	var t CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadence
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadence) Ptr() *CreateOrderLineAttributeRequestPricingCreditBenefitsItemAllocationCadence {
-	return &c
-}
-
-type CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTiming string
-
-const (
-	CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTimingOnPayment         CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTiming = "on_payment"
-	CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTimingOnInvoicePosted   CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTiming = "on_invoice_posted"
-	CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTimingOnOrderActivation CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTiming = "on_order_activation"
-)
-
-func NewCreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTimingFromString(s string) (CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTiming, error) {
-	switch s {
-	case "on_payment":
-		return CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTimingOnPayment, nil
-	case "on_invoice_posted":
-		return CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTimingOnInvoicePosted, nil
-	case "on_order_activation":
-		return CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTimingOnOrderActivation, nil
-	}
-	var t CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTiming
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTiming) Ptr() *CreateOrderLineAttributeRequestPricingCreditBenefitsItemCreditGrantTiming {
-	return &c
-}
-
-type CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipient string
-
-const (
-	CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipientOrganization CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipient = "organization"
-	CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipientSeat         CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipient = "seat"
-)
-
-func NewCreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipientFromString(s string) (CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipient, error) {
-	switch s {
-	case "organization":
-		return CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipientOrganization, nil
-	case "seat":
-		return CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipientSeat, nil
-	}
-	var t CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipient
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipient) Ptr() *CreateOrderLineAttributeRequestPricingCreditBenefitsItemRecipient {
-	return &c
-}
-
-type CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnit string
-
-const (
-	CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnitDays   CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnit = "days"
-	CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnitMonths CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnit = "months"
-)
-
-func NewCreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnitFromString(s string) (CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnit, error) {
-	switch s {
-	case "days":
-		return CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnitDays, nil
-	case "months":
-		return CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnitMonths, nil
-	}
-	var t CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnit
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnit) Ptr() *CreateOrderLineAttributeRequestPricingCreditBenefitsItemRolloverDurationUnit {
-	return &c
-}
-
-type CreateOrderLineAttributeRequestPricingCreditUnitBracketsItem struct {
-	UpTo *int `json:"upTo,omitempty" url:"upTo,omitempty"`
-	// Credit amount, exact to at most 6 decimal places.
-	CreditUnits float64 `json:"creditUnits" url:"creditUnits"`
-	// Credits burned per unit in this band (graduated), instead of the flat creditUnits per signal. Brackets must be all flat or all graduated. Requires the graduated-credit-brackets flag.
-	CreditUnitsPerUnit *float64 `json:"creditUnitsPerUnit,omitempty" url:"creditUnitsPerUnit,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditUnitBracketsItem) GetUpTo() *int {
-	if c == nil {
-		return nil
-	}
-	return c.UpTo
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditUnitBracketsItem) GetCreditUnits() float64 {
-	if c == nil {
-		return 0
-	}
-	return c.CreditUnits
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditUnitBracketsItem) GetCreditUnitsPerUnit() *float64 {
-	if c == nil {
-		return nil
-	}
-	return c.CreditUnitsPerUnit
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditUnitBracketsItem) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditUnitBracketsItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler CreateOrderLineAttributeRequestPricingCreditUnitBracketsItem
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CreateOrderLineAttributeRequestPricingCreditUnitBracketsItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreateOrderLineAttributeRequestPricingCreditUnitBracketsItem) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// Single flat price point for this order attribute override. Do not send a currency-keyed map here.
-type CreateOrderLineAttributeRequestPricingPricePoints struct {
-	Currency         *string                                                       `json:"currency,omitempty" url:"currency,omitempty"`
-	UnitPrice        int                                                           `json:"unitPrice" url:"unitPrice"`
-	MinQuantity      *int                                                          `json:"minQuantity,omitempty" url:"minQuantity,omitempty"`
-	IncludedQuantity *int                                                          `json:"includedQuantity,omitempty" url:"includedQuantity,omitempty"`
-	Tiers            []*CreateOrderLineAttributeRequestPricingPricePointsTiersItem `json:"tiers,omitempty" url:"tiers,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePoints) GetCurrency() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Currency
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePoints) GetUnitPrice() int {
-	if c == nil {
-		return 0
-	}
-	return c.UnitPrice
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePoints) GetMinQuantity() *int {
-	if c == nil {
-		return nil
-	}
-	return c.MinQuantity
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePoints) GetIncludedQuantity() *int {
-	if c == nil {
-		return nil
-	}
-	return c.IncludedQuantity
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePoints) GetTiers() []*CreateOrderLineAttributeRequestPricingPricePointsTiersItem {
-	if c == nil {
-		return nil
-	}
-	return c.Tiers
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePoints) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePoints) UnmarshalJSON(data []byte) error {
-	type unmarshaler CreateOrderLineAttributeRequestPricingPricePoints
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CreateOrderLineAttributeRequestPricingPricePoints(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePoints) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreateOrderLineAttributeRequestPricingPricePointsTiersItem struct {
-	FlatAmount      *int                                                                       `json:"flatAmount,omitempty" url:"flatAmount,omitempty"`
-	Index           *float64                                                                   `json:"index,omitempty" url:"index,omitempty"`
-	LowerBound      *int                                                                       `json:"lowerBound,omitempty" url:"lowerBound,omitempty"`
-	Number          *int                                                                       `json:"number,omitempty" url:"number,omitempty"`
-	TierBillingType *CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingType `json:"tierBillingType,omitempty" url:"tierBillingType,omitempty"`
-	UnitAmount      *int                                                                       `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
-	UpperBound      *int                                                                       `json:"upperBound,omitempty" url:"upperBound,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePointsTiersItem) GetFlatAmount() *int {
-	if c == nil {
-		return nil
-	}
-	return c.FlatAmount
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePointsTiersItem) GetIndex() *float64 {
-	if c == nil {
-		return nil
-	}
-	return c.Index
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePointsTiersItem) GetLowerBound() *int {
-	if c == nil {
-		return nil
-	}
-	return c.LowerBound
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePointsTiersItem) GetNumber() *int {
-	if c == nil {
-		return nil
-	}
-	return c.Number
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePointsTiersItem) GetTierBillingType() *CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingType {
-	if c == nil {
-		return nil
-	}
-	return c.TierBillingType
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePointsTiersItem) GetUnitAmount() *int {
-	if c == nil {
-		return nil
-	}
-	return c.UnitAmount
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePointsTiersItem) GetUpperBound() *int {
-	if c == nil {
-		return nil
-	}
-	return c.UpperBound
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePointsTiersItem) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePointsTiersItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler CreateOrderLineAttributeRequestPricingPricePointsTiersItem
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CreateOrderLineAttributeRequestPricingPricePointsTiersItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricePointsTiersItem) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingType string
-
-const (
-	CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingTypeFlat    CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingType = "flat"
-	CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingTypePerUnit CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingType = "perUnit"
-)
-
-func NewCreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingTypeFromString(s string) (CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingType, error) {
-	switch s {
-	case "flat":
-		return CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingTypeFlat, nil
-	case "perUnit":
-		return CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingTypePerUnit, nil
-	}
-	var t CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingType) Ptr() *CreateOrderLineAttributeRequestPricingPricePointsTiersItemTierBillingType {
-	return &c
-}
-
-type CreateOrderLineAttributeRequestPricingPricingInput struct {
-	Kind CreateOrderLineAttributeRequestPricingPricingInputKind `json:"kind" url:"kind"`
-	// Key in the signal's data payload that supplies the bracket-matching quantity — for a signal with data {"rooms": 3}, use rooms. Dots address nested fields, for example dimensions.pages. Defaults to the top-level quantity field. Cannot be changed after the order is created.
-	Path *string `json:"path,omitempty" url:"path,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricingInput) GetKind() CreateOrderLineAttributeRequestPricingPricingInputKind {
-	if c == nil {
-		return ""
-	}
-	return c.Kind
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricingInput) GetPath() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Path
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricingInput) GetExtraProperties() map[string]interface{} {
-	return c.extraProperties
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricingInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler CreateOrderLineAttributeRequestPricingPricingInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*c = CreateOrderLineAttributeRequestPricingPricingInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.extraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreateOrderLineAttributeRequestPricingPricingInput) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreateOrderLineAttributeRequestPricingPricingInputKind string
-
-const (
-	CreateOrderLineAttributeRequestPricingPricingInputKindSignalQuantity CreateOrderLineAttributeRequestPricingPricingInputKind = "signalQuantity"
-)
-
-func NewCreateOrderLineAttributeRequestPricingPricingInputKindFromString(s string) (CreateOrderLineAttributeRequestPricingPricingInputKind, error) {
-	switch s {
-	case "signalQuantity":
-		return CreateOrderLineAttributeRequestPricingPricingInputKindSignalQuantity, nil
-	}
-	var t CreateOrderLineAttributeRequestPricingPricingInputKind
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreateOrderLineAttributeRequestPricingPricingInputKind) Ptr() *CreateOrderLineAttributeRequestPricingPricingInputKind {
-	return &c
-}
-
-type CreateOrderLineAttributeRequestPricingPricingModel string
-
-const (
-	CreateOrderLineAttributeRequestPricingPricingModelPerUnit                 CreateOrderLineAttributeRequestPricingPricingModel = "perUnit"
-	CreateOrderLineAttributeRequestPricingPricingModelVolumePricing           CreateOrderLineAttributeRequestPricingPricingModel = "volumePricing"
-	CreateOrderLineAttributeRequestPricingPricingModelGraduatedPricing        CreateOrderLineAttributeRequestPricingPricingModel = "graduatedPricing"
-	CreateOrderLineAttributeRequestPricingPricingModelPrepaidCredits          CreateOrderLineAttributeRequestPricingPricingModel = "prepaidCredits"
-	CreateOrderLineAttributeRequestPricingPricingModelBracketedPrepaidCredits CreateOrderLineAttributeRequestPricingPricingModel = "bracketedPrepaidCredits"
-	CreateOrderLineAttributeRequestPricingPricingModelFlat                    CreateOrderLineAttributeRequestPricingPricingModel = "flat"
-)
-
-func NewCreateOrderLineAttributeRequestPricingPricingModelFromString(s string) (CreateOrderLineAttributeRequestPricingPricingModel, error) {
-	switch s {
-	case "perUnit":
-		return CreateOrderLineAttributeRequestPricingPricingModelPerUnit, nil
-	case "volumePricing":
-		return CreateOrderLineAttributeRequestPricingPricingModelVolumePricing, nil
-	case "graduatedPricing":
-		return CreateOrderLineAttributeRequestPricingPricingModelGraduatedPricing, nil
-	case "prepaidCredits":
-		return CreateOrderLineAttributeRequestPricingPricingModelPrepaidCredits, nil
-	case "bracketedPrepaidCredits":
-		return CreateOrderLineAttributeRequestPricingPricingModelBracketedPrepaidCredits, nil
-	case "flat":
-		return CreateOrderLineAttributeRequestPricingPricingModelFlat, nil
-	}
-	var t CreateOrderLineAttributeRequestPricingPricingModel
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreateOrderLineAttributeRequestPricingPricingModel) Ptr() *CreateOrderLineAttributeRequestPricingPricingModel {
-	return &c
-}
-
-type CreateOrderLineAttributeRequestPricingSignalType string
-
-const (
-	CreateOrderLineAttributeRequestPricingSignalTypeActivity CreateOrderLineAttributeRequestPricingSignalType = "activity"
-	CreateOrderLineAttributeRequestPricingSignalTypeOutcome  CreateOrderLineAttributeRequestPricingSignalType = "outcome"
-)
-
-func NewCreateOrderLineAttributeRequestPricingSignalTypeFromString(s string) (CreateOrderLineAttributeRequestPricingSignalType, error) {
-	switch s {
-	case "activity":
-		return CreateOrderLineAttributeRequestPricingSignalTypeActivity, nil
-	case "outcome":
-		return CreateOrderLineAttributeRequestPricingSignalTypeOutcome, nil
-	}
-	var t CreateOrderLineAttributeRequestPricingSignalType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreateOrderLineAttributeRequestPricingSignalType) Ptr() *CreateOrderLineAttributeRequestPricingSignalType {
-	return &c
-}
-
-// When override `attributes` are omitted, the order will match the base product (or default plan if plans are configured).
-type CreateOrderLineRequest struct {
-	ProductID   string                             `json:"productId" url:"productId"`
-	Name        *string                            `json:"name,omitempty" url:"name,omitempty"`
-	Description *string                            `json:"description,omitempty" url:"description,omitempty"`
-	StartDate   *time.Time                         `json:"startDate,omitempty" url:"startDate,omitempty"`
-	EndDate     *time.Time                         `json:"endDate,omitempty" url:"endDate,omitempty"`
-	Attributes  []*CreateOrderLineAttributeRequest `json:"attributes,omitempty" url:"attributes,omitempty"`
-	LineType    *WritableOrderLineType             `json:"lineType,omitempty" url:"lineType,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (c *CreateOrderLineRequest) GetProductID() string {
-	if c == nil {
-		return ""
-	}
-	return c.ProductID
-}
-
-func (c *CreateOrderLineRequest) GetName() *string {
+func (c *CreateRateCardOrderLine) GetName() *string {
 	if c == nil {
 		return nil
 	}
 	return c.Name
 }
 
-func (c *CreateOrderLineRequest) GetDescription() *string {
+func (c *CreateRateCardOrderLine) GetStartsAt() *time.Time {
 	if c == nil {
 		return nil
 	}
-	return c.Description
+	return c.StartsAt
 }
 
-func (c *CreateOrderLineRequest) GetStartDate() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.StartDate
-}
-
-func (c *CreateOrderLineRequest) GetEndDate() *time.Time {
-	if c == nil {
-		return nil
-	}
-	return c.EndDate
-}
-
-func (c *CreateOrderLineRequest) GetAttributes() []*CreateOrderLineAttributeRequest {
-	if c == nil {
-		return nil
-	}
-	return c.Attributes
-}
-
-func (c *CreateOrderLineRequest) GetLineType() *WritableOrderLineType {
-	if c == nil {
-		return nil
-	}
-	return c.LineType
-}
-
-func (c *CreateOrderLineRequest) GetExtraProperties() map[string]interface{} {
+func (c *CreateRateCardOrderLine) GetExtraProperties() map[string]interface{} {
 	return c.extraProperties
 }
 
-func (c *CreateOrderLineRequest) UnmarshalJSON(data []byte) error {
-	type embed CreateOrderLineRequest
+func (c *CreateRateCardOrderLine) UnmarshalJSON(data []byte) error {
+	type embed CreateRateCardOrderLine
 	var unmarshaler = struct {
 		embed
-		StartDate *internal.DateTime `json:"startDate,omitempty"`
-		EndDate   *internal.DateTime `json:"endDate,omitempty"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
 	}{
 		embed: embed(*c),
 	}
 	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*c = CreateOrderLineRequest(unmarshaler.embed)
-	c.StartDate = unmarshaler.StartDate.TimePtr()
-	c.EndDate = unmarshaler.EndDate.TimePtr()
+	*c = CreateRateCardOrderLine(unmarshaler.embed)
+	c.EndsAt = unmarshaler.EndsAt.TimePtr()
+	c.StartsAt = unmarshaler.StartsAt.TimePtr()
 	extraProperties, err := internal.ExtractExtraProperties(data, *c)
 	if err != nil {
 		return err
@@ -1178,21 +194,21 @@ func (c *CreateOrderLineRequest) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (c *CreateOrderLineRequest) MarshalJSON() ([]byte, error) {
-	type embed CreateOrderLineRequest
+func (c *CreateRateCardOrderLine) MarshalJSON() ([]byte, error) {
+	type embed CreateRateCardOrderLine
 	var marshaler = struct {
 		embed
-		StartDate *internal.DateTime `json:"startDate,omitempty"`
-		EndDate   *internal.DateTime `json:"endDate,omitempty"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
 	}{
-		embed:     embed(*c),
-		StartDate: internal.NewOptionalDateTime(c.StartDate),
-		EndDate:   internal.NewOptionalDateTime(c.EndDate),
+		embed:    embed(*c),
+		EndsAt:   internal.NewOptionalDateTime(c.EndsAt),
+		StartsAt: internal.NewOptionalDateTime(c.StartsAt),
 	}
 	return json.Marshal(marshaler)
 }
 
-func (c *CreateOrderLineRequest) String() string {
+func (c *CreateRateCardOrderLine) String() string {
 	if len(c.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
 			return value
@@ -1204,37 +220,939 @@ func (c *CreateOrderLineRequest) String() string {
 	return fmt.Sprintf("%#v", c)
 }
 
+// The rate card to bill. The line pins the version in effect at its start.
+type CreateRateCardOrderLineRateCard struct {
+	// The account’s rate card key.
+	RateCard string `json:"rateCard" url:"rateCard"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CreateRateCardOrderLineRateCard) GetRateCard() string {
+	if c == nil {
+		return ""
+	}
+	return c.RateCard
+}
+
+func (c *CreateRateCardOrderLineRateCard) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *CreateRateCardOrderLineRateCard) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreateRateCardOrderLineRateCard
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CreateRateCardOrderLineRateCard(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CreateRateCardOrderLineRateCard) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// A recurring price line on a new order.
+type CreateRateCardOrderPriceLine struct {
+	// The recurring price to add, by its ID (the v2 `productAttributeId`). A percent-of-total price is refused; for a percent of usage, use a rate card modifier on the version's rates. It bills at its own amount, on the same invoices as the rate card usage. Any credit benefits it has are granted on the timing each benefit sets (on activation unless the benefit says otherwise).
+	Price *CreateRateCardOrderPriceLinePrice `json:"price" url:"price"`
+	// Exclusive line end.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// The resource name.
+	Name *string `json:"name,omitempty" url:"name,omitempty"`
+	// Line start; defaults to the order.
+	StartsAt *time.Time `json:"startsAt,omitempty" url:"startsAt,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CreateRateCardOrderPriceLine) GetPrice() *CreateRateCardOrderPriceLinePrice {
+	if c == nil {
+		return nil
+	}
+	return c.Price
+}
+
+func (c *CreateRateCardOrderPriceLine) GetEndsAt() *time.Time {
+	if c == nil {
+		return nil
+	}
+	return c.EndsAt
+}
+
+func (c *CreateRateCardOrderPriceLine) GetName() *string {
+	if c == nil {
+		return nil
+	}
+	return c.Name
+}
+
+func (c *CreateRateCardOrderPriceLine) GetStartsAt() *time.Time {
+	if c == nil {
+		return nil
+	}
+	return c.StartsAt
+}
+
+func (c *CreateRateCardOrderPriceLine) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *CreateRateCardOrderPriceLine) UnmarshalJSON(data []byte) error {
+	type embed CreateRateCardOrderPriceLine
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed: embed(*c),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*c = CreateRateCardOrderPriceLine(unmarshaler.embed)
+	c.EndsAt = unmarshaler.EndsAt.TimePtr()
+	c.StartsAt = unmarshaler.StartsAt.TimePtr()
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CreateRateCardOrderPriceLine) MarshalJSON() ([]byte, error) {
+	type embed CreateRateCardOrderPriceLine
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed:    embed(*c),
+		EndsAt:   internal.NewOptionalDateTime(c.EndsAt),
+		StartsAt: internal.NewOptionalDateTime(c.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (c *CreateRateCardOrderPriceLine) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// The recurring price to add, by its ID (the v2 `productAttributeId`). A percent-of-total price is refused; for a percent of usage, use a rate card modifier on the version's rates. It bills at its own amount, on the same invoices as the rate card usage. Any credit benefits it has are granted on the timing each benefit sets (on activation unless the benefit says otherwise).
+type CreateRateCardOrderPriceLinePrice struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Price string `json:"price" url:"price"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CreateRateCardOrderPriceLinePrice) GetPrice() string {
+	if c == nil {
+		return ""
+	}
+	return c.Price
+}
+
+func (c *CreateRateCardOrderPriceLinePrice) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *CreateRateCardOrderPriceLinePrice) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreateRateCardOrderPriceLinePrice
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CreateRateCardOrderPriceLinePrice(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CreateRateCardOrderPriceLinePrice) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// One negotiated term: a contracted price, a discount or a surcharge on the charges its target names. More types may be added.
+type NegotiatedPricingEntryInput struct {
+	Type            string
+	ContractedPrice *NegotiatedPricingEntryInputContractedPrice
+	Discount        *NegotiatedPricingEntryInputDiscount
+	Surcharge       *NegotiatedPricingEntryInputSurcharge
+}
+
+func (n *NegotiatedPricingEntryInput) GetType() string {
+	if n == nil {
+		return ""
+	}
+	return n.Type
+}
+
+func (n *NegotiatedPricingEntryInput) GetContractedPrice() *NegotiatedPricingEntryInputContractedPrice {
+	if n == nil {
+		return nil
+	}
+	return n.ContractedPrice
+}
+
+func (n *NegotiatedPricingEntryInput) GetDiscount() *NegotiatedPricingEntryInputDiscount {
+	if n == nil {
+		return nil
+	}
+	return n.Discount
+}
+
+func (n *NegotiatedPricingEntryInput) GetSurcharge() *NegotiatedPricingEntryInputSurcharge {
+	if n == nil {
+		return nil
+	}
+	return n.Surcharge
+}
+
+func (n *NegotiatedPricingEntryInput) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	n.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", n)
+	}
+	switch unmarshaler.Type {
+	case "contractedPrice":
+		value := new(NegotiatedPricingEntryInputContractedPrice)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.ContractedPrice = value
+	case "discount":
+		value := new(NegotiatedPricingEntryInputDiscount)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Discount = value
+	case "surcharge":
+		value := new(NegotiatedPricingEntryInputSurcharge)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Surcharge = value
+	}
+	return nil
+}
+
+func (n NegotiatedPricingEntryInput) MarshalJSON() ([]byte, error) {
+	if err := n.validate(); err != nil {
+		return nil, err
+	}
+	if n.ContractedPrice != nil {
+		return internal.MarshalJSONWithExtraProperty(n.ContractedPrice, "type", "contractedPrice")
+	}
+	if n.Discount != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Discount, "type", "discount")
+	}
+	if n.Surcharge != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Surcharge, "type", "surcharge")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+type NegotiatedPricingEntryInputVisitor interface {
+	VisitContractedPrice(*NegotiatedPricingEntryInputContractedPrice) error
+	VisitDiscount(*NegotiatedPricingEntryInputDiscount) error
+	VisitSurcharge(*NegotiatedPricingEntryInputSurcharge) error
+}
+
+func (n *NegotiatedPricingEntryInput) Accept(visitor NegotiatedPricingEntryInputVisitor) error {
+	if n.ContractedPrice != nil {
+		return visitor.VisitContractedPrice(n.ContractedPrice)
+	}
+	if n.Discount != nil {
+		return visitor.VisitDiscount(n.Discount)
+	}
+	if n.Surcharge != nil {
+		return visitor.VisitSurcharge(n.Surcharge)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+func (n *NegotiatedPricingEntryInput) validate() error {
+	if n == nil {
+		return fmt.Errorf("type %T is nil", n)
+	}
+	var fields []string
+	if n.ContractedPrice != nil {
+		fields = append(fields, "contractedPrice")
+	}
+	if n.Discount != nil {
+		fields = append(fields, "discount")
+	}
+	if n.Surcharge != nil {
+		fields = append(fields, "surcharge")
+	}
+	if len(fields) == 0 {
+		if n.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", n, n.Type)
+		}
+		return fmt.Errorf("type %T is empty", n)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", n, fields)
+	}
+	if n.Type != "" {
+		field := fields[0]
+		if n.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				n,
+				n.Type,
+				n,
+			)
+		}
+	}
+	return nil
+}
+
+type NegotiatedPricingEntryInputContractedPrice struct {
+	ContractedPrice *NegotiatedPricingContractedPrice `json:"contractedPrice" url:"contractedPrice"`
+	// Your key for this term, unique on the order. Every entry with the same key is the same term over time: to renegotiate, end the entry and add one with the same key from the same instant. Only one entry per key is in effect at a time.
+	Key    string                   `json:"key" url:"key"`
+	Target *NegotiatedPricingTarget `json:"target" url:"target"`
+	// Text your customers see for this entry on invoices, credit notes, checkout and the customer portal, or null to use the target's own label. Up to 250 characters.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// When the entry stops, exclusive, or null to end with the order. Defaults to null.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+	ReportAs *NegotiatedPricingEntryInputContractedPriceReportAs `json:"reportAs,omitempty" url:"reportAs,omitempty"`
+	Source   *NegotiatedPricingSource                            `json:"source,omitempty" url:"source,omitempty"`
+	// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+	Stacking *NegotiatedPricingEntryInputContractedPriceStacking `json:"stacking,omitempty" url:"stacking,omitempty"`
+	// When the entry takes effect, inclusive. On `orders.create` it defaults to the order's `startsAt`; an amendment must send it.
+	StartsAt *time.Time `json:"startsAt,omitempty" url:"startsAt,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) GetContractedPrice() *NegotiatedPricingContractedPrice {
+	if n == nil {
+		return nil
+	}
+	return n.ContractedPrice
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) GetKey() string {
+	if n == nil {
+		return ""
+	}
+	return n.Key
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) GetTarget() *NegotiatedPricingTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Target
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) GetDisplayName() *string {
+	if n == nil {
+		return nil
+	}
+	return n.DisplayName
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) GetEndsAt() *time.Time {
+	if n == nil {
+		return nil
+	}
+	return n.EndsAt
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) GetReportAs() *NegotiatedPricingEntryInputContractedPriceReportAs {
+	if n == nil {
+		return nil
+	}
+	return n.ReportAs
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) GetSource() *NegotiatedPricingSource {
+	if n == nil {
+		return nil
+	}
+	return n.Source
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) GetStacking() *NegotiatedPricingEntryInputContractedPriceStacking {
+	if n == nil {
+		return nil
+	}
+	return n.Stacking
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) GetStartsAt() *time.Time {
+	if n == nil {
+		return nil
+	}
+	return n.StartsAt
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) UnmarshalJSON(data []byte) error {
+	type embed NegotiatedPricingEntryInputContractedPrice
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed: embed(*n),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingEntryInputContractedPrice(unmarshaler.embed)
+	n.EndsAt = unmarshaler.EndsAt.TimePtr()
+	n.StartsAt = unmarshaler.StartsAt.TimePtr()
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) MarshalJSON() ([]byte, error) {
+	type embed NegotiatedPricingEntryInputContractedPrice
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed:    embed(*n),
+		EndsAt:   internal.NewOptionalDateTime(n.EndsAt),
+		StartsAt: internal.NewOptionalDateTime(n.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (n *NegotiatedPricingEntryInputContractedPrice) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+type NegotiatedPricingEntryInputContractedPriceReportAs string
+
+const (
+	NegotiatedPricingEntryInputContractedPriceReportAsDiscount NegotiatedPricingEntryInputContractedPriceReportAs = "discount"
+	NegotiatedPricingEntryInputContractedPriceReportAsPrice    NegotiatedPricingEntryInputContractedPriceReportAs = "price"
+)
+
+func NewNegotiatedPricingEntryInputContractedPriceReportAsFromString(s string) (NegotiatedPricingEntryInputContractedPriceReportAs, error) {
+	switch s {
+	case "discount":
+		return NegotiatedPricingEntryInputContractedPriceReportAsDiscount, nil
+	case "price":
+		return NegotiatedPricingEntryInputContractedPriceReportAsPrice, nil
+	}
+	var t NegotiatedPricingEntryInputContractedPriceReportAs
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingEntryInputContractedPriceReportAs) Ptr() *NegotiatedPricingEntryInputContractedPriceReportAs {
+	return &n
+}
+
+// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+type NegotiatedPricingEntryInputContractedPriceStacking string
+
+const (
+	NegotiatedPricingEntryInputContractedPriceStackingMostSpecific NegotiatedPricingEntryInputContractedPriceStacking = "mostSpecific"
+	NegotiatedPricingEntryInputContractedPriceStackingStack        NegotiatedPricingEntryInputContractedPriceStacking = "stack"
+)
+
+func NewNegotiatedPricingEntryInputContractedPriceStackingFromString(s string) (NegotiatedPricingEntryInputContractedPriceStacking, error) {
+	switch s {
+	case "mostSpecific":
+		return NegotiatedPricingEntryInputContractedPriceStackingMostSpecific, nil
+	case "stack":
+		return NegotiatedPricingEntryInputContractedPriceStackingStack, nil
+	}
+	var t NegotiatedPricingEntryInputContractedPriceStacking
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingEntryInputContractedPriceStacking) Ptr() *NegotiatedPricingEntryInputContractedPriceStacking {
+	return &n
+}
+
+type NegotiatedPricingEntryInputDiscount struct {
+	Discount *NegotiatedPricingDiscount `json:"discount" url:"discount"`
+	// Your key for this term, unique on the order. Every entry with the same key is the same term over time: to renegotiate, end the entry and add one with the same key from the same instant. Only one entry per key is in effect at a time.
+	Key    string                   `json:"key" url:"key"`
+	Target *NegotiatedPricingTarget `json:"target" url:"target"`
+	// Text your customers see for this entry on invoices, credit notes, checkout and the customer portal, or null to use the target's own label. Up to 250 characters.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// When the entry stops, exclusive, or null to end with the order. Defaults to null.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+	ReportAs *NegotiatedPricingEntryInputDiscountReportAs `json:"reportAs,omitempty" url:"reportAs,omitempty"`
+	Source   *NegotiatedPricingSource                     `json:"source,omitempty" url:"source,omitempty"`
+	// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+	Stacking *NegotiatedPricingEntryInputDiscountStacking `json:"stacking,omitempty" url:"stacking,omitempty"`
+	// When the entry takes effect, inclusive. On `orders.create` it defaults to the order's `startsAt`; an amendment must send it.
+	StartsAt *time.Time `json:"startsAt,omitempty" url:"startsAt,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) GetDiscount() *NegotiatedPricingDiscount {
+	if n == nil {
+		return nil
+	}
+	return n.Discount
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) GetKey() string {
+	if n == nil {
+		return ""
+	}
+	return n.Key
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) GetTarget() *NegotiatedPricingTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Target
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) GetDisplayName() *string {
+	if n == nil {
+		return nil
+	}
+	return n.DisplayName
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) GetEndsAt() *time.Time {
+	if n == nil {
+		return nil
+	}
+	return n.EndsAt
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) GetReportAs() *NegotiatedPricingEntryInputDiscountReportAs {
+	if n == nil {
+		return nil
+	}
+	return n.ReportAs
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) GetSource() *NegotiatedPricingSource {
+	if n == nil {
+		return nil
+	}
+	return n.Source
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) GetStacking() *NegotiatedPricingEntryInputDiscountStacking {
+	if n == nil {
+		return nil
+	}
+	return n.Stacking
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) GetStartsAt() *time.Time {
+	if n == nil {
+		return nil
+	}
+	return n.StartsAt
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) UnmarshalJSON(data []byte) error {
+	type embed NegotiatedPricingEntryInputDiscount
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed: embed(*n),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingEntryInputDiscount(unmarshaler.embed)
+	n.EndsAt = unmarshaler.EndsAt.TimePtr()
+	n.StartsAt = unmarshaler.StartsAt.TimePtr()
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) MarshalJSON() ([]byte, error) {
+	type embed NegotiatedPricingEntryInputDiscount
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed:    embed(*n),
+		EndsAt:   internal.NewOptionalDateTime(n.EndsAt),
+		StartsAt: internal.NewOptionalDateTime(n.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (n *NegotiatedPricingEntryInputDiscount) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+type NegotiatedPricingEntryInputDiscountReportAs string
+
+const (
+	NegotiatedPricingEntryInputDiscountReportAsDiscount NegotiatedPricingEntryInputDiscountReportAs = "discount"
+	NegotiatedPricingEntryInputDiscountReportAsPrice    NegotiatedPricingEntryInputDiscountReportAs = "price"
+)
+
+func NewNegotiatedPricingEntryInputDiscountReportAsFromString(s string) (NegotiatedPricingEntryInputDiscountReportAs, error) {
+	switch s {
+	case "discount":
+		return NegotiatedPricingEntryInputDiscountReportAsDiscount, nil
+	case "price":
+		return NegotiatedPricingEntryInputDiscountReportAsPrice, nil
+	}
+	var t NegotiatedPricingEntryInputDiscountReportAs
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingEntryInputDiscountReportAs) Ptr() *NegotiatedPricingEntryInputDiscountReportAs {
+	return &n
+}
+
+// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+type NegotiatedPricingEntryInputDiscountStacking string
+
+const (
+	NegotiatedPricingEntryInputDiscountStackingMostSpecific NegotiatedPricingEntryInputDiscountStacking = "mostSpecific"
+	NegotiatedPricingEntryInputDiscountStackingStack        NegotiatedPricingEntryInputDiscountStacking = "stack"
+)
+
+func NewNegotiatedPricingEntryInputDiscountStackingFromString(s string) (NegotiatedPricingEntryInputDiscountStacking, error) {
+	switch s {
+	case "mostSpecific":
+		return NegotiatedPricingEntryInputDiscountStackingMostSpecific, nil
+	case "stack":
+		return NegotiatedPricingEntryInputDiscountStackingStack, nil
+	}
+	var t NegotiatedPricingEntryInputDiscountStacking
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingEntryInputDiscountStacking) Ptr() *NegotiatedPricingEntryInputDiscountStacking {
+	return &n
+}
+
+type NegotiatedPricingEntryInputSurcharge struct {
+	// Your key for this term, unique on the order. Every entry with the same key is the same term over time: to renegotiate, end the entry and add one with the same key from the same instant. Only one entry per key is in effect at a time.
+	Key       string                      `json:"key" url:"key"`
+	Surcharge *NegotiatedPricingSurcharge `json:"surcharge" url:"surcharge"`
+	Target    *NegotiatedPricingTarget    `json:"target" url:"target"`
+	// Text your customers see for this entry on invoices, credit notes, checkout and the customer portal, or null to use the target's own label. Up to 250 characters.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// When the entry stops, exclusive, or null to end with the order. Defaults to null.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+	ReportAs *NegotiatedPricingEntryInputSurchargeReportAs `json:"reportAs,omitempty" url:"reportAs,omitempty"`
+	Source   *NegotiatedPricingSource                      `json:"source,omitempty" url:"source,omitempty"`
+	// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+	Stacking *NegotiatedPricingEntryInputSurchargeStacking `json:"stacking,omitempty" url:"stacking,omitempty"`
+	// When the entry takes effect, inclusive. On `orders.create` it defaults to the order's `startsAt`; an amendment must send it.
+	StartsAt *time.Time `json:"startsAt,omitempty" url:"startsAt,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) GetKey() string {
+	if n == nil {
+		return ""
+	}
+	return n.Key
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) GetSurcharge() *NegotiatedPricingSurcharge {
+	if n == nil {
+		return nil
+	}
+	return n.Surcharge
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) GetTarget() *NegotiatedPricingTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Target
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) GetDisplayName() *string {
+	if n == nil {
+		return nil
+	}
+	return n.DisplayName
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) GetEndsAt() *time.Time {
+	if n == nil {
+		return nil
+	}
+	return n.EndsAt
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) GetReportAs() *NegotiatedPricingEntryInputSurchargeReportAs {
+	if n == nil {
+		return nil
+	}
+	return n.ReportAs
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) GetSource() *NegotiatedPricingSource {
+	if n == nil {
+		return nil
+	}
+	return n.Source
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) GetStacking() *NegotiatedPricingEntryInputSurchargeStacking {
+	if n == nil {
+		return nil
+	}
+	return n.Stacking
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) GetStartsAt() *time.Time {
+	if n == nil {
+		return nil
+	}
+	return n.StartsAt
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) UnmarshalJSON(data []byte) error {
+	type embed NegotiatedPricingEntryInputSurcharge
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed: embed(*n),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingEntryInputSurcharge(unmarshaler.embed)
+	n.EndsAt = unmarshaler.EndsAt.TimePtr()
+	n.StartsAt = unmarshaler.StartsAt.TimePtr()
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) MarshalJSON() ([]byte, error) {
+	type embed NegotiatedPricingEntryInputSurcharge
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed:    embed(*n),
+		EndsAt:   internal.NewOptionalDateTime(n.EndsAt),
+		StartsAt: internal.NewOptionalDateTime(n.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (n *NegotiatedPricingEntryInputSurcharge) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+type NegotiatedPricingEntryInputSurchargeReportAs string
+
+const (
+	NegotiatedPricingEntryInputSurchargeReportAsDiscount NegotiatedPricingEntryInputSurchargeReportAs = "discount"
+	NegotiatedPricingEntryInputSurchargeReportAsPrice    NegotiatedPricingEntryInputSurchargeReportAs = "price"
+)
+
+func NewNegotiatedPricingEntryInputSurchargeReportAsFromString(s string) (NegotiatedPricingEntryInputSurchargeReportAs, error) {
+	switch s {
+	case "discount":
+		return NegotiatedPricingEntryInputSurchargeReportAsDiscount, nil
+	case "price":
+		return NegotiatedPricingEntryInputSurchargeReportAsPrice, nil
+	}
+	var t NegotiatedPricingEntryInputSurchargeReportAs
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingEntryInputSurchargeReportAs) Ptr() *NegotiatedPricingEntryInputSurchargeReportAs {
+	return &n
+}
+
+// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+type NegotiatedPricingEntryInputSurchargeStacking string
+
+const (
+	NegotiatedPricingEntryInputSurchargeStackingMostSpecific NegotiatedPricingEntryInputSurchargeStacking = "mostSpecific"
+	NegotiatedPricingEntryInputSurchargeStackingStack        NegotiatedPricingEntryInputSurchargeStacking = "stack"
+)
+
+func NewNegotiatedPricingEntryInputSurchargeStackingFromString(s string) (NegotiatedPricingEntryInputSurchargeStacking, error) {
+	switch s {
+	case "mostSpecific":
+		return NegotiatedPricingEntryInputSurchargeStackingMostSpecific, nil
+	case "stack":
+		return NegotiatedPricingEntryInputSurchargeStackingStack, nil
+	}
+	var t NegotiatedPricingEntryInputSurchargeStacking
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingEntryInputSurchargeStacking) Ptr() *NegotiatedPricingEntryInputSurchargeStacking {
+	return &n
+}
+
+// A Order resource.
 type Order struct {
-	ID                         string                         `json:"id" url:"id"`
-	CustomerID                 string                         `json:"customerId" url:"customerId"`
-	BillingCustomerID          *string                        `json:"billingCustomerId,omitempty" url:"billingCustomerId,omitempty"`
-	BillingContactIDs          []string                       `json:"billingContactIds" url:"billingContactIds"`
-	CreatedAt                  time.Time                      `json:"createdAt" url:"createdAt"`
-	UpdatedAt                  time.Time                      `json:"updatedAt" url:"updatedAt"`
-	EndDate                    *time.Time                     `json:"endDate,omitempty" url:"endDate,omitempty"`
-	Name                       string                         `json:"name" url:"name"`
-	StartDate                  time.Time                      `json:"startDate" url:"startDate"`
-	SubscriptionTerms          *int                           `json:"subscriptionTerms,omitempty" url:"subscriptionTerms,omitempty"`
-	BilledAmountNoTax          float64                        `json:"billedAmountNoTax" url:"billedAmountNoTax"`
-	BilledTax                  float64                        `json:"billedTax" url:"billedTax"`
-	EstimatedTax               float64                        `json:"estimatedTax" url:"estimatedTax"`
-	OrderAmount                float64                        `json:"orderAmount" url:"orderAmount"`
-	PendingBillingAmount       float64                        `json:"pendingBillingAmount" url:"pendingBillingAmount"`
-	TotalAmount                float64                        `json:"totalAmount" url:"totalAmount"`
-	TotalBilledAmount          float64                        `json:"totalBilledAmount" url:"totalBilledAmount"`
-	CreationState              OrderCreationState             `json:"creationState" url:"creationState"`
-	PaymentTerms               *string                        `json:"paymentTerms,omitempty" url:"paymentTerms,omitempty"`
-	Number                     float64                        `json:"number" url:"number"`
-	Metadata                   map[string]interface{}         `json:"metadata,omitempty" url:"metadata,omitempty"`
-	ShowPaymentLink            *bool                          `json:"showPaymentLink,omitempty" url:"showPaymentLink,omitempty"`
-	ShowBankDetails            *bool                          `json:"showBankDetails,omitempty" url:"showBankDetails,omitempty"`
-	AutoPostInvoices           *bool                          `json:"autoPostInvoices,omitempty" url:"autoPostInvoices,omitempty"`
-	AutoSendBillingEmails      *bool                          `json:"autoSendBillingEmails,omitempty" url:"autoSendBillingEmails,omitempty"`
-	AutoSendPaymentEmails      *bool                          `json:"autoSendPaymentEmails,omitempty" url:"autoSendPaymentEmails,omitempty"`
-	Version                    int                            `json:"version" url:"version"`
-	BillingFrequencyOverridden bool                           `json:"billingFrequencyOverridden" url:"billingFrequencyOverridden"`
-	BillingFrequencyOverride   *OrderBillingFrequencyOverride `json:"billingFrequencyOverride,omitempty" url:"billingFrequencyOverride,omitempty"`
-	PurchaseOrderReference     *string                        `json:"purchaseOrderReference,omitempty" url:"purchaseOrderReference,omitempty"`
+	// The Order ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `order`.
+	Object OrderObject `json:"object" url:"object"`
+	// When the object was created.
+	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
+	// When the order last became active. Null for a draft, and for an order activated before the time was recorded.
+	ActivatedAt *time.Time `json:"activatedAt,omitempty" url:"activatedAt,omitempty"`
+	// Billing contact IDs.
+	BillingContacts []string                 `json:"billingContacts" url:"billingContacts"`
+	BillingCycle    *StoredOrderBillingCycle `json:"billingCycle" url:"billingCycle"`
+	// The customer who pays for the order. Defaults to the customer's `parent` when the order is created, then the customer itself.
+	BillTo *string `json:"billTo,omitempty" url:"billTo,omitempty"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
+	Currency string `json:"currency" url:"currency"`
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Customer string `json:"customer" url:"customer"`
+	// Exclusive end; null means no end.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// Your stable identifier, 1 to 255 characters.
+	ExternalID      *string                     `json:"externalId,omitempty" url:"externalId,omitempty"`
+	InvoiceSettings *StoredOrderInvoiceSettings `json:"invoiceSettings" url:"invoiceSettings"`
+	// Order lines, including ended lines.
+	Lines []*OrderLine `json:"lines" url:"lines"`
+	// `true` for an object on a live account, `false` on a test account.
+	Livemode bool `json:"livemode" url:"livemode"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata" url:"metadata"`
+	// The resource name.
+	Name string `json:"name" url:"name"`
+	// Every negotiated pricing entry on the order, including ended and scheduled ones.
+	NegotiatedPricing []*NegotiatedPricingEntry `json:"negotiatedPricing" url:"negotiatedPricing"`
+	// Purchase-order number printed on invoices.
+	PurchaseOrderNumber *string `json:"purchaseOrderNumber,omitempty" url:"purchaseOrderNumber,omitempty"`
+	// When billing starts.
+	StartsAt time.Time `json:"startsAt" url:"startsAt"`
+	// Order lifecycle state.
+	Status OrderStatus `json:"status" url:"status"`
+	// When the object was last changed.
+	UpdatedAt time.Time `json:"updatedAt" url:"updatedAt"`
+	// Amendment concurrency version.
+	Version int `json:"version" url:"version"`
+	// Invoice payment terms.
+	PaymentTerms *OrderPaymentTerms `json:"paymentTerms,omitempty" url:"paymentTerms,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
@@ -1247,25 +1165,11 @@ func (o *Order) GetID() string {
 	return o.ID
 }
 
-func (o *Order) GetCustomerID() string {
+func (o *Order) GetObject() OrderObject {
 	if o == nil {
 		return ""
 	}
-	return o.CustomerID
-}
-
-func (o *Order) GetBillingCustomerID() *string {
-	if o == nil {
-		return nil
-	}
-	return o.BillingCustomerID
-}
-
-func (o *Order) GetBillingContactIDs() []string {
-	if o == nil {
-		return nil
-	}
-	return o.BillingContactIDs
+	return o.Object
 }
 
 func (o *Order) GetCreatedAt() time.Time {
@@ -1275,18 +1179,88 @@ func (o *Order) GetCreatedAt() time.Time {
 	return o.CreatedAt
 }
 
-func (o *Order) GetUpdatedAt() time.Time {
-	if o == nil {
-		return time.Time{}
-	}
-	return o.UpdatedAt
-}
-
-func (o *Order) GetEndDate() *time.Time {
+func (o *Order) GetActivatedAt() *time.Time {
 	if o == nil {
 		return nil
 	}
-	return o.EndDate
+	return o.ActivatedAt
+}
+
+func (o *Order) GetBillingContacts() []string {
+	if o == nil {
+		return nil
+	}
+	return o.BillingContacts
+}
+
+func (o *Order) GetBillingCycle() *StoredOrderBillingCycle {
+	if o == nil {
+		return nil
+	}
+	return o.BillingCycle
+}
+
+func (o *Order) GetBillTo() *string {
+	if o == nil {
+		return nil
+	}
+	return o.BillTo
+}
+
+func (o *Order) GetCurrency() string {
+	if o == nil {
+		return ""
+	}
+	return o.Currency
+}
+
+func (o *Order) GetCustomer() string {
+	if o == nil {
+		return ""
+	}
+	return o.Customer
+}
+
+func (o *Order) GetEndsAt() *time.Time {
+	if o == nil {
+		return nil
+	}
+	return o.EndsAt
+}
+
+func (o *Order) GetExternalID() *string {
+	if o == nil {
+		return nil
+	}
+	return o.ExternalID
+}
+
+func (o *Order) GetInvoiceSettings() *StoredOrderInvoiceSettings {
+	if o == nil {
+		return nil
+	}
+	return o.InvoiceSettings
+}
+
+func (o *Order) GetLines() []*OrderLine {
+	if o == nil {
+		return nil
+	}
+	return o.Lines
+}
+
+func (o *Order) GetLivemode() bool {
+	if o == nil {
+		return false
+	}
+	return o.Livemode
+}
+
+func (o *Order) GetMetadata() map[string]string {
+	if o == nil {
+		return nil
+	}
+	return o.Metadata
 }
 
 func (o *Order) GetName() string {
@@ -1296,130 +1270,39 @@ func (o *Order) GetName() string {
 	return o.Name
 }
 
-func (o *Order) GetStartDate() time.Time {
+func (o *Order) GetNegotiatedPricing() []*NegotiatedPricingEntry {
+	if o == nil {
+		return nil
+	}
+	return o.NegotiatedPricing
+}
+
+func (o *Order) GetPurchaseOrderNumber() *string {
+	if o == nil {
+		return nil
+	}
+	return o.PurchaseOrderNumber
+}
+
+func (o *Order) GetStartsAt() time.Time {
 	if o == nil {
 		return time.Time{}
 	}
-	return o.StartDate
+	return o.StartsAt
 }
 
-func (o *Order) GetSubscriptionTerms() *int {
-	if o == nil {
-		return nil
-	}
-	return o.SubscriptionTerms
-}
-
-func (o *Order) GetBilledAmountNoTax() float64 {
-	if o == nil {
-		return 0
-	}
-	return o.BilledAmountNoTax
-}
-
-func (o *Order) GetBilledTax() float64 {
-	if o == nil {
-		return 0
-	}
-	return o.BilledTax
-}
-
-func (o *Order) GetEstimatedTax() float64 {
-	if o == nil {
-		return 0
-	}
-	return o.EstimatedTax
-}
-
-func (o *Order) GetOrderAmount() float64 {
-	if o == nil {
-		return 0
-	}
-	return o.OrderAmount
-}
-
-func (o *Order) GetPendingBillingAmount() float64 {
-	if o == nil {
-		return 0
-	}
-	return o.PendingBillingAmount
-}
-
-func (o *Order) GetTotalAmount() float64 {
-	if o == nil {
-		return 0
-	}
-	return o.TotalAmount
-}
-
-func (o *Order) GetTotalBilledAmount() float64 {
-	if o == nil {
-		return 0
-	}
-	return o.TotalBilledAmount
-}
-
-func (o *Order) GetCreationState() OrderCreationState {
+func (o *Order) GetStatus() OrderStatus {
 	if o == nil {
 		return ""
 	}
-	return o.CreationState
+	return o.Status
 }
 
-func (o *Order) GetPaymentTerms() *string {
+func (o *Order) GetUpdatedAt() time.Time {
 	if o == nil {
-		return nil
+		return time.Time{}
 	}
-	return o.PaymentTerms
-}
-
-func (o *Order) GetNumber() float64 {
-	if o == nil {
-		return 0
-	}
-	return o.Number
-}
-
-func (o *Order) GetMetadata() map[string]interface{} {
-	if o == nil {
-		return nil
-	}
-	return o.Metadata
-}
-
-func (o *Order) GetShowPaymentLink() *bool {
-	if o == nil {
-		return nil
-	}
-	return o.ShowPaymentLink
-}
-
-func (o *Order) GetShowBankDetails() *bool {
-	if o == nil {
-		return nil
-	}
-	return o.ShowBankDetails
-}
-
-func (o *Order) GetAutoPostInvoices() *bool {
-	if o == nil {
-		return nil
-	}
-	return o.AutoPostInvoices
-}
-
-func (o *Order) GetAutoSendBillingEmails() *bool {
-	if o == nil {
-		return nil
-	}
-	return o.AutoSendBillingEmails
-}
-
-func (o *Order) GetAutoSendPaymentEmails() *bool {
-	if o == nil {
-		return nil
-	}
-	return o.AutoSendPaymentEmails
+	return o.UpdatedAt
 }
 
 func (o *Order) GetVersion() int {
@@ -1429,25 +1312,11 @@ func (o *Order) GetVersion() int {
 	return o.Version
 }
 
-func (o *Order) GetBillingFrequencyOverridden() bool {
-	if o == nil {
-		return false
-	}
-	return o.BillingFrequencyOverridden
-}
-
-func (o *Order) GetBillingFrequencyOverride() *OrderBillingFrequencyOverride {
+func (o *Order) GetPaymentTerms() *OrderPaymentTerms {
 	if o == nil {
 		return nil
 	}
-	return o.BillingFrequencyOverride
-}
-
-func (o *Order) GetPurchaseOrderReference() *string {
-	if o == nil {
-		return nil
-	}
-	return o.PurchaseOrderReference
+	return o.PaymentTerms
 }
 
 func (o *Order) GetExtraProperties() map[string]interface{} {
@@ -1458,10 +1327,11 @@ func (o *Order) UnmarshalJSON(data []byte) error {
 	type embed Order
 	var unmarshaler = struct {
 		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-		EndDate   *internal.DateTime `json:"endDate,omitempty"`
-		StartDate *internal.DateTime `json:"startDate"`
+		CreatedAt   *internal.DateTime `json:"createdAt"`
+		ActivatedAt *internal.DateTime `json:"activatedAt,omitempty"`
+		EndsAt      *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt    *internal.DateTime `json:"startsAt"`
+		UpdatedAt   *internal.DateTime `json:"updatedAt"`
 	}{
 		embed: embed(*o),
 	}
@@ -1470,9 +1340,10 @@ func (o *Order) UnmarshalJSON(data []byte) error {
 	}
 	*o = Order(unmarshaler.embed)
 	o.CreatedAt = unmarshaler.CreatedAt.Time()
+	o.ActivatedAt = unmarshaler.ActivatedAt.TimePtr()
+	o.EndsAt = unmarshaler.EndsAt.TimePtr()
+	o.StartsAt = unmarshaler.StartsAt.Time()
 	o.UpdatedAt = unmarshaler.UpdatedAt.Time()
-	o.EndDate = unmarshaler.EndDate.TimePtr()
-	o.StartDate = unmarshaler.StartDate.Time()
 	extraProperties, err := internal.ExtractExtraProperties(data, *o)
 	if err != nil {
 		return err
@@ -1486,16 +1357,18 @@ func (o *Order) MarshalJSON() ([]byte, error) {
 	type embed Order
 	var marshaler = struct {
 		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
-		EndDate   *internal.DateTime `json:"endDate,omitempty"`
-		StartDate *internal.DateTime `json:"startDate"`
+		CreatedAt   *internal.DateTime `json:"createdAt"`
+		ActivatedAt *internal.DateTime `json:"activatedAt,omitempty"`
+		EndsAt      *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt    *internal.DateTime `json:"startsAt"`
+		UpdatedAt   *internal.DateTime `json:"updatedAt"`
 	}{
-		embed:     embed(*o),
-		CreatedAt: internal.NewDateTime(o.CreatedAt),
-		UpdatedAt: internal.NewDateTime(o.UpdatedAt),
-		EndDate:   internal.NewOptionalDateTime(o.EndDate),
-		StartDate: internal.NewDateTime(o.StartDate),
+		embed:       embed(*o),
+		CreatedAt:   internal.NewDateTime(o.CreatedAt),
+		ActivatedAt: internal.NewOptionalDateTime(o.ActivatedAt),
+		EndsAt:      internal.NewOptionalDateTime(o.EndsAt),
+		StartsAt:    internal.NewDateTime(o.StartsAt),
+		UpdatedAt:   internal.NewDateTime(o.UpdatedAt),
 	}
 	return json.Marshal(marshaler)
 }
@@ -1512,39 +1385,78 @@ func (o *Order) String() string {
 	return fmt.Sprintf("%#v", o)
 }
 
-type OrderBillingFrequencyOverride struct {
-	Frequency    OrderBillingFrequencyOverrideFrequency `json:"frequency" url:"frequency"`
-	CustomMonths *int                                   `json:"customMonths,omitempty" url:"customMonths,omitempty"`
+// How the order's invoices are finalized, sent and printed; a setting left out takes the account's.
+type OrderInvoiceSettings struct {
+	// Finalize invoices automatically. Omitted on create, the order takes the account's setting at that moment, or `false` when the account has none; a later change to the account's setting doesn't reach it.
+	AutoFinalize *bool `json:"autoFinalize,omitempty" url:"autoFinalize,omitempty"`
+	// Email invoices automatically. Omitted on create, the order takes the account's setting at that moment, or `false` when the account has none; a later change to the account's setting doesn't reach it.
+	AutoSend *bool `json:"autoSend,omitempty" url:"autoSend,omitempty"`
+	// Print the account's payment instructions on the order's invoices. Omitted on create, the order takes the account's setting; an order that stores none includes them. The customer's virtual bank account is a separate setting.
+	IncludePaymentInstructions *bool `json:"includePaymentInstructions,omitempty" url:"includePaymentInstructions,omitempty"`
+	// Add a link to the order's invoices for the customer to pay them online. Omitted on create, the order takes the account's setting.
+	IncludePaymentLink *bool `json:"includePaymentLink,omitempty" url:"includePaymentLink,omitempty"`
+	// Print the customer's virtual bank account on the order's invoices: the account Paid opens for the customer to pay into by bank transfer, shown when the customer has one in the invoice's currency. Omitted on create, the order takes the account's setting. Needs virtual bank accounts enabled for the account; otherwise sending it, either value, is 403 `feature_not_enabled` and nothing is written, and 500 `api_error` when Paid can't check.
+	IncludeVirtualBankAccount *bool `json:"includeVirtualBankAccount,omitempty" url:"includeVirtualBankAccount,omitempty"`
+	// Email the customer a payment confirmation when they pay one of the order's invoices. Omitted on create, the order takes the account's setting.
+	SendPaymentConfirmations *bool `json:"sendPaymentConfirmations,omitempty" url:"sendPaymentConfirmations,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (o *OrderBillingFrequencyOverride) GetFrequency() OrderBillingFrequencyOverrideFrequency {
-	if o == nil {
-		return ""
-	}
-	return o.Frequency
-}
-
-func (o *OrderBillingFrequencyOverride) GetCustomMonths() *int {
+func (o *OrderInvoiceSettings) GetAutoFinalize() *bool {
 	if o == nil {
 		return nil
 	}
-	return o.CustomMonths
+	return o.AutoFinalize
 }
 
-func (o *OrderBillingFrequencyOverride) GetExtraProperties() map[string]interface{} {
+func (o *OrderInvoiceSettings) GetAutoSend() *bool {
+	if o == nil {
+		return nil
+	}
+	return o.AutoSend
+}
+
+func (o *OrderInvoiceSettings) GetIncludePaymentInstructions() *bool {
+	if o == nil {
+		return nil
+	}
+	return o.IncludePaymentInstructions
+}
+
+func (o *OrderInvoiceSettings) GetIncludePaymentLink() *bool {
+	if o == nil {
+		return nil
+	}
+	return o.IncludePaymentLink
+}
+
+func (o *OrderInvoiceSettings) GetIncludeVirtualBankAccount() *bool {
+	if o == nil {
+		return nil
+	}
+	return o.IncludeVirtualBankAccount
+}
+
+func (o *OrderInvoiceSettings) GetSendPaymentConfirmations() *bool {
+	if o == nil {
+		return nil
+	}
+	return o.SendPaymentConfirmations
+}
+
+func (o *OrderInvoiceSettings) GetExtraProperties() map[string]interface{} {
 	return o.extraProperties
 }
 
-func (o *OrderBillingFrequencyOverride) UnmarshalJSON(data []byte) error {
-	type unmarshaler OrderBillingFrequencyOverride
+func (o *OrderInvoiceSettings) UnmarshalJSON(data []byte) error {
+	type unmarshaler OrderInvoiceSettings
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*o = OrderBillingFrequencyOverride(value)
+	*o = OrderInvoiceSettings(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *o)
 	if err != nil {
 		return err
@@ -1554,7 +1466,7 @@ func (o *OrderBillingFrequencyOverride) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (o *OrderBillingFrequencyOverride) String() string {
+func (o *OrderInvoiceSettings) String() string {
 	if len(o.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
 			return value
@@ -1566,140 +1478,263 @@ func (o *OrderBillingFrequencyOverride) String() string {
 	return fmt.Sprintf("%#v", o)
 }
 
-type OrderBillingFrequencyOverrideFrequency string
-
-const (
-	OrderBillingFrequencyOverrideFrequencyMonthly      OrderBillingFrequencyOverrideFrequency = "monthly"
-	OrderBillingFrequencyOverrideFrequencyQuarterly    OrderBillingFrequencyOverrideFrequency = "quarterly"
-	OrderBillingFrequencyOverrideFrequencySemiAnnually OrderBillingFrequencyOverrideFrequency = "semiAnnually"
-	OrderBillingFrequencyOverrideFrequencyAnnual       OrderBillingFrequencyOverrideFrequency = "annual"
-	OrderBillingFrequencyOverrideFrequencyCustom       OrderBillingFrequencyOverrideFrequency = "custom"
-)
-
-func NewOrderBillingFrequencyOverrideFrequencyFromString(s string) (OrderBillingFrequencyOverrideFrequency, error) {
-	switch s {
-	case "monthly":
-		return OrderBillingFrequencyOverrideFrequencyMonthly, nil
-	case "quarterly":
-		return OrderBillingFrequencyOverrideFrequencyQuarterly, nil
-	case "semiAnnually":
-		return OrderBillingFrequencyOverrideFrequencySemiAnnually, nil
-	case "annual":
-		return OrderBillingFrequencyOverrideFrequencyAnnual, nil
-	case "custom":
-		return OrderBillingFrequencyOverrideFrequencyCustom, nil
-	}
-	var t OrderBillingFrequencyOverrideFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (o OrderBillingFrequencyOverrideFrequency) Ptr() *OrderBillingFrequencyOverrideFrequency {
-	return &o
-}
-
-type OrderCreationState string
-
-const (
-	OrderCreationStateDraft  OrderCreationState = "draft"
-	OrderCreationStateActive OrderCreationState = "active"
-)
-
-func NewOrderCreationStateFromString(s string) (OrderCreationState, error) {
-	switch s {
-	case "draft":
-		return OrderCreationStateDraft, nil
-	case "active":
-		return OrderCreationStateActive, nil
-	}
-	var t OrderCreationState
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (o OrderCreationState) Ptr() *OrderCreationState {
-	return &o
-}
-
+// A line on an order.
 type OrderLine struct {
-	ID          string        `json:"id" url:"id"`
-	ProductID   string        `json:"productId" url:"productId"`
-	Name        string        `json:"name" url:"name"`
-	Description *string       `json:"description,omitempty" url:"description,omitempty"`
-	StartDate   time.Time     `json:"startDate" url:"startDate"`
-	EndDate     *time.Time    `json:"endDate,omitempty" url:"endDate,omitempty"`
-	LineType    OrderLineType `json:"lineType" url:"lineType"`
+	Type     string
+	Price    *OrderLinePrice
+	RateCard *OrderLineRateCard
+	Legacy   *OrderLineLegacy
+}
+
+func (o *OrderLine) GetType() string {
+	if o == nil {
+		return ""
+	}
+	return o.Type
+}
+
+func (o *OrderLine) GetPrice() *OrderLinePrice {
+	if o == nil {
+		return nil
+	}
+	return o.Price
+}
+
+func (o *OrderLine) GetRateCard() *OrderLineRateCard {
+	if o == nil {
+		return nil
+	}
+	return o.RateCard
+}
+
+func (o *OrderLine) GetLegacy() *OrderLineLegacy {
+	if o == nil {
+		return nil
+	}
+	return o.Legacy
+}
+
+func (o *OrderLine) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	o.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", o)
+	}
+	switch unmarshaler.Type {
+	case "price":
+		value := new(OrderLinePrice)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		o.Price = value
+	case "rateCard":
+		value := new(OrderLineRateCard)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		o.RateCard = value
+	case "legacy":
+		value := new(OrderLineLegacy)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		o.Legacy = value
+	}
+	return nil
+}
+
+func (o OrderLine) MarshalJSON() ([]byte, error) {
+	if err := o.validate(); err != nil {
+		return nil, err
+	}
+	if o.Price != nil {
+		return internal.MarshalJSONWithExtraProperty(o.Price, "type", "price")
+	}
+	if o.RateCard != nil {
+		return internal.MarshalJSONWithExtraProperty(o.RateCard, "type", "rateCard")
+	}
+	if o.Legacy != nil {
+		return internal.MarshalJSONWithExtraProperty(o.Legacy, "type", "legacy")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", o)
+}
+
+type OrderLineVisitor interface {
+	VisitPrice(*OrderLinePrice) error
+	VisitRateCard(*OrderLineRateCard) error
+	VisitLegacy(*OrderLineLegacy) error
+}
+
+func (o *OrderLine) Accept(visitor OrderLineVisitor) error {
+	if o.Price != nil {
+		return visitor.VisitPrice(o.Price)
+	}
+	if o.RateCard != nil {
+		return visitor.VisitRateCard(o.RateCard)
+	}
+	if o.Legacy != nil {
+		return visitor.VisitLegacy(o.Legacy)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", o)
+}
+
+func (o *OrderLine) validate() error {
+	if o == nil {
+		return fmt.Errorf("type %T is nil", o)
+	}
+	var fields []string
+	if o.Price != nil {
+		fields = append(fields, "price")
+	}
+	if o.RateCard != nil {
+		fields = append(fields, "rateCard")
+	}
+	if o.Legacy != nil {
+		fields = append(fields, "legacy")
+	}
+	if len(fields) == 0 {
+		if o.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", o, o.Type)
+		}
+		return fmt.Errorf("type %T is empty", o)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", o, fields)
+	}
+	if o.Type != "" {
+		field := fields[0]
+		if o.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				o,
+				o.Type,
+				o,
+			)
+		}
+	}
+	return nil
+}
+
+type OrderLineLegacy struct {
+	// The order line's ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `orderLine`.
+	Object OrderLineLegacyObject `json:"object" url:"object"`
+	// One-time charge posting.
+	Charged *OrderLineLegacyCharged `json:"charged,omitempty" url:"charged,omitempty"`
+	// What your customers see on invoices, credit notes, checkout and the portal; null uses the resource name.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	EndedByAmendment *string `json:"endedByAmendment,omitempty" url:"endedByAmendment,omitempty"`
+	// Exclusive line end.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// One-time invoice timing.
+	Invoice *OrderLineLegacyInvoice `json:"invoice,omitempty" url:"invoice,omitempty"`
+	// Preserved legacy line.
+	Legacy *OrderLineLegacyLegacy `json:"legacy" url:"legacy"`
+	// The resource name.
+	Name string `json:"name" url:"name"`
+	// Line start.
+	StartsAt time.Time `json:"startsAt" url:"startsAt"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (o *OrderLine) GetID() string {
+func (o *OrderLineLegacy) GetID() string {
 	if o == nil {
 		return ""
 	}
 	return o.ID
 }
 
-func (o *OrderLine) GetProductID() string {
+func (o *OrderLineLegacy) GetObject() OrderLineLegacyObject {
 	if o == nil {
 		return ""
 	}
-	return o.ProductID
+	return o.Object
 }
 
-func (o *OrderLine) GetName() string {
+func (o *OrderLineLegacy) GetCharged() *OrderLineLegacyCharged {
+	if o == nil {
+		return nil
+	}
+	return o.Charged
+}
+
+func (o *OrderLineLegacy) GetDisplayName() *string {
+	if o == nil {
+		return nil
+	}
+	return o.DisplayName
+}
+
+func (o *OrderLineLegacy) GetEndedByAmendment() *string {
+	if o == nil {
+		return nil
+	}
+	return o.EndedByAmendment
+}
+
+func (o *OrderLineLegacy) GetEndsAt() *time.Time {
+	if o == nil {
+		return nil
+	}
+	return o.EndsAt
+}
+
+func (o *OrderLineLegacy) GetInvoice() *OrderLineLegacyInvoice {
+	if o == nil {
+		return nil
+	}
+	return o.Invoice
+}
+
+func (o *OrderLineLegacy) GetLegacy() *OrderLineLegacyLegacy {
+	if o == nil {
+		return nil
+	}
+	return o.Legacy
+}
+
+func (o *OrderLineLegacy) GetName() string {
 	if o == nil {
 		return ""
 	}
 	return o.Name
 }
 
-func (o *OrderLine) GetDescription() *string {
-	if o == nil {
-		return nil
-	}
-	return o.Description
-}
-
-func (o *OrderLine) GetStartDate() time.Time {
+func (o *OrderLineLegacy) GetStartsAt() time.Time {
 	if o == nil {
 		return time.Time{}
 	}
-	return o.StartDate
+	return o.StartsAt
 }
 
-func (o *OrderLine) GetEndDate() *time.Time {
-	if o == nil {
-		return nil
-	}
-	return o.EndDate
-}
-
-func (o *OrderLine) GetLineType() OrderLineType {
-	if o == nil {
-		return ""
-	}
-	return o.LineType
-}
-
-func (o *OrderLine) GetExtraProperties() map[string]interface{} {
+func (o *OrderLineLegacy) GetExtraProperties() map[string]interface{} {
 	return o.extraProperties
 }
 
-func (o *OrderLine) UnmarshalJSON(data []byte) error {
-	type embed OrderLine
+func (o *OrderLineLegacy) UnmarshalJSON(data []byte) error {
+	type embed OrderLineLegacy
 	var unmarshaler = struct {
 		embed
-		StartDate *internal.DateTime `json:"startDate"`
-		EndDate   *internal.DateTime `json:"endDate,omitempty"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
 	}{
 		embed: embed(*o),
 	}
 	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*o = OrderLine(unmarshaler.embed)
-	o.StartDate = unmarshaler.StartDate.Time()
-	o.EndDate = unmarshaler.EndDate.TimePtr()
+	*o = OrderLineLegacy(unmarshaler.embed)
+	o.EndsAt = unmarshaler.EndsAt.TimePtr()
+	o.StartsAt = unmarshaler.StartsAt.Time()
 	extraProperties, err := internal.ExtractExtraProperties(data, *o)
 	if err != nil {
 		return err
@@ -1709,21 +1744,21 @@ func (o *OrderLine) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (o *OrderLine) MarshalJSON() ([]byte, error) {
-	type embed OrderLine
+func (o *OrderLineLegacy) MarshalJSON() ([]byte, error) {
+	type embed OrderLineLegacy
 	var marshaler = struct {
 		embed
-		StartDate *internal.DateTime `json:"startDate"`
-		EndDate   *internal.DateTime `json:"endDate,omitempty"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
 	}{
-		embed:     embed(*o),
-		StartDate: internal.NewDateTime(o.StartDate),
-		EndDate:   internal.NewOptionalDateTime(o.EndDate),
+		embed:    embed(*o),
+		EndsAt:   internal.NewOptionalDateTime(o.EndsAt),
+		StartsAt: internal.NewDateTime(o.StartsAt),
 	}
 	return json.Marshal(marshaler)
 }
 
-func (o *OrderLine) String() string {
+func (o *OrderLineLegacy) String() string {
 	if len(o.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
 			return value
@@ -1735,67 +1770,140 @@ func (o *OrderLine) String() string {
 	return fmt.Sprintf("%#v", o)
 }
 
-type OrderLineType string
+// One-time charge posting.
+type OrderLineLegacyCharged struct {
+	// When charged.
+	ChargedAt time.Time `json:"chargedAt" url:"chargedAt"`
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Invoice string `json:"invoice" url:"invoice"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (o *OrderLineLegacyCharged) GetChargedAt() time.Time {
+	if o == nil {
+		return time.Time{}
+	}
+	return o.ChargedAt
+}
+
+func (o *OrderLineLegacyCharged) GetInvoice() string {
+	if o == nil {
+		return ""
+	}
+	return o.Invoice
+}
+
+func (o *OrderLineLegacyCharged) GetExtraProperties() map[string]interface{} {
+	return o.extraProperties
+}
+
+func (o *OrderLineLegacyCharged) UnmarshalJSON(data []byte) error {
+	type embed OrderLineLegacyCharged
+	var unmarshaler = struct {
+		embed
+		ChargedAt *internal.DateTime `json:"chargedAt"`
+	}{
+		embed: embed(*o),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*o = OrderLineLegacyCharged(unmarshaler.embed)
+	o.ChargedAt = unmarshaler.ChargedAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *o)
+	if err != nil {
+		return err
+	}
+	o.extraProperties = extraProperties
+	o.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (o *OrderLineLegacyCharged) MarshalJSON() ([]byte, error) {
+	type embed OrderLineLegacyCharged
+	var marshaler = struct {
+		embed
+		ChargedAt *internal.DateTime `json:"chargedAt"`
+	}{
+		embed:     embed(*o),
+		ChargedAt: internal.NewDateTime(o.ChargedAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (o *OrderLineLegacyCharged) String() string {
+	if len(o.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(o); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", o)
+}
+
+// One-time invoice timing.
+type OrderLineLegacyInvoice string
 
 const (
-	OrderLineTypeStandard        OrderLineType = "STANDARD"
-	OrderLineTypeProrationCredit OrderLineType = "PRORATION_CREDIT"
-	OrderLineTypeProrationCharge OrderLineType = "PRORATION_CHARGE"
-	OrderLineTypeCredit          OrderLineType = "CREDIT"
+	OrderLineLegacyInvoiceNow         OrderLineLegacyInvoice = "now"
+	OrderLineLegacyInvoiceNextInvoice OrderLineLegacyInvoice = "nextInvoice"
 )
 
-func NewOrderLineTypeFromString(s string) (OrderLineType, error) {
+func NewOrderLineLegacyInvoiceFromString(s string) (OrderLineLegacyInvoice, error) {
 	switch s {
-	case "STANDARD":
-		return OrderLineTypeStandard, nil
-	case "PRORATION_CREDIT":
-		return OrderLineTypeProrationCredit, nil
-	case "PRORATION_CHARGE":
-		return OrderLineTypeProrationCharge, nil
-	case "CREDIT":
-		return OrderLineTypeCredit, nil
+	case "now":
+		return OrderLineLegacyInvoiceNow, nil
+	case "nextInvoice":
+		return OrderLineLegacyInvoiceNextInvoice, nil
 	}
-	var t OrderLineType
+	var t OrderLineLegacyInvoice
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (o OrderLineType) Ptr() *OrderLineType {
+func (o OrderLineLegacyInvoice) Ptr() *OrderLineLegacyInvoice {
 	return &o
 }
 
-type OrderLinesResponse struct {
-	Data       []*OrderLine `json:"data" url:"data"`
-	Pagination *Pagination  `json:"pagination" url:"pagination"`
+// Preserved legacy line.
+type OrderLineLegacyLegacy struct {
+	// Original v2 pricing snapshot.
+	Pricing map[string]interface{} `json:"pricing" url:"pricing"`
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Product string `json:"product" url:"product"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (o *OrderLinesResponse) GetData() []*OrderLine {
+func (o *OrderLineLegacyLegacy) GetPricing() map[string]interface{} {
 	if o == nil {
 		return nil
 	}
-	return o.Data
+	return o.Pricing
 }
 
-func (o *OrderLinesResponse) GetPagination() *Pagination {
+func (o *OrderLineLegacyLegacy) GetProduct() string {
 	if o == nil {
-		return nil
+		return ""
 	}
-	return o.Pagination
+	return o.Product
 }
 
-func (o *OrderLinesResponse) GetExtraProperties() map[string]interface{} {
+func (o *OrderLineLegacyLegacy) GetExtraProperties() map[string]interface{} {
 	return o.extraProperties
 }
 
-func (o *OrderLinesResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler OrderLinesResponse
+func (o *OrderLineLegacyLegacy) UnmarshalJSON(data []byte) error {
+	type unmarshaler OrderLineLegacyLegacy
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*o = OrderLinesResponse(value)
+	*o = OrderLineLegacyLegacy(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *o)
 	if err != nil {
 		return err
@@ -1805,7 +1913,7 @@ func (o *OrderLinesResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (o *OrderLinesResponse) String() string {
+func (o *OrderLineLegacyLegacy) String() string {
 	if len(o.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
 			return value
@@ -1817,141 +1925,140 @@ func (o *OrderLinesResponse) String() string {
 	return fmt.Sprintf("%#v", o)
 }
 
-type OrderListResponse struct {
-	Data       []*Order    `json:"data" url:"data"`
-	Pagination *Pagination `json:"pagination" url:"pagination"`
+// The type of object. Always `orderLine`.
+type OrderLineLegacyObject string
+
+const (
+	OrderLineLegacyObjectOrderLine OrderLineLegacyObject = "orderLine"
+)
+
+func NewOrderLineLegacyObjectFromString(s string) (OrderLineLegacyObject, error) {
+	switch s {
+	case "orderLine":
+		return OrderLineLegacyObjectOrderLine, nil
+	}
+	var t OrderLineLegacyObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (o OrderLineLegacyObject) Ptr() *OrderLineLegacyObject {
+	return &o
+}
+
+type OrderLinePrice struct {
+	// The order line's ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `orderLine`.
+	Object OrderLinePriceObject `json:"object" url:"object"`
+	// One-time charge posting.
+	Charged *OrderLinePriceCharged `json:"charged,omitempty" url:"charged,omitempty"`
+	// What your customers see on invoices, credit notes, checkout and the portal; null uses the resource name.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	EndedByAmendment *string `json:"endedByAmendment,omitempty" url:"endedByAmendment,omitempty"`
+	// Exclusive line end.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// One-time invoice timing.
+	Invoice *OrderLinePriceInvoice `json:"invoice,omitempty" url:"invoice,omitempty"`
+	// The resource name.
+	Name  string          `json:"name" url:"name"`
+	Price *OrderPriceLine `json:"price" url:"price"`
+	// Line start.
+	StartsAt time.Time `json:"startsAt" url:"startsAt"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (o *OrderListResponse) GetData() []*Order {
-	if o == nil {
-		return nil
-	}
-	return o.Data
-}
-
-func (o *OrderListResponse) GetPagination() *Pagination {
-	if o == nil {
-		return nil
-	}
-	return o.Pagination
-}
-
-func (o *OrderListResponse) GetExtraProperties() map[string]interface{} {
-	return o.extraProperties
-}
-
-func (o *OrderListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler OrderListResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*o = OrderListResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *o)
-	if err != nil {
-		return err
-	}
-	o.extraProperties = extraProperties
-	o.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (o *OrderListResponse) String() string {
-	if len(o.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(o); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", o)
-}
-
-type OrderSeat struct {
-	ID                string               `json:"id" url:"id"`
-	OrderID           string               `json:"orderId" url:"orderId"`
-	ProductExternalID *string              `json:"productExternalId,omitempty" url:"productExternalId,omitempty"`
-	Status            SeatAssignmentStatus `json:"status" url:"status"`
-	Assignee          *SeatAssignee        `json:"assignee,omitempty" url:"assignee,omitempty"`
-	CreatedAt         time.Time            `json:"createdAt" url:"createdAt"`
-	UpdatedAt         time.Time            `json:"updatedAt" url:"updatedAt"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (o *OrderSeat) GetID() string {
+func (o *OrderLinePrice) GetID() string {
 	if o == nil {
 		return ""
 	}
 	return o.ID
 }
 
-func (o *OrderSeat) GetOrderID() string {
+func (o *OrderLinePrice) GetObject() OrderLinePriceObject {
 	if o == nil {
 		return ""
 	}
-	return o.OrderID
+	return o.Object
 }
 
-func (o *OrderSeat) GetProductExternalID() *string {
+func (o *OrderLinePrice) GetCharged() *OrderLinePriceCharged {
 	if o == nil {
 		return nil
 	}
-	return o.ProductExternalID
+	return o.Charged
 }
 
-func (o *OrderSeat) GetStatus() SeatAssignmentStatus {
+func (o *OrderLinePrice) GetDisplayName() *string {
+	if o == nil {
+		return nil
+	}
+	return o.DisplayName
+}
+
+func (o *OrderLinePrice) GetEndedByAmendment() *string {
+	if o == nil {
+		return nil
+	}
+	return o.EndedByAmendment
+}
+
+func (o *OrderLinePrice) GetEndsAt() *time.Time {
+	if o == nil {
+		return nil
+	}
+	return o.EndsAt
+}
+
+func (o *OrderLinePrice) GetInvoice() *OrderLinePriceInvoice {
+	if o == nil {
+		return nil
+	}
+	return o.Invoice
+}
+
+func (o *OrderLinePrice) GetName() string {
 	if o == nil {
 		return ""
 	}
-	return o.Status
+	return o.Name
 }
 
-func (o *OrderSeat) GetAssignee() *SeatAssignee {
+func (o *OrderLinePrice) GetPrice() *OrderPriceLine {
 	if o == nil {
 		return nil
 	}
-	return o.Assignee
+	return o.Price
 }
 
-func (o *OrderSeat) GetCreatedAt() time.Time {
+func (o *OrderLinePrice) GetStartsAt() time.Time {
 	if o == nil {
 		return time.Time{}
 	}
-	return o.CreatedAt
+	return o.StartsAt
 }
 
-func (o *OrderSeat) GetUpdatedAt() time.Time {
-	if o == nil {
-		return time.Time{}
-	}
-	return o.UpdatedAt
-}
-
-func (o *OrderSeat) GetExtraProperties() map[string]interface{} {
+func (o *OrderLinePrice) GetExtraProperties() map[string]interface{} {
 	return o.extraProperties
 }
 
-func (o *OrderSeat) UnmarshalJSON(data []byte) error {
-	type embed OrderSeat
+func (o *OrderLinePrice) UnmarshalJSON(data []byte) error {
+	type embed OrderLinePrice
 	var unmarshaler = struct {
 		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
 	}{
 		embed: embed(*o),
 	}
 	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*o = OrderSeat(unmarshaler.embed)
-	o.CreatedAt = unmarshaler.CreatedAt.Time()
-	o.UpdatedAt = unmarshaler.UpdatedAt.Time()
+	*o = OrderLinePrice(unmarshaler.embed)
+	o.EndsAt = unmarshaler.EndsAt.TimePtr()
+	o.StartsAt = unmarshaler.StartsAt.Time()
 	extraProperties, err := internal.ExtractExtraProperties(data, *o)
 	if err != nil {
 		return err
@@ -1961,21 +2068,21 @@ func (o *OrderSeat) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (o *OrderSeat) MarshalJSON() ([]byte, error) {
-	type embed OrderSeat
+func (o *OrderLinePrice) MarshalJSON() ([]byte, error) {
+	type embed OrderLinePrice
 	var marshaler = struct {
 		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
 	}{
-		embed:     embed(*o),
-		CreatedAt: internal.NewDateTime(o.CreatedAt),
-		UpdatedAt: internal.NewDateTime(o.UpdatedAt),
+		embed:    embed(*o),
+		EndsAt:   internal.NewOptionalDateTime(o.EndsAt),
+		StartsAt: internal.NewDateTime(o.StartsAt),
 	}
 	return json.Marshal(marshaler)
 }
 
-func (o *OrderSeat) String() string {
+func (o *OrderLinePrice) String() string {
 	if len(o.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
 			return value
@@ -1987,39 +2094,503 @@ func (o *OrderSeat) String() string {
 	return fmt.Sprintf("%#v", o)
 }
 
-type OrderSeatListResponse struct {
-	Data       []*OrderSeat `json:"data" url:"data"`
-	Pagination *Pagination  `json:"pagination" url:"pagination"`
+// One-time charge posting.
+type OrderLinePriceCharged struct {
+	// When charged.
+	ChargedAt time.Time `json:"chargedAt" url:"chargedAt"`
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Invoice string `json:"invoice" url:"invoice"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (o *OrderSeatListResponse) GetData() []*OrderSeat {
+func (o *OrderLinePriceCharged) GetChargedAt() time.Time {
+	if o == nil {
+		return time.Time{}
+	}
+	return o.ChargedAt
+}
+
+func (o *OrderLinePriceCharged) GetInvoice() string {
+	if o == nil {
+		return ""
+	}
+	return o.Invoice
+}
+
+func (o *OrderLinePriceCharged) GetExtraProperties() map[string]interface{} {
+	return o.extraProperties
+}
+
+func (o *OrderLinePriceCharged) UnmarshalJSON(data []byte) error {
+	type embed OrderLinePriceCharged
+	var unmarshaler = struct {
+		embed
+		ChargedAt *internal.DateTime `json:"chargedAt"`
+	}{
+		embed: embed(*o),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*o = OrderLinePriceCharged(unmarshaler.embed)
+	o.ChargedAt = unmarshaler.ChargedAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *o)
+	if err != nil {
+		return err
+	}
+	o.extraProperties = extraProperties
+	o.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (o *OrderLinePriceCharged) MarshalJSON() ([]byte, error) {
+	type embed OrderLinePriceCharged
+	var marshaler = struct {
+		embed
+		ChargedAt *internal.DateTime `json:"chargedAt"`
+	}{
+		embed:     embed(*o),
+		ChargedAt: internal.NewDateTime(o.ChargedAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (o *OrderLinePriceCharged) String() string {
+	if len(o.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(o); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", o)
+}
+
+// One-time invoice timing.
+type OrderLinePriceInvoice string
+
+const (
+	OrderLinePriceInvoiceNow         OrderLinePriceInvoice = "now"
+	OrderLinePriceInvoiceNextInvoice OrderLinePriceInvoice = "nextInvoice"
+)
+
+func NewOrderLinePriceInvoiceFromString(s string) (OrderLinePriceInvoice, error) {
+	switch s {
+	case "now":
+		return OrderLinePriceInvoiceNow, nil
+	case "nextInvoice":
+		return OrderLinePriceInvoiceNextInvoice, nil
+	}
+	var t OrderLinePriceInvoice
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (o OrderLinePriceInvoice) Ptr() *OrderLinePriceInvoice {
+	return &o
+}
+
+// The type of object. Always `orderLine`.
+type OrderLinePriceObject string
+
+const (
+	OrderLinePriceObjectOrderLine OrderLinePriceObject = "orderLine"
+)
+
+func NewOrderLinePriceObjectFromString(s string) (OrderLinePriceObject, error) {
+	switch s {
+	case "orderLine":
+		return OrderLinePriceObjectOrderLine, nil
+	}
+	var t OrderLinePriceObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (o OrderLinePriceObject) Ptr() *OrderLinePriceObject {
+	return &o
+}
+
+type OrderLineRateCard struct {
+	// The order line's ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `orderLine`.
+	Object OrderLineRateCardObject `json:"object" url:"object"`
+	// One-time charge posting.
+	Charged *OrderLineRateCardCharged `json:"charged,omitempty" url:"charged,omitempty"`
+	// What your customers see on invoices, credit notes, checkout and the portal; null uses the resource name.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	EndedByAmendment *string `json:"endedByAmendment,omitempty" url:"endedByAmendment,omitempty"`
+	// Exclusive line end.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// One-time invoice timing.
+	Invoice *OrderLineRateCardInvoice `json:"invoice,omitempty" url:"invoice,omitempty"`
+	// The resource name.
+	Name string `json:"name" url:"name"`
+	// The card and the version it bills on.
+	RateCard *OrderLineRateCardRateCard `json:"rateCard" url:"rateCard"`
+	// Line start.
+	StartsAt time.Time `json:"startsAt" url:"startsAt"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (o *OrderLineRateCard) GetID() string {
+	if o == nil {
+		return ""
+	}
+	return o.ID
+}
+
+func (o *OrderLineRateCard) GetObject() OrderLineRateCardObject {
+	if o == nil {
+		return ""
+	}
+	return o.Object
+}
+
+func (o *OrderLineRateCard) GetCharged() *OrderLineRateCardCharged {
+	if o == nil {
+		return nil
+	}
+	return o.Charged
+}
+
+func (o *OrderLineRateCard) GetDisplayName() *string {
+	if o == nil {
+		return nil
+	}
+	return o.DisplayName
+}
+
+func (o *OrderLineRateCard) GetEndedByAmendment() *string {
+	if o == nil {
+		return nil
+	}
+	return o.EndedByAmendment
+}
+
+func (o *OrderLineRateCard) GetEndsAt() *time.Time {
+	if o == nil {
+		return nil
+	}
+	return o.EndsAt
+}
+
+func (o *OrderLineRateCard) GetInvoice() *OrderLineRateCardInvoice {
+	if o == nil {
+		return nil
+	}
+	return o.Invoice
+}
+
+func (o *OrderLineRateCard) GetName() string {
+	if o == nil {
+		return ""
+	}
+	return o.Name
+}
+
+func (o *OrderLineRateCard) GetRateCard() *OrderLineRateCardRateCard {
+	if o == nil {
+		return nil
+	}
+	return o.RateCard
+}
+
+func (o *OrderLineRateCard) GetStartsAt() time.Time {
+	if o == nil {
+		return time.Time{}
+	}
+	return o.StartsAt
+}
+
+func (o *OrderLineRateCard) GetExtraProperties() map[string]interface{} {
+	return o.extraProperties
+}
+
+func (o *OrderLineRateCard) UnmarshalJSON(data []byte) error {
+	type embed OrderLineRateCard
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed: embed(*o),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*o = OrderLineRateCard(unmarshaler.embed)
+	o.EndsAt = unmarshaler.EndsAt.TimePtr()
+	o.StartsAt = unmarshaler.StartsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *o)
+	if err != nil {
+		return err
+	}
+	o.extraProperties = extraProperties
+	o.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (o *OrderLineRateCard) MarshalJSON() ([]byte, error) {
+	type embed OrderLineRateCard
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt"`
+	}{
+		embed:    embed(*o),
+		EndsAt:   internal.NewOptionalDateTime(o.EndsAt),
+		StartsAt: internal.NewDateTime(o.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (o *OrderLineRateCard) String() string {
+	if len(o.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(o); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", o)
+}
+
+// One-time charge posting.
+type OrderLineRateCardCharged struct {
+	// When charged.
+	ChargedAt time.Time `json:"chargedAt" url:"chargedAt"`
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Invoice string `json:"invoice" url:"invoice"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (o *OrderLineRateCardCharged) GetChargedAt() time.Time {
+	if o == nil {
+		return time.Time{}
+	}
+	return o.ChargedAt
+}
+
+func (o *OrderLineRateCardCharged) GetInvoice() string {
+	if o == nil {
+		return ""
+	}
+	return o.Invoice
+}
+
+func (o *OrderLineRateCardCharged) GetExtraProperties() map[string]interface{} {
+	return o.extraProperties
+}
+
+func (o *OrderLineRateCardCharged) UnmarshalJSON(data []byte) error {
+	type embed OrderLineRateCardCharged
+	var unmarshaler = struct {
+		embed
+		ChargedAt *internal.DateTime `json:"chargedAt"`
+	}{
+		embed: embed(*o),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*o = OrderLineRateCardCharged(unmarshaler.embed)
+	o.ChargedAt = unmarshaler.ChargedAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *o)
+	if err != nil {
+		return err
+	}
+	o.extraProperties = extraProperties
+	o.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (o *OrderLineRateCardCharged) MarshalJSON() ([]byte, error) {
+	type embed OrderLineRateCardCharged
+	var marshaler = struct {
+		embed
+		ChargedAt *internal.DateTime `json:"chargedAt"`
+	}{
+		embed:     embed(*o),
+		ChargedAt: internal.NewDateTime(o.ChargedAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (o *OrderLineRateCardCharged) String() string {
+	if len(o.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(o); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", o)
+}
+
+// One-time invoice timing.
+type OrderLineRateCardInvoice string
+
+const (
+	OrderLineRateCardInvoiceNow         OrderLineRateCardInvoice = "now"
+	OrderLineRateCardInvoiceNextInvoice OrderLineRateCardInvoice = "nextInvoice"
+)
+
+func NewOrderLineRateCardInvoiceFromString(s string) (OrderLineRateCardInvoice, error) {
+	switch s {
+	case "now":
+		return OrderLineRateCardInvoiceNow, nil
+	case "nextInvoice":
+		return OrderLineRateCardInvoiceNextInvoice, nil
+	}
+	var t OrderLineRateCardInvoice
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (o OrderLineRateCardInvoice) Ptr() *OrderLineRateCardInvoice {
+	return &o
+}
+
+// The type of object. Always `orderLine`.
+type OrderLineRateCardObject string
+
+const (
+	OrderLineRateCardObjectOrderLine OrderLineRateCardObject = "orderLine"
+)
+
+func NewOrderLineRateCardObjectFromString(s string) (OrderLineRateCardObject, error) {
+	switch s {
+	case "orderLine":
+		return OrderLineRateCardObjectOrderLine, nil
+	}
+	var t OrderLineRateCardObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (o OrderLineRateCardObject) Ptr() *OrderLineRateCardObject {
+	return &o
+}
+
+// The card and the version it bills on.
+type OrderLineRateCardRateCard struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	RateCard string `json:"rateCard" url:"rateCard"`
+	// The version of the card the line bills on now, which a migration moves to a later one.
+	Version int `json:"version" url:"version"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (o *OrderLineRateCardRateCard) GetRateCard() string {
+	if o == nil {
+		return ""
+	}
+	return o.RateCard
+}
+
+func (o *OrderLineRateCardRateCard) GetVersion() int {
+	if o == nil {
+		return 0
+	}
+	return o.Version
+}
+
+func (o *OrderLineRateCardRateCard) GetExtraProperties() map[string]interface{} {
+	return o.extraProperties
+}
+
+func (o *OrderLineRateCardRateCard) UnmarshalJSON(data []byte) error {
+	type unmarshaler OrderLineRateCardRateCard
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*o = OrderLineRateCardRateCard(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *o)
+	if err != nil {
+		return err
+	}
+	o.extraProperties = extraProperties
+	o.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (o *OrderLineRateCardRateCard) String() string {
+	if len(o.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(o); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", o)
+}
+
+// A page of a list, newest first.
+type OrderList struct {
+	// The type of object. Always `list`.
+	Object OrderListObject `json:"object" url:"object"`
+	// The resources on this page.
+	Data []*Order `json:"data" url:"data"`
+	// Whether another page follows this one.
+	HasMore bool `json:"hasMore" url:"hasMore"`
+	// Send it as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"nextCursor,omitempty" url:"nextCursor,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (o *OrderList) GetObject() OrderListObject {
+	if o == nil {
+		return ""
+	}
+	return o.Object
+}
+
+func (o *OrderList) GetData() []*Order {
 	if o == nil {
 		return nil
 	}
 	return o.Data
 }
 
-func (o *OrderSeatListResponse) GetPagination() *Pagination {
+func (o *OrderList) GetHasMore() bool {
+	if o == nil {
+		return false
+	}
+	return o.HasMore
+}
+
+func (o *OrderList) GetNextCursor() *string {
 	if o == nil {
 		return nil
 	}
-	return o.Pagination
+	return o.NextCursor
 }
 
-func (o *OrderSeatListResponse) GetExtraProperties() map[string]interface{} {
+func (o *OrderList) GetExtraProperties() map[string]interface{} {
 	return o.extraProperties
 }
 
-func (o *OrderSeatListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler OrderSeatListResponse
+func (o *OrderList) UnmarshalJSON(data []byte) error {
+	type unmarshaler OrderList
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*o = OrderSeatListResponse(value)
+	*o = OrderList(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *o)
 	if err != nil {
 		return err
@@ -2029,7 +2600,7 @@ func (o *OrderSeatListResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (o *OrderSeatListResponse) String() string {
+func (o *OrderList) String() string {
 	if len(o.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
 			return value
@@ -2041,2732 +2612,173 @@ func (o *OrderSeatListResponse) String() string {
 	return fmt.Sprintf("%#v", o)
 }
 
-type ProvisionBillingFrequencyOverride struct {
-	Frequency    ProvisionBillingFrequencyOverrideFrequency `json:"frequency" url:"frequency"`
-	CustomMonths *int                                       `json:"customMonths,omitempty" url:"customMonths,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionBillingFrequencyOverride) GetFrequency() ProvisionBillingFrequencyOverrideFrequency {
-	if p == nil {
-		return ""
-	}
-	return p.Frequency
-}
-
-func (p *ProvisionBillingFrequencyOverride) GetCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.CustomMonths
-}
-
-func (p *ProvisionBillingFrequencyOverride) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionBillingFrequencyOverride) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionBillingFrequencyOverride
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionBillingFrequencyOverride(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionBillingFrequencyOverride) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionBillingFrequencyOverrideFrequency string
+// The type of object. Always `list`.
+type OrderListObject string
 
 const (
-	ProvisionBillingFrequencyOverrideFrequencyMonthly      ProvisionBillingFrequencyOverrideFrequency = "monthly"
-	ProvisionBillingFrequencyOverrideFrequencyQuarterly    ProvisionBillingFrequencyOverrideFrequency = "quarterly"
-	ProvisionBillingFrequencyOverrideFrequencySemiAnnually ProvisionBillingFrequencyOverrideFrequency = "semiAnnually"
-	ProvisionBillingFrequencyOverrideFrequencyAnnual       ProvisionBillingFrequencyOverrideFrequency = "annual"
-	ProvisionBillingFrequencyOverrideFrequencyCustom       ProvisionBillingFrequencyOverrideFrequency = "custom"
+	OrderListObjectList OrderListObject = "list"
 )
 
-func NewProvisionBillingFrequencyOverrideFrequencyFromString(s string) (ProvisionBillingFrequencyOverrideFrequency, error) {
+func NewOrderListObjectFromString(s string) (OrderListObject, error) {
 	switch s {
-	case "monthly":
-		return ProvisionBillingFrequencyOverrideFrequencyMonthly, nil
-	case "quarterly":
-		return ProvisionBillingFrequencyOverrideFrequencyQuarterly, nil
-	case "semiAnnually":
-		return ProvisionBillingFrequencyOverrideFrequencySemiAnnually, nil
-	case "annual":
-		return ProvisionBillingFrequencyOverrideFrequencyAnnual, nil
-	case "custom":
-		return ProvisionBillingFrequencyOverrideFrequencyCustom, nil
+	case "list":
+		return OrderListObjectList, nil
 	}
-	var t ProvisionBillingFrequencyOverrideFrequency
+	var t OrderListObject
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (p ProvisionBillingFrequencyOverrideFrequency) Ptr() *ProvisionBillingFrequencyOverrideFrequency {
-	return &p
+func (o OrderListObject) Ptr() *OrderListObject {
+	return &o
 }
 
-type ProvisionContact struct {
-	FirstName      *string                     `json:"firstName,omitempty" url:"firstName,omitempty"`
-	LastName       *string                     `json:"lastName,omitempty" url:"lastName,omitempty"`
-	Email          *string                     `json:"email,omitempty" url:"email,omitempty"`
-	Phone          *string                     `json:"phone,omitempty" url:"phone,omitempty"`
-	BillingAddress *ContactBillingAddress      `json:"billingAddress,omitempty" url:"billingAddress,omitempty"`
-	Roles          []ProvisionContactRolesItem `json:"roles,omitempty" url:"roles,omitempty"`
-	ExternalID     string                      `json:"externalId" url:"externalId"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionContact) GetFirstName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.FirstName
-}
-
-func (p *ProvisionContact) GetLastName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.LastName
-}
-
-func (p *ProvisionContact) GetEmail() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Email
-}
-
-func (p *ProvisionContact) GetPhone() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Phone
-}
-
-func (p *ProvisionContact) GetBillingAddress() *ContactBillingAddress {
-	if p == nil {
-		return nil
-	}
-	return p.BillingAddress
-}
-
-func (p *ProvisionContact) GetRoles() []ProvisionContactRolesItem {
-	if p == nil {
-		return nil
-	}
-	return p.Roles
-}
-
-func (p *ProvisionContact) GetExternalID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ExternalID
-}
-
-func (p *ProvisionContact) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionContact) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionContact
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionContact(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionContact) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionContactRolesItem string
+// The type of object. Always `order`.
+type OrderObject string
 
 const (
-	ProvisionContactRolesItemBilling         ProvisionContactRolesItem = "BILLING"
-	ProvisionContactRolesItemAccountsPayable ProvisionContactRolesItem = "ACCOUNTS_PAYABLE"
+	OrderObjectOrder OrderObject = "order"
 )
 
-func NewProvisionContactRolesItemFromString(s string) (ProvisionContactRolesItem, error) {
+func NewOrderObjectFromString(s string) (OrderObject, error) {
 	switch s {
-	case "BILLING":
-		return ProvisionContactRolesItemBilling, nil
-	case "ACCOUNTS_PAYABLE":
-		return ProvisionContactRolesItemAccountsPayable, nil
+	case "order":
+		return OrderObjectOrder, nil
 	}
-	var t ProvisionContactRolesItem
+	var t OrderObject
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (p ProvisionContactRolesItem) Ptr() *ProvisionContactRolesItem {
-	return &p
+func (o OrderObject) Ptr() *OrderObject {
+	return &o
 }
 
-type ProvisionCreatedContact struct {
-	ID string `json:"id" url:"id"`
-	// created: the entity was created; updated: the entity was updated
-	ProvisionStatus ProvisionCreatedContactProvisionStatus `json:"provisionStatus" url:"provisionStatus"`
-	CreatedAt       time.Time                              `json:"createdAt" url:"createdAt"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionCreatedContact) GetID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ID
-}
-
-func (p *ProvisionCreatedContact) GetProvisionStatus() ProvisionCreatedContactProvisionStatus {
-	if p == nil {
-		return ""
-	}
-	return p.ProvisionStatus
-}
-
-func (p *ProvisionCreatedContact) GetCreatedAt() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.CreatedAt
-}
-
-func (p *ProvisionCreatedContact) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionCreatedContact) UnmarshalJSON(data []byte) error {
-	type embed ProvisionCreatedContact
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = ProvisionCreatedContact(unmarshaler.embed)
-	p.CreatedAt = unmarshaler.CreatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionCreatedContact) MarshalJSON() ([]byte, error) {
-	type embed ProvisionCreatedContact
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed:     embed(*p),
-		CreatedAt: internal.NewDateTime(p.CreatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (p *ProvisionCreatedContact) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// created: the entity was created; updated: the entity was updated
-type ProvisionCreatedContactProvisionStatus string
+// Invoice payment terms.
+type OrderPaymentTerms string
 
 const (
-	ProvisionCreatedContactProvisionStatusCreated ProvisionCreatedContactProvisionStatus = "created"
-	ProvisionCreatedContactProvisionStatusUpdated ProvisionCreatedContactProvisionStatus = "updated"
+	OrderPaymentTermsDueOnReceipt OrderPaymentTerms = "dueOnReceipt"
+	OrderPaymentTermsNet15        OrderPaymentTerms = "net15"
+	OrderPaymentTermsNet30        OrderPaymentTerms = "net30"
+	OrderPaymentTermsNet45        OrderPaymentTerms = "net45"
+	OrderPaymentTermsNet60        OrderPaymentTerms = "net60"
+	OrderPaymentTermsNet90        OrderPaymentTerms = "net90"
 )
 
-func NewProvisionCreatedContactProvisionStatusFromString(s string) (ProvisionCreatedContactProvisionStatus, error) {
+func NewOrderPaymentTermsFromString(s string) (OrderPaymentTerms, error) {
 	switch s {
-	case "created":
-		return ProvisionCreatedContactProvisionStatusCreated, nil
-	case "updated":
-		return ProvisionCreatedContactProvisionStatusUpdated, nil
+	case "dueOnReceipt":
+		return OrderPaymentTermsDueOnReceipt, nil
+	case "net15":
+		return OrderPaymentTermsNet15, nil
+	case "net30":
+		return OrderPaymentTermsNet30, nil
+	case "net45":
+		return OrderPaymentTermsNet45, nil
+	case "net60":
+		return OrderPaymentTermsNet60, nil
+	case "net90":
+		return OrderPaymentTermsNet90, nil
 	}
-	var t ProvisionCreatedContactProvisionStatus
+	var t OrderPaymentTerms
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (p ProvisionCreatedContactProvisionStatus) Ptr() *ProvisionCreatedContactProvisionStatus {
-	return &p
+func (o OrderPaymentTerms) Ptr() *OrderPaymentTerms {
+	return &o
 }
 
-type ProvisionCreatedCustomer struct {
-	ID string `json:"id" url:"id"`
-	// created: the entity was created; updated: the entity was updated
-	ProvisionStatus ProvisionCreatedCustomerProvisionStatus `json:"provisionStatus" url:"provisionStatus"`
-	CreatedAt       time.Time                               `json:"createdAt" url:"createdAt"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionCreatedCustomer) GetID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ID
-}
-
-func (p *ProvisionCreatedCustomer) GetProvisionStatus() ProvisionCreatedCustomerProvisionStatus {
-	if p == nil {
-		return ""
-	}
-	return p.ProvisionStatus
-}
-
-func (p *ProvisionCreatedCustomer) GetCreatedAt() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.CreatedAt
-}
-
-func (p *ProvisionCreatedCustomer) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionCreatedCustomer) UnmarshalJSON(data []byte) error {
-	type embed ProvisionCreatedCustomer
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = ProvisionCreatedCustomer(unmarshaler.embed)
-	p.CreatedAt = unmarshaler.CreatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionCreatedCustomer) MarshalJSON() ([]byte, error) {
-	type embed ProvisionCreatedCustomer
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed:     embed(*p),
-		CreatedAt: internal.NewDateTime(p.CreatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (p *ProvisionCreatedCustomer) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// created: the entity was created; updated: the entity was updated
-type ProvisionCreatedCustomerProvisionStatus string
+// Order lifecycle state.
+type OrderStatus string
 
 const (
-	ProvisionCreatedCustomerProvisionStatusCreated ProvisionCreatedCustomerProvisionStatus = "created"
-	ProvisionCreatedCustomerProvisionStatusUpdated ProvisionCreatedCustomerProvisionStatus = "updated"
+	OrderStatusDraft      OrderStatus = "draft"
+	OrderStatusActivating OrderStatus = "activating"
+	OrderStatusActive     OrderStatus = "active"
+	OrderStatusPaused     OrderStatus = "paused"
+	OrderStatusEnded      OrderStatus = "ended"
 )
 
-func NewProvisionCreatedCustomerProvisionStatusFromString(s string) (ProvisionCreatedCustomerProvisionStatus, error) {
-	switch s {
-	case "created":
-		return ProvisionCreatedCustomerProvisionStatusCreated, nil
-	case "updated":
-		return ProvisionCreatedCustomerProvisionStatusUpdated, nil
-	}
-	var t ProvisionCreatedCustomerProvisionStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionCreatedCustomerProvisionStatus) Ptr() *ProvisionCreatedCustomerProvisionStatus {
-	return &p
-}
-
-type ProvisionCreatedOrder struct {
-	ID    string                       `json:"id" url:"id"`
-	Lines []*ProvisionCreatedOrderLine `json:"lines" url:"lines"`
-	// created: the entity was created; updated: the entity was updated
-	ProvisionStatus          ProvisionCreatedOrderProvisionStatus `json:"provisionStatus" url:"provisionStatus"`
-	CreatedAt                time.Time                            `json:"createdAt" url:"createdAt"`
-	BillingFrequencyOverride *ProvisionBillingFrequencyOverride   `json:"billingFrequencyOverride,omitempty" url:"billingFrequencyOverride,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionCreatedOrder) GetID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ID
-}
-
-func (p *ProvisionCreatedOrder) GetLines() []*ProvisionCreatedOrderLine {
-	if p == nil {
-		return nil
-	}
-	return p.Lines
-}
-
-func (p *ProvisionCreatedOrder) GetProvisionStatus() ProvisionCreatedOrderProvisionStatus {
-	if p == nil {
-		return ""
-	}
-	return p.ProvisionStatus
-}
-
-func (p *ProvisionCreatedOrder) GetCreatedAt() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.CreatedAt
-}
-
-func (p *ProvisionCreatedOrder) GetBillingFrequencyOverride() *ProvisionBillingFrequencyOverride {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyOverride
-}
-
-func (p *ProvisionCreatedOrder) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionCreatedOrder) UnmarshalJSON(data []byte) error {
-	type embed ProvisionCreatedOrder
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = ProvisionCreatedOrder(unmarshaler.embed)
-	p.CreatedAt = unmarshaler.CreatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionCreatedOrder) MarshalJSON() ([]byte, error) {
-	type embed ProvisionCreatedOrder
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed:     embed(*p),
-		CreatedAt: internal.NewDateTime(p.CreatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (p *ProvisionCreatedOrder) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionCreatedOrderLine struct {
-	ID         string `json:"id" url:"id"`
-	ExternalID string `json:"externalId" url:"externalId"`
-	// created: the entity was created; updated: the entity was updated
-	ProvisionStatus ProvisionCreatedOrderLineProvisionStatus `json:"provisionStatus" url:"provisionStatus"`
-	CreatedAt       time.Time                                `json:"createdAt" url:"createdAt"`
-	LineType        ProvisionOrderLineType                   `json:"lineType" url:"lineType"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionCreatedOrderLine) GetID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ID
-}
-
-func (p *ProvisionCreatedOrderLine) GetExternalID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ExternalID
-}
-
-func (p *ProvisionCreatedOrderLine) GetProvisionStatus() ProvisionCreatedOrderLineProvisionStatus {
-	if p == nil {
-		return ""
-	}
-	return p.ProvisionStatus
-}
-
-func (p *ProvisionCreatedOrderLine) GetCreatedAt() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.CreatedAt
-}
-
-func (p *ProvisionCreatedOrderLine) GetLineType() ProvisionOrderLineType {
-	if p == nil {
-		return ""
-	}
-	return p.LineType
-}
-
-func (p *ProvisionCreatedOrderLine) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionCreatedOrderLine) UnmarshalJSON(data []byte) error {
-	type embed ProvisionCreatedOrderLine
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = ProvisionCreatedOrderLine(unmarshaler.embed)
-	p.CreatedAt = unmarshaler.CreatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionCreatedOrderLine) MarshalJSON() ([]byte, error) {
-	type embed ProvisionCreatedOrderLine
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed:     embed(*p),
-		CreatedAt: internal.NewDateTime(p.CreatedAt),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (p *ProvisionCreatedOrderLine) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// created: the entity was created; updated: the entity was updated
-type ProvisionCreatedOrderLineProvisionStatus string
-
-const (
-	ProvisionCreatedOrderLineProvisionStatusCreated ProvisionCreatedOrderLineProvisionStatus = "created"
-	ProvisionCreatedOrderLineProvisionStatusUpdated ProvisionCreatedOrderLineProvisionStatus = "updated"
-)
-
-func NewProvisionCreatedOrderLineProvisionStatusFromString(s string) (ProvisionCreatedOrderLineProvisionStatus, error) {
-	switch s {
-	case "created":
-		return ProvisionCreatedOrderLineProvisionStatusCreated, nil
-	case "updated":
-		return ProvisionCreatedOrderLineProvisionStatusUpdated, nil
-	}
-	var t ProvisionCreatedOrderLineProvisionStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionCreatedOrderLineProvisionStatus) Ptr() *ProvisionCreatedOrderLineProvisionStatus {
-	return &p
-}
-
-// created: the entity was created; updated: the entity was updated
-type ProvisionCreatedOrderProvisionStatus string
-
-const (
-	ProvisionCreatedOrderProvisionStatusCreated ProvisionCreatedOrderProvisionStatus = "created"
-	ProvisionCreatedOrderProvisionStatusUpdated ProvisionCreatedOrderProvisionStatus = "updated"
-)
-
-func NewProvisionCreatedOrderProvisionStatusFromString(s string) (ProvisionCreatedOrderProvisionStatus, error) {
-	switch s {
-	case "created":
-		return ProvisionCreatedOrderProvisionStatusCreated, nil
-	case "updated":
-		return ProvisionCreatedOrderProvisionStatusUpdated, nil
-	}
-	var t ProvisionCreatedOrderProvisionStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionCreatedOrderProvisionStatus) Ptr() *ProvisionCreatedOrderProvisionStatus {
-	return &p
-}
-
-type ProvisionCreditBenefit struct {
-	// The `key` of the credits currency.
-	CreditsCurrencyKey string `json:"creditsCurrencyKey" url:"creditsCurrencyKey"`
-	// Credits granted per allocation period. Must be greater than 0, with at most 6 decimal places. For an unlimited grant, set `isInfiniteTotal: true` and send any positive amount.
-	Amount            float64                                  `json:"amount" url:"amount"`
-	Recipient         *ProvisionCreditBenefitRecipient         `json:"recipient,omitempty" url:"recipient,omitempty"`
-	IsInfiniteTotal   *bool                                    `json:"isInfiniteTotal,omitempty" url:"isInfiniteTotal,omitempty"`
-	AllocationCadence *ProvisionCreditBenefitAllocationCadence `json:"allocationCadence,omitempty" url:"allocationCadence,omitempty"`
-	CreditGrantTiming *ProvisionCreditBenefitCreditGrantTiming `json:"creditGrantTiming,omitempty" url:"creditGrantTiming,omitempty"`
-	OverageUnitPrice  *int                                     `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
-	// Overage price per credit in the currency's minor units (40 is $0.40 for USD, ¥40 for JPY, 0.040 KWD for KWD), keyed by uppercase ISO 4217 currency code. On an invoice, an entry for the invoice currency on any of the order's pricing or credit benefits beats every overageUnitPrice; overageUnitPrice applies only when no holder has an entry for that currency. Writes keep the two consistent for the primary currency (the organization's default when the product is priced in it, else the product's only pricing currency; an order line's own currency): a map entry for it sets overageUnitPrice, winning when a write sends both, and an overageUnitPrice sent without the map updates an existing entry for it. A write that sends only overageUnitPrice never creates a map.
-	OverageUnitPrices map[string]*int `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
-	// Credit amount, exact to at most 6 decimal places.
-	RolloverAmount       *float64                                    `json:"rolloverAmount,omitempty" url:"rolloverAmount,omitempty"`
-	RolloverDuration     *int                                        `json:"rolloverDuration,omitempty" url:"rolloverDuration,omitempty"`
-	RolloverDurationUnit *ProvisionCreditBenefitRolloverDurationUnit `json:"rolloverDurationUnit,omitempty" url:"rolloverDurationUnit,omitempty"`
-	// When true, Paid adds a usage line to the order that draws down this credit currency: one credit for each signal whose event name is the `creditsCurrencyKey`. The line uses a product named `Paid Usage - <creditsCurrencyKey>`, with external ID `paid:usage:<creditsCurrencyKey>`, which Paid creates if it does not exist. An order gets one such line per credit currency, even when several benefits set this flag.
-	CreateUsageLine *bool `json:"createUsageLine,omitempty" url:"createUsageLine,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionCreditBenefit) GetCreditsCurrencyKey() string {
-	if p == nil {
-		return ""
-	}
-	return p.CreditsCurrencyKey
-}
-
-func (p *ProvisionCreditBenefit) GetAmount() float64 {
-	if p == nil {
-		return 0
-	}
-	return p.Amount
-}
-
-func (p *ProvisionCreditBenefit) GetRecipient() *ProvisionCreditBenefitRecipient {
-	if p == nil {
-		return nil
-	}
-	return p.Recipient
-}
-
-func (p *ProvisionCreditBenefit) GetIsInfiniteTotal() *bool {
-	if p == nil {
-		return nil
-	}
-	return p.IsInfiniteTotal
-}
-
-func (p *ProvisionCreditBenefit) GetAllocationCadence() *ProvisionCreditBenefitAllocationCadence {
-	if p == nil {
-		return nil
-	}
-	return p.AllocationCadence
-}
-
-func (p *ProvisionCreditBenefit) GetCreditGrantTiming() *ProvisionCreditBenefitCreditGrantTiming {
-	if p == nil {
-		return nil
-	}
-	return p.CreditGrantTiming
-}
-
-func (p *ProvisionCreditBenefit) GetOverageUnitPrice() *int {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrice
-}
-
-func (p *ProvisionCreditBenefit) GetOverageUnitPrices() map[string]*int {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrices
-}
-
-func (p *ProvisionCreditBenefit) GetRolloverAmount() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.RolloverAmount
-}
-
-func (p *ProvisionCreditBenefit) GetRolloverDuration() *int {
-	if p == nil {
-		return nil
-	}
-	return p.RolloverDuration
-}
-
-func (p *ProvisionCreditBenefit) GetRolloverDurationUnit() *ProvisionCreditBenefitRolloverDurationUnit {
-	if p == nil {
-		return nil
-	}
-	return p.RolloverDurationUnit
-}
-
-func (p *ProvisionCreditBenefit) GetCreateUsageLine() *bool {
-	if p == nil {
-		return nil
-	}
-	return p.CreateUsageLine
-}
-
-func (p *ProvisionCreditBenefit) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionCreditBenefit) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionCreditBenefit
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionCreditBenefit(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionCreditBenefit) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionCreditBenefitAllocationCadence string
-
-const (
-	ProvisionCreditBenefitAllocationCadenceUpfront      ProvisionCreditBenefitAllocationCadence = "upfront"
-	ProvisionCreditBenefitAllocationCadenceMonthly      ProvisionCreditBenefitAllocationCadence = "monthly"
-	ProvisionCreditBenefitAllocationCadenceQuarterly    ProvisionCreditBenefitAllocationCadence = "quarterly"
-	ProvisionCreditBenefitAllocationCadenceSemiAnnually ProvisionCreditBenefitAllocationCadence = "semi_annually"
-)
-
-func NewProvisionCreditBenefitAllocationCadenceFromString(s string) (ProvisionCreditBenefitAllocationCadence, error) {
-	switch s {
-	case "upfront":
-		return ProvisionCreditBenefitAllocationCadenceUpfront, nil
-	case "monthly":
-		return ProvisionCreditBenefitAllocationCadenceMonthly, nil
-	case "quarterly":
-		return ProvisionCreditBenefitAllocationCadenceQuarterly, nil
-	case "semi_annually":
-		return ProvisionCreditBenefitAllocationCadenceSemiAnnually, nil
-	}
-	var t ProvisionCreditBenefitAllocationCadence
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionCreditBenefitAllocationCadence) Ptr() *ProvisionCreditBenefitAllocationCadence {
-	return &p
-}
-
-type ProvisionCreditBenefitCreditGrantTiming string
-
-const (
-	ProvisionCreditBenefitCreditGrantTimingOnOrderActivation ProvisionCreditBenefitCreditGrantTiming = "on_order_activation"
-	ProvisionCreditBenefitCreditGrantTimingOnPayment         ProvisionCreditBenefitCreditGrantTiming = "on_payment"
-	ProvisionCreditBenefitCreditGrantTimingOnInvoicePosted   ProvisionCreditBenefitCreditGrantTiming = "on_invoice_posted"
-)
-
-func NewProvisionCreditBenefitCreditGrantTimingFromString(s string) (ProvisionCreditBenefitCreditGrantTiming, error) {
-	switch s {
-	case "on_order_activation":
-		return ProvisionCreditBenefitCreditGrantTimingOnOrderActivation, nil
-	case "on_payment":
-		return ProvisionCreditBenefitCreditGrantTimingOnPayment, nil
-	case "on_invoice_posted":
-		return ProvisionCreditBenefitCreditGrantTimingOnInvoicePosted, nil
-	}
-	var t ProvisionCreditBenefitCreditGrantTiming
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionCreditBenefitCreditGrantTiming) Ptr() *ProvisionCreditBenefitCreditGrantTiming {
-	return &p
-}
-
-type ProvisionCreditBenefitRecipient string
-
-const (
-	ProvisionCreditBenefitRecipientOrganization ProvisionCreditBenefitRecipient = "organization"
-	ProvisionCreditBenefitRecipientSeat         ProvisionCreditBenefitRecipient = "seat"
-)
-
-func NewProvisionCreditBenefitRecipientFromString(s string) (ProvisionCreditBenefitRecipient, error) {
-	switch s {
-	case "organization":
-		return ProvisionCreditBenefitRecipientOrganization, nil
-	case "seat":
-		return ProvisionCreditBenefitRecipientSeat, nil
-	}
-	var t ProvisionCreditBenefitRecipient
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionCreditBenefitRecipient) Ptr() *ProvisionCreditBenefitRecipient {
-	return &p
-}
-
-type ProvisionCreditBenefitRolloverDurationUnit string
-
-const (
-	ProvisionCreditBenefitRolloverDurationUnitDays   ProvisionCreditBenefitRolloverDurationUnit = "days"
-	ProvisionCreditBenefitRolloverDurationUnitMonths ProvisionCreditBenefitRolloverDurationUnit = "months"
-)
-
-func NewProvisionCreditBenefitRolloverDurationUnitFromString(s string) (ProvisionCreditBenefitRolloverDurationUnit, error) {
-	switch s {
-	case "days":
-		return ProvisionCreditBenefitRolloverDurationUnitDays, nil
-	case "months":
-		return ProvisionCreditBenefitRolloverDurationUnitMonths, nil
-	}
-	var t ProvisionCreditBenefitRolloverDurationUnit
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionCreditBenefitRolloverDurationUnit) Ptr() *ProvisionCreditBenefitRolloverDurationUnit {
-	return &p
-}
-
-type ProvisionCustomer struct {
-	Name           string                       `json:"name" url:"name"`
-	LegalName      *string                      `json:"legalName,omitempty" url:"legalName,omitempty"`
-	Email          *string                      `json:"email,omitempty" url:"email,omitempty"`
-	Phone          *string                      `json:"phone,omitempty" url:"phone,omitempty"`
-	Website        *string                      `json:"website,omitempty" url:"website,omitempty"`
-	BillingAddress *CustomerBillingAddressInput `json:"billingAddress,omitempty" url:"billingAddress,omitempty"`
-	// The customer state, `draft` or `active`. Defaults to `active`.
-	CreationState   *ProvisionCustomerCreationState `json:"creationState,omitempty" url:"creationState,omitempty"`
-	VatNumber       *string                         `json:"vatNumber,omitempty" url:"vatNumber,omitempty"`
-	Metadata        map[string]interface{}          `json:"metadata,omitempty" url:"metadata,omitempty"`
-	DefaultCurrency *string                         `json:"defaultCurrency,omitempty" url:"defaultCurrency,omitempty"`
-	ExternalID      string                          `json:"externalId" url:"externalId"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionCustomer) GetName() string {
-	if p == nil {
-		return ""
-	}
-	return p.Name
-}
-
-func (p *ProvisionCustomer) GetLegalName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.LegalName
-}
-
-func (p *ProvisionCustomer) GetEmail() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Email
-}
-
-func (p *ProvisionCustomer) GetPhone() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Phone
-}
-
-func (p *ProvisionCustomer) GetWebsite() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Website
-}
-
-func (p *ProvisionCustomer) GetBillingAddress() *CustomerBillingAddressInput {
-	if p == nil {
-		return nil
-	}
-	return p.BillingAddress
-}
-
-func (p *ProvisionCustomer) GetCreationState() *ProvisionCustomerCreationState {
-	if p == nil {
-		return nil
-	}
-	return p.CreationState
-}
-
-func (p *ProvisionCustomer) GetVatNumber() *string {
-	if p == nil {
-		return nil
-	}
-	return p.VatNumber
-}
-
-func (p *ProvisionCustomer) GetMetadata() map[string]interface{} {
-	if p == nil {
-		return nil
-	}
-	return p.Metadata
-}
-
-func (p *ProvisionCustomer) GetDefaultCurrency() *string {
-	if p == nil {
-		return nil
-	}
-	return p.DefaultCurrency
-}
-
-func (p *ProvisionCustomer) GetExternalID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ExternalID
-}
-
-func (p *ProvisionCustomer) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionCustomer) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionCustomer
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionCustomer(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionCustomer) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// The customer state, `draft` or `active`. Defaults to `active`.
-type ProvisionCustomerCreationState string
-
-const (
-	ProvisionCustomerCreationStateDraft  ProvisionCustomerCreationState = "draft"
-	ProvisionCustomerCreationStateActive ProvisionCustomerCreationState = "active"
-)
-
-func NewProvisionCustomerCreationStateFromString(s string) (ProvisionCustomerCreationState, error) {
+func NewOrderStatusFromString(s string) (OrderStatus, error) {
 	switch s {
 	case "draft":
-		return ProvisionCustomerCreationStateDraft, nil
+		return OrderStatusDraft, nil
+	case "activating":
+		return OrderStatusActivating, nil
 	case "active":
-		return ProvisionCustomerCreationStateActive, nil
+		return OrderStatusActive, nil
+	case "paused":
+		return OrderStatusPaused, nil
+	case "ended":
+		return OrderStatusEnded, nil
 	}
-	var t ProvisionCustomerCreationState
+	var t OrderStatus
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (p ProvisionCustomerCreationState) Ptr() *ProvisionCustomerCreationState {
-	return &p
+func (o OrderStatus) Ptr() *OrderStatus {
+	return &o
 }
 
-type ProvisionExternalReference struct {
-	// The system that sends the provision. Use `standard` for an integration you build yourself: it has no source-specific behaviour, and neither do `hubspot` and `salesbricks`. With `salesforce`, a recurring or seat-based line price is the value for the whole line term, and Paid bills it once, as one billing period that spans the line. For that reason `salesforce` cannot be combined with `order.billingFrequencyOverride`.
-	Source ProvisionExternalReferenceSource `json:"source" url:"source"`
-	// Free-form details from the source system, such as its record IDs. Paid stores the whole `externalReference` object, `source` included, on the order's `metadata` under the `externalReference` key. Each provision of the order replaces it, and other `metadata` keys are kept.
-	Metadata map[string]interface{} `json:"metadata,omitempty" url:"metadata,omitempty"`
+// One condition on a field of the orders searched.
+type SearchOrdersCondition struct {
+	// The field to compare, with the operators it takes:
+	// - `customer` (`eq`, `ne`, `in`, `notIn`): The customer the order is for: its `cus_` ID, your `externalId` or one of its aliases, as the list's filter takes it. A value that names nothing is refused with `reference_not_found` before the search runs. Orders of archived customers are included.
+	// - `billTo` (`eq`, `ne`, `in`, `notIn`): The customer who pays for the order, as the returned order's `billTo`: its `cus_` ID, your `externalId` or one of its aliases, as the list's filter takes it. A value that names nothing is refused with `reference_not_found` before the search runs.
+	// - `customer.name` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The order's customer's `name` as it is now. Every operator ignores case.
+	// - `customer.email` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The order's customer's `email` as it is now. Every operator ignores case. A customer with no email has none.
+	// - `status` (`eq`, `ne`, `in`, `notIn`): The order's `status`, as the returned order has it at the time of the request: `draft`, `activating`, `active`, `paused`, `ended`.
+	// - `externalId` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): Your `externalId` for the order. `eq`, `ne`, `in` and `notIn` compare exactly, case included. An order whose `externalId` is null has none.
+	// - `name` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The order's `name`, as the returned order has it: one saved with no name is named by its `ord_` ID. Every operator ignores case.
+	// - `purchaseOrderNumber` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The `purchaseOrderNumber`. `eq`, `ne`, `in` and `notIn` compare exactly, case included. An order without one has none.
+	// - `currency` (`eq`, `ne`, `in`, `notIn`): The order's `currency`: a lowercase ISO 4217 code.
+	// - `startsAt` (`gt`, `gte`, `lt`, `lte`): When the order starts.
+	// - `endsAt` (`gt`, `gte`, `lt`, `lte`): When the order ends. An order with no end date has none.
+	// - `activatedAt` (`gt`, `gte`, `lt`, `lte`): When the order last became active. A draft has none, and neither has an order activated before Paid recorded the time.
+	// - `createdAt` (`gt`, `gte`, `lt`, `lte`): When the order was created.
+	// - `updatedAt` (`gt`, `gte`, `lt`, `lte`): When the order was last changed.
+	// - `metadata.<key>` (`eq`, `ne`, `in`, `notIn`, `startsWith`, `contains`): The value stored under `<key>` in the object's `metadata`, everything after `metadata.` taken whole as the key (dots included, up to 255 characters, no NUL). Only a value stored as a string counts: a number or boolean saved through the legacy API has no value for search, even where the object returns it as a string. `eq`, `ne`, `in` and `notIn` compare exactly, case included.
+	Field string `json:"field" url:"field"`
+	// How to compare. `eq` and `ne` take one value, `in` and `notIn` a list. `gt`, `gte`, `lt` and `lte` compare a number or a timestamp with one value. `startsWith` matches the start of a text field's value and `contains` any part of it, both ignoring case, with one value; `contains` needs at least 3 characters. Each field takes only the operators listed against it. A field with no value (null on the object returned) matches no condition, `ne` and `notIn` included.
+	Op SearchOrdersConditionOp `json:"op" url:"op"`
+	// The values to compare with, as strings, 1 to 100 of 1 to 500 characters each, without the NUL character; exactly one for every operator but `in` and `notIn`. An amount is an optional `-` and 1 to 18 digits of minor units (`"100000"`), a timestamp ISO 8601 UTC ending in `Z` with at most 3 fractional-second digits, a boolean `"true"` or `"false"`, a currency a lowercase ISO 4217 code.
+	Values []string `json:"values" url:"values"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *ProvisionExternalReference) GetSource() ProvisionExternalReferenceSource {
-	if p == nil {
-		return ""
-	}
-	return p.Source
-}
-
-func (p *ProvisionExternalReference) GetMetadata() map[string]interface{} {
-	if p == nil {
-		return nil
-	}
-	return p.Metadata
-}
-
-func (p *ProvisionExternalReference) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionExternalReference) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionExternalReference
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionExternalReference(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionExternalReference) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// The system that sends the provision. Use `standard` for an integration you build yourself: it has no source-specific behaviour, and neither do `hubspot` and `salesbricks`. With `salesforce`, a recurring or seat-based line price is the value for the whole line term, and Paid bills it once, as one billing period that spans the line. For that reason `salesforce` cannot be combined with `order.billingFrequencyOverride`.
-type ProvisionExternalReferenceSource string
-
-const (
-	ProvisionExternalReferenceSourceSalesforce  ProvisionExternalReferenceSource = "salesforce"
-	ProvisionExternalReferenceSourceHubspot     ProvisionExternalReferenceSource = "hubspot"
-	ProvisionExternalReferenceSourceSalesbricks ProvisionExternalReferenceSource = "salesbricks"
-	ProvisionExternalReferenceSourceStandard    ProvisionExternalReferenceSource = "standard"
-)
-
-func NewProvisionExternalReferenceSourceFromString(s string) (ProvisionExternalReferenceSource, error) {
-	switch s {
-	case "salesforce":
-		return ProvisionExternalReferenceSourceSalesforce, nil
-	case "hubspot":
-		return ProvisionExternalReferenceSourceHubspot, nil
-	case "salesbricks":
-		return ProvisionExternalReferenceSourceSalesbricks, nil
-	case "standard":
-		return ProvisionExternalReferenceSourceStandard, nil
-	}
-	var t ProvisionExternalReferenceSource
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionExternalReferenceSource) Ptr() *ProvisionExternalReferenceSource {
-	return &p
-}
-
-// The order, matched by `externalId`. Its lines are set from this payload each time you provision it. A draft order can have no lines; an active order needs at least one.
-type ProvisionOrder struct {
-	// Currency code for the order, such as `USD`. A price point can set its own currency.
-	Currency  string     `json:"currency" url:"currency"`
-	StartDate time.Time  `json:"startDate" url:"startDate"`
-	EndDate   *time.Time `json:"endDate,omitempty" url:"endDate,omitempty"`
-	// Defaults to `active`, which activates the order and starts billing. Send `draft` to create or update the order without billing it; you can provision it again later with `active`. An active order cannot go back to `draft`.
-	Status                    *ProvisionOrderStatus              `json:"status,omitempty" url:"status,omitempty"`
-	BillingAnchor             *int                               `json:"billingAnchor,omitempty" url:"billingAnchor,omitempty"`
-	BillingCustomerExternalID *string                            `json:"billingCustomerExternalId,omitempty" url:"billingCustomerExternalId,omitempty"`
-	BillingContactExternalIDs []string                           `json:"billingContactExternalIds,omitempty" url:"billingContactExternalIds,omitempty"`
-	PaymentTerms              *ProvisionOrderPaymentTerms        `json:"paymentTerms,omitempty" url:"paymentTerms,omitempty"`
-	Name                      *string                            `json:"name,omitempty" url:"name,omitempty"`
-	ExternalID                string                             `json:"externalId" url:"externalId"`
-	Lines                     []*ProvisionOrderLine              `json:"lines" url:"lines"`
-	BillingFrequencyOverride  *ProvisionBillingFrequencyOverride `json:"billingFrequencyOverride,omitempty" url:"billingFrequencyOverride,omitempty"`
-	// For migrating an order that another system has already billed. ISO 8601 timestamp in UTC. Paid creates no invoices or payments for billing cycles that fall due on or before this time, and bills normally after it. Use it with a past `startDate` so the order does not bill again for periods the other system already billed.
-	HistoricalReplayUntil *time.Time `json:"historicalReplayUntil,omitempty" url:"historicalReplayUntil,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionOrder) GetCurrency() string {
-	if p == nil {
-		return ""
-	}
-	return p.Currency
-}
-
-func (p *ProvisionOrder) GetStartDate() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.StartDate
-}
-
-func (p *ProvisionOrder) GetEndDate() *time.Time {
-	if p == nil {
-		return nil
-	}
-	return p.EndDate
-}
-
-func (p *ProvisionOrder) GetStatus() *ProvisionOrderStatus {
-	if p == nil {
-		return nil
-	}
-	return p.Status
-}
-
-func (p *ProvisionOrder) GetBillingAnchor() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingAnchor
-}
-
-func (p *ProvisionOrder) GetBillingCustomerExternalID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.BillingCustomerExternalID
-}
-
-func (p *ProvisionOrder) GetBillingContactExternalIDs() []string {
-	if p == nil {
-		return nil
-	}
-	return p.BillingContactExternalIDs
-}
-
-func (p *ProvisionOrder) GetPaymentTerms() *ProvisionOrderPaymentTerms {
-	if p == nil {
-		return nil
-	}
-	return p.PaymentTerms
-}
-
-func (p *ProvisionOrder) GetName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Name
-}
-
-func (p *ProvisionOrder) GetExternalID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ExternalID
-}
-
-func (p *ProvisionOrder) GetLines() []*ProvisionOrderLine {
-	if p == nil {
-		return nil
-	}
-	return p.Lines
-}
-
-func (p *ProvisionOrder) GetBillingFrequencyOverride() *ProvisionBillingFrequencyOverride {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyOverride
-}
-
-func (p *ProvisionOrder) GetHistoricalReplayUntil() *time.Time {
-	if p == nil {
-		return nil
-	}
-	return p.HistoricalReplayUntil
-}
-
-func (p *ProvisionOrder) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionOrder) UnmarshalJSON(data []byte) error {
-	type embed ProvisionOrder
-	var unmarshaler = struct {
-		embed
-		StartDate             *internal.DateTime `json:"startDate"`
-		EndDate               *internal.DateTime `json:"endDate,omitempty"`
-		HistoricalReplayUntil *internal.DateTime `json:"historicalReplayUntil,omitempty"`
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = ProvisionOrder(unmarshaler.embed)
-	p.StartDate = unmarshaler.StartDate.Time()
-	p.EndDate = unmarshaler.EndDate.TimePtr()
-	p.HistoricalReplayUntil = unmarshaler.HistoricalReplayUntil.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionOrder) MarshalJSON() ([]byte, error) {
-	type embed ProvisionOrder
-	var marshaler = struct {
-		embed
-		StartDate             *internal.DateTime `json:"startDate"`
-		EndDate               *internal.DateTime `json:"endDate,omitempty"`
-		HistoricalReplayUntil *internal.DateTime `json:"historicalReplayUntil,omitempty"`
-	}{
-		embed:                 embed(*p),
-		StartDate:             internal.NewDateTime(p.StartDate),
-		EndDate:               internal.NewOptionalDateTime(p.EndDate),
-		HistoricalReplayUntil: internal.NewOptionalDateTime(p.HistoricalReplayUntil),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (p *ProvisionOrder) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionOrderLine struct {
-	Product     *ProvisionProduct `json:"product" url:"product"`
-	Name        *string           `json:"name,omitempty" url:"name,omitempty"`
-	Description *string           `json:"description,omitempty" url:"description,omitempty"`
-	StartDate   time.Time         `json:"startDate" url:"startDate"`
-	EndDate     *time.Time        `json:"endDate,omitempty" url:"endDate,omitempty"`
-	// If not provided, pricing is pulled from the provisioned product attributes.
-	Attributes []*ProvisionOrderLineAttribute  `json:"attributes,omitempty" url:"attributes,omitempty"`
-	ExternalID string                          `json:"externalId" url:"externalId"`
-	LineType   *WritableProvisionOrderLineType `json:"lineType,omitempty" url:"lineType,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionOrderLine) GetProduct() *ProvisionProduct {
-	if p == nil {
-		return nil
-	}
-	return p.Product
-}
-
-func (p *ProvisionOrderLine) GetName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Name
-}
-
-func (p *ProvisionOrderLine) GetDescription() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Description
-}
-
-func (p *ProvisionOrderLine) GetStartDate() time.Time {
-	if p == nil {
-		return time.Time{}
-	}
-	return p.StartDate
-}
-
-func (p *ProvisionOrderLine) GetEndDate() *time.Time {
-	if p == nil {
-		return nil
-	}
-	return p.EndDate
-}
-
-func (p *ProvisionOrderLine) GetAttributes() []*ProvisionOrderLineAttribute {
-	if p == nil {
-		return nil
-	}
-	return p.Attributes
-}
-
-func (p *ProvisionOrderLine) GetExternalID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ExternalID
-}
-
-func (p *ProvisionOrderLine) GetLineType() *WritableProvisionOrderLineType {
-	if p == nil {
-		return nil
-	}
-	return p.LineType
-}
-
-func (p *ProvisionOrderLine) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionOrderLine) UnmarshalJSON(data []byte) error {
-	type embed ProvisionOrderLine
-	var unmarshaler = struct {
-		embed
-		StartDate *internal.DateTime `json:"startDate"`
-		EndDate   *internal.DateTime `json:"endDate,omitempty"`
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = ProvisionOrderLine(unmarshaler.embed)
-	p.StartDate = unmarshaler.StartDate.Time()
-	p.EndDate = unmarshaler.EndDate.TimePtr()
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionOrderLine) MarshalJSON() ([]byte, error) {
-	type embed ProvisionOrderLine
-	var marshaler = struct {
-		embed
-		StartDate *internal.DateTime `json:"startDate"`
-		EndDate   *internal.DateTime `json:"endDate,omitempty"`
-	}{
-		embed:     embed(*p),
-		StartDate: internal.NewDateTime(p.StartDate),
-		EndDate:   internal.NewOptionalDateTime(p.EndDate),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (p *ProvisionOrderLine) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionOrderLineAttribute struct {
-	Name     string `json:"name" url:"name"`
-	Quantity *int   `json:"quantity,omitempty" url:"quantity,omitempty"`
-	// When omitted, the line uses the pricing of the product attribute with the same name, unchanged. This includes pricing models that this request cannot express. Send pricing only to override the catalog price for this order.
-	Pricing *ProvisionOrderLineAttributePricing `json:"pricing,omitempty" url:"pricing,omitempty"`
-	// Overrides the credit amount on every credit benefit this attribute carries onto the order line. Paid grants creditAmount × quantity per allocation. When omitted, the product attribute's configured benefit amount applies.
-	CreditAmount *float64 `json:"creditAmount,omitempty" url:"creditAmount,omitempty"`
-	// Overrides the overage unit price, in the currency's minor units, for credits consumed beyond the granted balance, on this attribute only: applied to every credit benefit this attribute carries onto the order line, or to the attribute's pricing when it carries no benefits, and it replaces this attribute's per-currency price for the order currency, so it is what this attribute bills in every currency. Other attributes on the order that price the same credits currency keep their own overage prices, and the invoice bills the highest entry for its currency across all of them. When omitted, the product attribute's configured overage applies; null clears it, so the attribute takes its order-currency per-currency price, or none if it has no map.
-	OverageUnitPrice *int `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
-	// Overrides this attribute's per-currency overage prices, in each currency's minor units keyed by uppercase ISO 4217 currency code, wherever overageUnitPrice would land. An entry for the order currency also becomes the attribute's overageUnitPrice. Keys must be currencies the product is priced in. When omitted, the product attribute's configured per-currency prices apply; null removes them, leaving only the scalar overage.
-	OverageUnitPrices map[string]*int                          `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
-	DiscountType      *ProvisionOrderLineAttributeDiscountType `json:"discountType,omitempty" url:"discountType,omitempty"`
-	// Percentage discount, greater than 0 and at most 100, with at most 2 decimal places. Required when `discountType` is `percentage`.
-	DiscountPercent *float64 `json:"discountPercent,omitempty" url:"discountPercent,omitempty"`
-	// Fixed discount in minor currency units (cents). Required when `discountType` is `fixed`.
-	DiscountAmount *int `json:"discountAmount,omitempty" url:"discountAmount,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionOrderLineAttribute) GetName() string {
-	if p == nil {
-		return ""
-	}
-	return p.Name
-}
-
-func (p *ProvisionOrderLineAttribute) GetQuantity() *int {
-	if p == nil {
-		return nil
-	}
-	return p.Quantity
-}
-
-func (p *ProvisionOrderLineAttribute) GetPricing() *ProvisionOrderLineAttributePricing {
-	if p == nil {
-		return nil
-	}
-	return p.Pricing
-}
-
-func (p *ProvisionOrderLineAttribute) GetCreditAmount() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.CreditAmount
-}
-
-func (p *ProvisionOrderLineAttribute) GetOverageUnitPrice() *int {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrice
-}
-
-func (p *ProvisionOrderLineAttribute) GetOverageUnitPrices() map[string]*int {
-	if p == nil {
-		return nil
-	}
-	return p.OverageUnitPrices
-}
-
-func (p *ProvisionOrderLineAttribute) GetDiscountType() *ProvisionOrderLineAttributeDiscountType {
-	if p == nil {
-		return nil
-	}
-	return p.DiscountType
-}
-
-func (p *ProvisionOrderLineAttribute) GetDiscountPercent() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.DiscountPercent
-}
-
-func (p *ProvisionOrderLineAttribute) GetDiscountAmount() *int {
-	if p == nil {
-		return nil
-	}
-	return p.DiscountAmount
-}
-
-func (p *ProvisionOrderLineAttribute) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionOrderLineAttribute) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionOrderLineAttribute
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionOrderLineAttribute(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionOrderLineAttribute) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionOrderLineAttributeDiscountType string
-
-const (
-	ProvisionOrderLineAttributeDiscountTypePercentage ProvisionOrderLineAttributeDiscountType = "percentage"
-	ProvisionOrderLineAttributeDiscountTypeFixed      ProvisionOrderLineAttributeDiscountType = "fixed"
-)
-
-func NewProvisionOrderLineAttributeDiscountTypeFromString(s string) (ProvisionOrderLineAttributeDiscountType, error) {
-	switch s {
-	case "percentage":
-		return ProvisionOrderLineAttributeDiscountTypePercentage, nil
-	case "fixed":
-		return ProvisionOrderLineAttributeDiscountTypeFixed, nil
-	}
-	var t ProvisionOrderLineAttributeDiscountType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionOrderLineAttributeDiscountType) Ptr() *ProvisionOrderLineAttributeDiscountType {
-	return &p
-}
-
-// When omitted, the line uses the pricing of the product attribute with the same name, unchanged. This includes pricing models that this request cannot express. Send pricing only to override the catalog price for this order.
-type ProvisionOrderLineAttributePricing struct {
-	EventName                    *string                                             `json:"eventName,omitempty" url:"eventName,omitempty"`
-	ChargeType                   ProvisionOrderLineAttributePricingChargeType        `json:"chargeType" url:"chargeType"`
-	PricePoints                  *ProvisionOrderLineAttributePricingPricePoints      `json:"pricePoints" url:"pricePoints"`
-	PricingModel                 ProvisionOrderLineAttributePricingPricingModel      `json:"pricingModel" url:"pricingModel"`
-	BillingFrequency             *ProvisionOrderLineAttributePricingBillingFrequency `json:"billingFrequency,omitempty" url:"billingFrequency,omitempty"`
-	BillingFrequencyCustomMonths *int                                                `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	// When the charge is billed. Usage charges must use arrears.
-	BillingType *ProvisionOrderLineAttributePricingBillingType `json:"billingType,omitempty" url:"billingType,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionOrderLineAttributePricing) GetEventName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.EventName
-}
-
-func (p *ProvisionOrderLineAttributePricing) GetChargeType() ProvisionOrderLineAttributePricingChargeType {
-	if p == nil {
-		return ""
-	}
-	return p.ChargeType
-}
-
-func (p *ProvisionOrderLineAttributePricing) GetPricePoints() *ProvisionOrderLineAttributePricingPricePoints {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProvisionOrderLineAttributePricing) GetPricingModel() ProvisionOrderLineAttributePricingPricingModel {
-	if p == nil {
-		return ""
-	}
-	return p.PricingModel
-}
-
-func (p *ProvisionOrderLineAttributePricing) GetBillingFrequency() *ProvisionOrderLineAttributePricingBillingFrequency {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProvisionOrderLineAttributePricing) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProvisionOrderLineAttributePricing) GetBillingType() *ProvisionOrderLineAttributePricingBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProvisionOrderLineAttributePricing) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionOrderLineAttributePricing) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionOrderLineAttributePricing
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionOrderLineAttributePricing(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionOrderLineAttributePricing) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionOrderLineAttributePricingBillingFrequency string
-
-const (
-	ProvisionOrderLineAttributePricingBillingFrequencyMonthly      ProvisionOrderLineAttributePricingBillingFrequency = "monthly"
-	ProvisionOrderLineAttributePricingBillingFrequencyQuarterly    ProvisionOrderLineAttributePricingBillingFrequency = "quarterly"
-	ProvisionOrderLineAttributePricingBillingFrequencySemiAnnually ProvisionOrderLineAttributePricingBillingFrequency = "semiAnnually"
-	ProvisionOrderLineAttributePricingBillingFrequencyAnnual       ProvisionOrderLineAttributePricingBillingFrequency = "annual"
-	ProvisionOrderLineAttributePricingBillingFrequencyCustom       ProvisionOrderLineAttributePricingBillingFrequency = "custom"
-)
-
-func NewProvisionOrderLineAttributePricingBillingFrequencyFromString(s string) (ProvisionOrderLineAttributePricingBillingFrequency, error) {
-	switch s {
-	case "monthly":
-		return ProvisionOrderLineAttributePricingBillingFrequencyMonthly, nil
-	case "quarterly":
-		return ProvisionOrderLineAttributePricingBillingFrequencyQuarterly, nil
-	case "semiAnnually":
-		return ProvisionOrderLineAttributePricingBillingFrequencySemiAnnually, nil
-	case "annual":
-		return ProvisionOrderLineAttributePricingBillingFrequencyAnnual, nil
-	case "custom":
-		return ProvisionOrderLineAttributePricingBillingFrequencyCustom, nil
-	}
-	var t ProvisionOrderLineAttributePricingBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionOrderLineAttributePricingBillingFrequency) Ptr() *ProvisionOrderLineAttributePricingBillingFrequency {
-	return &p
-}
-
-// When the charge is billed. Usage charges must use arrears.
-type ProvisionOrderLineAttributePricingBillingType string
-
-const (
-	ProvisionOrderLineAttributePricingBillingTypeAdvance ProvisionOrderLineAttributePricingBillingType = "advance"
-	ProvisionOrderLineAttributePricingBillingTypeArrears ProvisionOrderLineAttributePricingBillingType = "arrears"
-)
-
-func NewProvisionOrderLineAttributePricingBillingTypeFromString(s string) (ProvisionOrderLineAttributePricingBillingType, error) {
-	switch s {
-	case "advance":
-		return ProvisionOrderLineAttributePricingBillingTypeAdvance, nil
-	case "arrears":
-		return ProvisionOrderLineAttributePricingBillingTypeArrears, nil
-	}
-	var t ProvisionOrderLineAttributePricingBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionOrderLineAttributePricingBillingType) Ptr() *ProvisionOrderLineAttributePricingBillingType {
-	return &p
-}
-
-type ProvisionOrderLineAttributePricingChargeType string
-
-const (
-	ProvisionOrderLineAttributePricingChargeTypeUsage     ProvisionOrderLineAttributePricingChargeType = "usage"
-	ProvisionOrderLineAttributePricingChargeTypeRecurring ProvisionOrderLineAttributePricingChargeType = "recurring"
-	ProvisionOrderLineAttributePricingChargeTypeOneTime   ProvisionOrderLineAttributePricingChargeType = "oneTime"
-	ProvisionOrderLineAttributePricingChargeTypeSeatBased ProvisionOrderLineAttributePricingChargeType = "seatBased"
-)
-
-func NewProvisionOrderLineAttributePricingChargeTypeFromString(s string) (ProvisionOrderLineAttributePricingChargeType, error) {
-	switch s {
-	case "usage":
-		return ProvisionOrderLineAttributePricingChargeTypeUsage, nil
-	case "recurring":
-		return ProvisionOrderLineAttributePricingChargeTypeRecurring, nil
-	case "oneTime":
-		return ProvisionOrderLineAttributePricingChargeTypeOneTime, nil
-	case "seatBased":
-		return ProvisionOrderLineAttributePricingChargeTypeSeatBased, nil
-	}
-	var t ProvisionOrderLineAttributePricingChargeType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionOrderLineAttributePricingChargeType) Ptr() *ProvisionOrderLineAttributePricingChargeType {
-	return &p
-}
-
-type ProvisionOrderLineAttributePricingPricePoints struct {
-	Currency *string `json:"currency,omitempty" url:"currency,omitempty"`
-	// Price per unit, as a whole number in minor currency units (cents): 4900 is $49.00. Must be 0 or more. For a discount or credit, send a positive price on a line with `lineType: CREDIT`.
-	UnitPrice int `json:"unitPrice" url:"unitPrice"`
-	// Optional pricing tiers for volume/graduated pricing models. When provided, overrides the default flat unitPrice structure.
-	Tiers []*ProvisionOrderLineAttributePricingPricePointsTiersItem `json:"tiers,omitempty" url:"tiers,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePoints) GetCurrency() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Currency
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePoints) GetUnitPrice() int {
-	if p == nil {
-		return 0
-	}
-	return p.UnitPrice
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePoints) GetTiers() []*ProvisionOrderLineAttributePricingPricePointsTiersItem {
-	if p == nil {
-		return nil
-	}
-	return p.Tiers
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePoints) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePoints) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionOrderLineAttributePricingPricePoints
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionOrderLineAttributePricingPricePoints(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePoints) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionOrderLineAttributePricingPricePointsTiersItem struct {
-	// Flat fee for this tier, in minor currency units (cents). Must be 0 or more.
-	FlatAmount      *int                                                                   `json:"flatAmount,omitempty" url:"flatAmount,omitempty"`
-	Index           *float64                                                               `json:"index,omitempty" url:"index,omitempty"`
-	LowerBound      int                                                                    `json:"lowerBound" url:"lowerBound"`
-	Number          *int                                                                   `json:"number,omitempty" url:"number,omitempty"`
-	TierBillingType *ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingType `json:"tierBillingType,omitempty" url:"tierBillingType,omitempty"`
-	// Price per unit in this tier, in minor currency units (cents). Must be 0 or more.
-	UnitAmount *int `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
-	UpperBound *int `json:"upperBound,omitempty" url:"upperBound,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePointsTiersItem) GetFlatAmount() *int {
-	if p == nil {
-		return nil
-	}
-	return p.FlatAmount
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePointsTiersItem) GetIndex() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.Index
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePointsTiersItem) GetLowerBound() int {
-	if p == nil {
-		return 0
-	}
-	return p.LowerBound
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePointsTiersItem) GetNumber() *int {
-	if p == nil {
-		return nil
-	}
-	return p.Number
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePointsTiersItem) GetTierBillingType() *ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.TierBillingType
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePointsTiersItem) GetUnitAmount() *int {
-	if p == nil {
-		return nil
-	}
-	return p.UnitAmount
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePointsTiersItem) GetUpperBound() *int {
-	if p == nil {
-		return nil
-	}
-	return p.UpperBound
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePointsTiersItem) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePointsTiersItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionOrderLineAttributePricingPricePointsTiersItem
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionOrderLineAttributePricingPricePointsTiersItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionOrderLineAttributePricingPricePointsTiersItem) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingType string
-
-const (
-	ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingTypeFlat    ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingType = "flat"
-	ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingTypePerUnit ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingType = "perUnit"
-)
-
-func NewProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingTypeFromString(s string) (ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingType, error) {
-	switch s {
-	case "flat":
-		return ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingTypeFlat, nil
-	case "perUnit":
-		return ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingTypePerUnit, nil
-	}
-	var t ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingType) Ptr() *ProvisionOrderLineAttributePricingPricePointsTiersItemTierBillingType {
-	return &p
-}
-
-type ProvisionOrderLineAttributePricingPricingModel string
-
-const (
-	ProvisionOrderLineAttributePricingPricingModelPerUnit          ProvisionOrderLineAttributePricingPricingModel = "perUnit"
-	ProvisionOrderLineAttributePricingPricingModelVolumePricing    ProvisionOrderLineAttributePricingPricingModel = "volumePricing"
-	ProvisionOrderLineAttributePricingPricingModelGraduatedPricing ProvisionOrderLineAttributePricingPricingModel = "graduatedPricing"
-)
-
-func NewProvisionOrderLineAttributePricingPricingModelFromString(s string) (ProvisionOrderLineAttributePricingPricingModel, error) {
-	switch s {
-	case "perUnit":
-		return ProvisionOrderLineAttributePricingPricingModelPerUnit, nil
-	case "volumePricing":
-		return ProvisionOrderLineAttributePricingPricingModelVolumePricing, nil
-	case "graduatedPricing":
-		return ProvisionOrderLineAttributePricingPricingModelGraduatedPricing, nil
-	}
-	var t ProvisionOrderLineAttributePricingPricingModel
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionOrderLineAttributePricingPricingModel) Ptr() *ProvisionOrderLineAttributePricingPricingModel {
-	return &p
-}
-
-type ProvisionOrderLineType string
-
-const (
-	ProvisionOrderLineTypeStandard        ProvisionOrderLineType = "STANDARD"
-	ProvisionOrderLineTypeProrationCredit ProvisionOrderLineType = "PRORATION_CREDIT"
-	ProvisionOrderLineTypeProrationCharge ProvisionOrderLineType = "PRORATION_CHARGE"
-	ProvisionOrderLineTypeCredit          ProvisionOrderLineType = "CREDIT"
-)
-
-func NewProvisionOrderLineTypeFromString(s string) (ProvisionOrderLineType, error) {
-	switch s {
-	case "STANDARD":
-		return ProvisionOrderLineTypeStandard, nil
-	case "PRORATION_CREDIT":
-		return ProvisionOrderLineTypeProrationCredit, nil
-	case "PRORATION_CHARGE":
-		return ProvisionOrderLineTypeProrationCharge, nil
-	case "CREDIT":
-		return ProvisionOrderLineTypeCredit, nil
-	}
-	var t ProvisionOrderLineType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionOrderLineType) Ptr() *ProvisionOrderLineType {
-	return &p
-}
-
-type ProvisionOrderPaymentTerms string
-
-const (
-	ProvisionOrderPaymentTermsDueOnReceipt ProvisionOrderPaymentTerms = "DueOnReceipt"
-	ProvisionOrderPaymentTermsNet15        ProvisionOrderPaymentTerms = "Net15"
-	ProvisionOrderPaymentTermsNet30        ProvisionOrderPaymentTerms = "Net30"
-	ProvisionOrderPaymentTermsNet45        ProvisionOrderPaymentTerms = "Net45"
-	ProvisionOrderPaymentTermsNet60        ProvisionOrderPaymentTerms = "Net60"
-	ProvisionOrderPaymentTermsNet90        ProvisionOrderPaymentTerms = "Net90"
-)
-
-func NewProvisionOrderPaymentTermsFromString(s string) (ProvisionOrderPaymentTerms, error) {
-	switch s {
-	case "DueOnReceipt":
-		return ProvisionOrderPaymentTermsDueOnReceipt, nil
-	case "Net15":
-		return ProvisionOrderPaymentTermsNet15, nil
-	case "Net30":
-		return ProvisionOrderPaymentTermsNet30, nil
-	case "Net45":
-		return ProvisionOrderPaymentTermsNet45, nil
-	case "Net60":
-		return ProvisionOrderPaymentTermsNet60, nil
-	case "Net90":
-		return ProvisionOrderPaymentTermsNet90, nil
-	}
-	var t ProvisionOrderPaymentTerms
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionOrderPaymentTerms) Ptr() *ProvisionOrderPaymentTerms {
-	return &p
-}
-
-// Defaults to `active`, which activates the order and starts billing. Send `draft` to create or update the order without billing it; you can provision it again later with `active`. An active order cannot go back to `draft`.
-type ProvisionOrderStatus string
-
-const (
-	ProvisionOrderStatusDraft  ProvisionOrderStatus = "draft"
-	ProvisionOrderStatusActive ProvisionOrderStatus = "active"
-)
-
-func NewProvisionOrderStatusFromString(s string) (ProvisionOrderStatus, error) {
-	switch s {
-	case "draft":
-		return ProvisionOrderStatusDraft, nil
-	case "active":
-		return ProvisionOrderStatusActive, nil
-	}
-	var t ProvisionOrderStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionOrderStatus) Ptr() *ProvisionOrderStatus {
-	return &p
-}
-
-type ProvisionProduct struct {
-	Name        string  `json:"name" url:"name"`
-	ExternalID  string  `json:"externalId" url:"externalId"`
-	ProductCode *string `json:"productCode,omitempty" url:"productCode,omitempty"`
-	Description *string `json:"description,omitempty" url:"description,omitempty"`
-	// Product attributes to create or update on the provisioned product. These are upserted by name. If pricing.pricePoints.currency is omitted, the request order currency is used.
-	Attributes []*ProvisionProductAttributesItem `json:"attributes,omitempty" url:"attributes,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionProduct) GetName() string {
-	if p == nil {
-		return ""
-	}
-	return p.Name
-}
-
-func (p *ProvisionProduct) GetExternalID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ExternalID
-}
-
-func (p *ProvisionProduct) GetProductCode() *string {
-	if p == nil {
-		return nil
-	}
-	return p.ProductCode
-}
-
-func (p *ProvisionProduct) GetDescription() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Description
-}
-
-func (p *ProvisionProduct) GetAttributes() []*ProvisionProductAttributesItem {
-	if p == nil {
-		return nil
-	}
-	return p.Attributes
-}
-
-func (p *ProvisionProduct) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionProduct) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionProduct
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionProduct(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionProduct) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionProductAttributesItem struct {
-	Name                string                                 `json:"name" url:"name"`
-	Description         *string                                `json:"description,omitempty" url:"description,omitempty"`
-	Active              *bool                                  `json:"active,omitempty" url:"active,omitempty"`
-	Sequence            *int                                   `json:"sequence,omitempty" url:"sequence,omitempty"`
-	TimeEstimateMinutes *int                                   `json:"timeEstimateMinutes,omitempty" url:"timeEstimateMinutes,omitempty"`
-	Pricing             *ProvisionProductAttributesItemPricing `json:"pricing" url:"pricing"`
-	// Credit benefits granted by this product attribute. These flow to every order line that selects this attribute.
-	CreditBenefits []*ProvisionCreditBenefit `json:"creditBenefits,omitempty" url:"creditBenefits,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionProductAttributesItem) GetName() string {
-	if p == nil {
-		return ""
-	}
-	return p.Name
-}
-
-func (p *ProvisionProductAttributesItem) GetDescription() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Description
-}
-
-func (p *ProvisionProductAttributesItem) GetActive() *bool {
-	if p == nil {
-		return nil
-	}
-	return p.Active
-}
-
-func (p *ProvisionProductAttributesItem) GetSequence() *int {
-	if p == nil {
-		return nil
-	}
-	return p.Sequence
-}
-
-func (p *ProvisionProductAttributesItem) GetTimeEstimateMinutes() *int {
-	if p == nil {
-		return nil
-	}
-	return p.TimeEstimateMinutes
-}
-
-func (p *ProvisionProductAttributesItem) GetPricing() *ProvisionProductAttributesItemPricing {
-	if p == nil {
-		return nil
-	}
-	return p.Pricing
-}
-
-func (p *ProvisionProductAttributesItem) GetCreditBenefits() []*ProvisionCreditBenefit {
-	if p == nil {
-		return nil
-	}
-	return p.CreditBenefits
-}
-
-func (p *ProvisionProductAttributesItem) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionProductAttributesItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionProductAttributesItem
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionProductAttributesItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionProductAttributesItem) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionProductAttributesItemPricing struct {
-	EventName                    *string                                                `json:"eventName,omitempty" url:"eventName,omitempty"`
-	ChargeType                   ProvisionProductAttributesItemPricingChargeType        `json:"chargeType" url:"chargeType"`
-	PricePoints                  *ProvisionProductAttributesItemPricingPricePoints      `json:"pricePoints" url:"pricePoints"`
-	PricingModel                 ProvisionProductAttributesItemPricingPricingModel      `json:"pricingModel" url:"pricingModel"`
-	BillingFrequency             *ProvisionProductAttributesItemPricingBillingFrequency `json:"billingFrequency,omitempty" url:"billingFrequency,omitempty"`
-	BillingFrequencyCustomMonths *int                                                   `json:"billingFrequencyCustomMonths,omitempty" url:"billingFrequencyCustomMonths,omitempty"`
-	// When the charge is billed. Usage charges must use arrears.
-	BillingType *ProvisionProductAttributesItemPricingBillingType `json:"billingType,omitempty" url:"billingType,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionProductAttributesItemPricing) GetEventName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.EventName
-}
-
-func (p *ProvisionProductAttributesItemPricing) GetChargeType() ProvisionProductAttributesItemPricingChargeType {
-	if p == nil {
-		return ""
-	}
-	return p.ChargeType
-}
-
-func (p *ProvisionProductAttributesItemPricing) GetPricePoints() *ProvisionProductAttributesItemPricingPricePoints {
-	if p == nil {
-		return nil
-	}
-	return p.PricePoints
-}
-
-func (p *ProvisionProductAttributesItemPricing) GetPricingModel() ProvisionProductAttributesItemPricingPricingModel {
-	if p == nil {
-		return ""
-	}
-	return p.PricingModel
-}
-
-func (p *ProvisionProductAttributesItemPricing) GetBillingFrequency() *ProvisionProductAttributesItemPricingBillingFrequency {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequency
-}
-
-func (p *ProvisionProductAttributesItemPricing) GetBillingFrequencyCustomMonths() *int {
-	if p == nil {
-		return nil
-	}
-	return p.BillingFrequencyCustomMonths
-}
-
-func (p *ProvisionProductAttributesItemPricing) GetBillingType() *ProvisionProductAttributesItemPricingBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.BillingType
-}
-
-func (p *ProvisionProductAttributesItemPricing) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionProductAttributesItemPricing) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionProductAttributesItemPricing
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionProductAttributesItemPricing(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionProductAttributesItemPricing) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionProductAttributesItemPricingBillingFrequency string
-
-const (
-	ProvisionProductAttributesItemPricingBillingFrequencyMonthly      ProvisionProductAttributesItemPricingBillingFrequency = "monthly"
-	ProvisionProductAttributesItemPricingBillingFrequencyQuarterly    ProvisionProductAttributesItemPricingBillingFrequency = "quarterly"
-	ProvisionProductAttributesItemPricingBillingFrequencySemiAnnually ProvisionProductAttributesItemPricingBillingFrequency = "semiAnnually"
-	ProvisionProductAttributesItemPricingBillingFrequencyAnnual       ProvisionProductAttributesItemPricingBillingFrequency = "annual"
-	ProvisionProductAttributesItemPricingBillingFrequencyCustom       ProvisionProductAttributesItemPricingBillingFrequency = "custom"
-)
-
-func NewProvisionProductAttributesItemPricingBillingFrequencyFromString(s string) (ProvisionProductAttributesItemPricingBillingFrequency, error) {
-	switch s {
-	case "monthly":
-		return ProvisionProductAttributesItemPricingBillingFrequencyMonthly, nil
-	case "quarterly":
-		return ProvisionProductAttributesItemPricingBillingFrequencyQuarterly, nil
-	case "semiAnnually":
-		return ProvisionProductAttributesItemPricingBillingFrequencySemiAnnually, nil
-	case "annual":
-		return ProvisionProductAttributesItemPricingBillingFrequencyAnnual, nil
-	case "custom":
-		return ProvisionProductAttributesItemPricingBillingFrequencyCustom, nil
-	}
-	var t ProvisionProductAttributesItemPricingBillingFrequency
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionProductAttributesItemPricingBillingFrequency) Ptr() *ProvisionProductAttributesItemPricingBillingFrequency {
-	return &p
-}
-
-// When the charge is billed. Usage charges must use arrears.
-type ProvisionProductAttributesItemPricingBillingType string
-
-const (
-	ProvisionProductAttributesItemPricingBillingTypeAdvance ProvisionProductAttributesItemPricingBillingType = "advance"
-	ProvisionProductAttributesItemPricingBillingTypeArrears ProvisionProductAttributesItemPricingBillingType = "arrears"
-)
-
-func NewProvisionProductAttributesItemPricingBillingTypeFromString(s string) (ProvisionProductAttributesItemPricingBillingType, error) {
-	switch s {
-	case "advance":
-		return ProvisionProductAttributesItemPricingBillingTypeAdvance, nil
-	case "arrears":
-		return ProvisionProductAttributesItemPricingBillingTypeArrears, nil
-	}
-	var t ProvisionProductAttributesItemPricingBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionProductAttributesItemPricingBillingType) Ptr() *ProvisionProductAttributesItemPricingBillingType {
-	return &p
-}
-
-type ProvisionProductAttributesItemPricingChargeType string
-
-const (
-	ProvisionProductAttributesItemPricingChargeTypeUsage     ProvisionProductAttributesItemPricingChargeType = "usage"
-	ProvisionProductAttributesItemPricingChargeTypeRecurring ProvisionProductAttributesItemPricingChargeType = "recurring"
-	ProvisionProductAttributesItemPricingChargeTypeOneTime   ProvisionProductAttributesItemPricingChargeType = "oneTime"
-	ProvisionProductAttributesItemPricingChargeTypeSeatBased ProvisionProductAttributesItemPricingChargeType = "seatBased"
-)
-
-func NewProvisionProductAttributesItemPricingChargeTypeFromString(s string) (ProvisionProductAttributesItemPricingChargeType, error) {
-	switch s {
-	case "usage":
-		return ProvisionProductAttributesItemPricingChargeTypeUsage, nil
-	case "recurring":
-		return ProvisionProductAttributesItemPricingChargeTypeRecurring, nil
-	case "oneTime":
-		return ProvisionProductAttributesItemPricingChargeTypeOneTime, nil
-	case "seatBased":
-		return ProvisionProductAttributesItemPricingChargeTypeSeatBased, nil
-	}
-	var t ProvisionProductAttributesItemPricingChargeType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionProductAttributesItemPricingChargeType) Ptr() *ProvisionProductAttributesItemPricingChargeType {
-	return &p
-}
-
-type ProvisionProductAttributesItemPricingPricePoints struct {
-	Currency *string `json:"currency,omitempty" url:"currency,omitempty"`
-	// Price per unit, as a whole number in minor currency units (cents): 4900 is $49.00. Must be 0 or more. For a discount or credit, send a positive price on a line with `lineType: CREDIT`.
-	UnitPrice int `json:"unitPrice" url:"unitPrice"`
-	// Optional pricing tiers for volume/graduated pricing models. When provided, overrides the default flat unitPrice structure.
-	Tiers []*ProvisionProductAttributesItemPricingPricePointsTiersItem `json:"tiers,omitempty" url:"tiers,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePoints) GetCurrency() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Currency
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePoints) GetUnitPrice() int {
-	if p == nil {
-		return 0
-	}
-	return p.UnitPrice
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePoints) GetTiers() []*ProvisionProductAttributesItemPricingPricePointsTiersItem {
-	if p == nil {
-		return nil
-	}
-	return p.Tiers
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePoints) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePoints) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionProductAttributesItemPricingPricePoints
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionProductAttributesItemPricingPricePoints(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePoints) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionProductAttributesItemPricingPricePointsTiersItem struct {
-	// Flat fee for this tier, in minor currency units (cents). Must be 0 or more.
-	FlatAmount      *int                                                                      `json:"flatAmount,omitempty" url:"flatAmount,omitempty"`
-	Index           *float64                                                                  `json:"index,omitempty" url:"index,omitempty"`
-	LowerBound      int                                                                       `json:"lowerBound" url:"lowerBound"`
-	Number          *int                                                                      `json:"number,omitempty" url:"number,omitempty"`
-	TierBillingType *ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingType `json:"tierBillingType,omitempty" url:"tierBillingType,omitempty"`
-	// Price per unit in this tier, in minor currency units (cents). Must be 0 or more.
-	UnitAmount *int `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
-	UpperBound *int `json:"upperBound,omitempty" url:"upperBound,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePointsTiersItem) GetFlatAmount() *int {
-	if p == nil {
-		return nil
-	}
-	return p.FlatAmount
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePointsTiersItem) GetIndex() *float64 {
-	if p == nil {
-		return nil
-	}
-	return p.Index
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePointsTiersItem) GetLowerBound() int {
-	if p == nil {
-		return 0
-	}
-	return p.LowerBound
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePointsTiersItem) GetNumber() *int {
-	if p == nil {
-		return nil
-	}
-	return p.Number
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePointsTiersItem) GetTierBillingType() *ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingType {
-	if p == nil {
-		return nil
-	}
-	return p.TierBillingType
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePointsTiersItem) GetUnitAmount() *int {
-	if p == nil {
-		return nil
-	}
-	return p.UnitAmount
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePointsTiersItem) GetUpperBound() *int {
-	if p == nil {
-		return nil
-	}
-	return p.UpperBound
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePointsTiersItem) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePointsTiersItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionProductAttributesItemPricingPricePointsTiersItem
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionProductAttributesItemPricingPricePointsTiersItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionProductAttributesItemPricingPricePointsTiersItem) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingType string
-
-const (
-	ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingTypeFlat    ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingType = "flat"
-	ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingTypePerUnit ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingType = "perUnit"
-)
-
-func NewProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingTypeFromString(s string) (ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingType, error) {
-	switch s {
-	case "flat":
-		return ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingTypeFlat, nil
-	case "perUnit":
-		return ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingTypePerUnit, nil
-	}
-	var t ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingType) Ptr() *ProvisionProductAttributesItemPricingPricePointsTiersItemTierBillingType {
-	return &p
-}
-
-type ProvisionProductAttributesItemPricingPricingModel string
-
-const (
-	ProvisionProductAttributesItemPricingPricingModelPerUnit          ProvisionProductAttributesItemPricingPricingModel = "perUnit"
-	ProvisionProductAttributesItemPricingPricingModelVolumePricing    ProvisionProductAttributesItemPricingPricingModel = "volumePricing"
-	ProvisionProductAttributesItemPricingPricingModelGraduatedPricing ProvisionProductAttributesItemPricingPricingModel = "graduatedPricing"
-)
-
-func NewProvisionProductAttributesItemPricingPricingModelFromString(s string) (ProvisionProductAttributesItemPricingPricingModel, error) {
-	switch s {
-	case "perUnit":
-		return ProvisionProductAttributesItemPricingPricingModelPerUnit, nil
-	case "volumePricing":
-		return ProvisionProductAttributesItemPricingPricingModelVolumePricing, nil
-	case "graduatedPricing":
-		return ProvisionProductAttributesItemPricingPricingModelGraduatedPricing, nil
-	}
-	var t ProvisionProductAttributesItemPricingPricingModel
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionProductAttributesItemPricingPricingModel) Ptr() *ProvisionProductAttributesItemPricingPricingModel {
-	return &p
-}
-
-type ProvisionResponse struct {
-	// Mirrors order.provisionStatus. created (HTTP 201): the order was created; updated (HTTP 200): an existing draft order with the same externalId was updated
-	Status    ProvisionResponseStatus   `json:"status" url:"status"`
-	CreatedAt string                    `json:"createdAt" url:"createdAt"`
-	Customer  *ProvisionCreatedCustomer `json:"customer" url:"customer"`
-	Contact   *ProvisionCreatedContact  `json:"contact,omitempty" url:"contact,omitempty"`
-	Order     *ProvisionCreatedOrder    `json:"order" url:"order"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *ProvisionResponse) GetStatus() ProvisionResponseStatus {
-	if p == nil {
-		return ""
-	}
-	return p.Status
-}
-
-func (p *ProvisionResponse) GetCreatedAt() string {
-	if p == nil {
-		return ""
-	}
-	return p.CreatedAt
-}
-
-func (p *ProvisionResponse) GetCustomer() *ProvisionCreatedCustomer {
-	if p == nil {
-		return nil
-	}
-	return p.Customer
-}
-
-func (p *ProvisionResponse) GetContact() *ProvisionCreatedContact {
-	if p == nil {
-		return nil
-	}
-	return p.Contact
-}
-
-func (p *ProvisionResponse) GetOrder() *ProvisionCreatedOrder {
-	if p == nil {
-		return nil
-	}
-	return p.Order
-}
-
-func (p *ProvisionResponse) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *ProvisionResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler ProvisionResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = ProvisionResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *ProvisionResponse) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// Mirrors order.provisionStatus. created (HTTP 201): the order was created; updated (HTTP 200): an existing draft order with the same externalId was updated
-type ProvisionResponseStatus string
-
-const (
-	ProvisionResponseStatusCreated ProvisionResponseStatus = "created"
-	ProvisionResponseStatusUpdated ProvisionResponseStatus = "updated"
-)
-
-func NewProvisionResponseStatusFromString(s string) (ProvisionResponseStatus, error) {
-	switch s {
-	case "created":
-		return ProvisionResponseStatusCreated, nil
-	case "updated":
-		return ProvisionResponseStatusUpdated, nil
-	}
-	var t ProvisionResponseStatus
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p ProvisionResponseStatus) Ptr() *ProvisionResponseStatus {
-	return &p
-}
-
-type SeatAssignee struct {
-	ID         string  `json:"id" url:"id"`
-	ExternalID string  `json:"externalId" url:"externalId"`
-	Email      *string `json:"email,omitempty" url:"email,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (s *SeatAssignee) GetID() string {
+func (s *SearchOrdersCondition) GetField() string {
 	if s == nil {
 		return ""
 	}
-	return s.ID
+	return s.Field
 }
 
-func (s *SeatAssignee) GetExternalID() string {
+func (s *SearchOrdersCondition) GetOp() SearchOrdersConditionOp {
 	if s == nil {
 		return ""
 	}
-	return s.ExternalID
+	return s.Op
 }
 
-func (s *SeatAssignee) GetEmail() *string {
+func (s *SearchOrdersCondition) GetValues() []string {
 	if s == nil {
 		return nil
 	}
-	return s.Email
+	return s.Values
 }
 
-func (s *SeatAssignee) GetExtraProperties() map[string]interface{} {
+func (s *SearchOrdersCondition) GetExtraProperties() map[string]interface{} {
 	return s.extraProperties
 }
 
-func (s *SeatAssignee) UnmarshalJSON(data []byte) error {
-	type unmarshaler SeatAssignee
+func (s *SearchOrdersCondition) UnmarshalJSON(data []byte) error {
+	type unmarshaler SearchOrdersCondition
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*s = SeatAssignee(value)
+	*s = SearchOrdersCondition(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *s)
 	if err != nil {
 		return err
@@ -4776,7 +2788,7 @@ func (s *SeatAssignee) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (s *SeatAssignee) String() string {
+func (s *SearchOrdersCondition) String() string {
 	if len(s.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
 			return value
@@ -4788,258 +2800,752 @@ func (s *SeatAssignee) String() string {
 	return fmt.Sprintf("%#v", s)
 }
 
-type SeatAssignmentStatus string
+// How to compare. `eq` and `ne` take one value, `in` and `notIn` a list. `gt`, `gte`, `lt` and `lte` compare a number or a timestamp with one value. `startsWith` matches the start of a text field's value and `contains` any part of it, both ignoring case, with one value; `contains` needs at least 3 characters. Each field takes only the operators listed against it. A field with no value (null on the object returned) matches no condition, `ne` and `notIn` included.
+type SearchOrdersConditionOp string
 
 const (
-	SeatAssignmentStatusAssigned   SeatAssignmentStatus = "assigned"
-	SeatAssignmentStatusUnassigned SeatAssignmentStatus = "unassigned"
+	SearchOrdersConditionOpEq         SearchOrdersConditionOp = "eq"
+	SearchOrdersConditionOpNe         SearchOrdersConditionOp = "ne"
+	SearchOrdersConditionOpIn         SearchOrdersConditionOp = "in"
+	SearchOrdersConditionOpNotIn      SearchOrdersConditionOp = "notIn"
+	SearchOrdersConditionOpGt         SearchOrdersConditionOp = "gt"
+	SearchOrdersConditionOpGte        SearchOrdersConditionOp = "gte"
+	SearchOrdersConditionOpLt         SearchOrdersConditionOp = "lt"
+	SearchOrdersConditionOpLte        SearchOrdersConditionOp = "lte"
+	SearchOrdersConditionOpStartsWith SearchOrdersConditionOp = "startsWith"
+	SearchOrdersConditionOpContains   SearchOrdersConditionOp = "contains"
 )
 
-func NewSeatAssignmentStatusFromString(s string) (SeatAssignmentStatus, error) {
+func NewSearchOrdersConditionOpFromString(s string) (SearchOrdersConditionOp, error) {
 	switch s {
-	case "assigned":
-		return SeatAssignmentStatusAssigned, nil
-	case "unassigned":
-		return SeatAssignmentStatusUnassigned, nil
+	case "eq":
+		return SearchOrdersConditionOpEq, nil
+	case "ne":
+		return SearchOrdersConditionOpNe, nil
+	case "in":
+		return SearchOrdersConditionOpIn, nil
+	case "notIn":
+		return SearchOrdersConditionOpNotIn, nil
+	case "gt":
+		return SearchOrdersConditionOpGt, nil
+	case "gte":
+		return SearchOrdersConditionOpGte, nil
+	case "lt":
+		return SearchOrdersConditionOpLt, nil
+	case "lte":
+		return SearchOrdersConditionOpLte, nil
+	case "startsWith":
+		return SearchOrdersConditionOpStartsWith, nil
+	case "contains":
+		return SearchOrdersConditionOpContains, nil
 	}
-	var t SeatAssignmentStatus
+	var t SearchOrdersConditionOp
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (s SeatAssignmentStatus) Ptr() *SeatAssignmentStatus {
+func (s SearchOrdersConditionOp) Ptr() *SearchOrdersConditionOp {
 	return &s
 }
 
-// Defaults to STANDARD. Set to CREDIT for customer-authored, term-bound discount lines whose amounts contribute negatively to invoice aggregates.
-type WritableOrderLineType string
-
-const (
-	WritableOrderLineTypeStandard WritableOrderLineType = "STANDARD"
-	WritableOrderLineTypeCredit   WritableOrderLineType = "CREDIT"
-)
-
-func NewWritableOrderLineTypeFromString(s string) (WritableOrderLineType, error) {
-	switch s {
-	case "STANDARD":
-		return WritableOrderLineTypeStandard, nil
-	case "CREDIT":
-		return WritableOrderLineTypeCredit, nil
-	}
-	var t WritableOrderLineType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (w WritableOrderLineType) Ptr() *WritableOrderLineType {
-	return &w
-}
-
-// Defaults to `STANDARD`. Set to `CREDIT` for a discount or credit line: send its prices as positive amounts, and Paid subtracts them from the invoice.
-type WritableProvisionOrderLineType string
-
-const (
-	WritableProvisionOrderLineTypeStandard WritableProvisionOrderLineType = "STANDARD"
-	WritableProvisionOrderLineTypeCredit   WritableProvisionOrderLineType = "CREDIT"
-)
-
-func NewWritableProvisionOrderLineTypeFromString(s string) (WritableProvisionOrderLineType, error) {
-	switch s {
-	case "STANDARD":
-		return WritableProvisionOrderLineTypeStandard, nil
-	case "CREDIT":
-		return WritableProvisionOrderLineTypeCredit, nil
-	}
-	var t WritableProvisionOrderLineType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (w WritableProvisionOrderLineType) Ptr() *WritableProvisionOrderLineType {
-	return &w
-}
-
-type BatchSeatAssignmentsRequestAssignmentsItem struct {
-	SeatID         string  `json:"seatId" url:"seatId"`
-	UserExternalID *string `json:"userExternalId,omitempty" url:"userExternalId,omitempty"`
+// Conditions of which at least one must hold. A group holds conditions only, never another group.
+type SearchOrdersGroup struct {
+	// 1 to 10 conditions, at least one of which must hold. Groups don't nest.
+	Or []*SearchOrdersCondition `json:"or" url:"or"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (b *BatchSeatAssignmentsRequestAssignmentsItem) GetSeatID() string {
-	if b == nil {
-		return ""
-	}
-	return b.SeatID
-}
-
-func (b *BatchSeatAssignmentsRequestAssignmentsItem) GetUserExternalID() *string {
-	if b == nil {
+func (s *SearchOrdersGroup) GetOr() []*SearchOrdersCondition {
+	if s == nil {
 		return nil
 	}
-	return b.UserExternalID
+	return s.Or
 }
 
-func (b *BatchSeatAssignmentsRequestAssignmentsItem) GetExtraProperties() map[string]interface{} {
-	return b.extraProperties
+func (s *SearchOrdersGroup) GetExtraProperties() map[string]interface{} {
+	return s.extraProperties
 }
 
-func (b *BatchSeatAssignmentsRequestAssignmentsItem) UnmarshalJSON(data []byte) error {
-	type unmarshaler BatchSeatAssignmentsRequestAssignmentsItem
+func (s *SearchOrdersGroup) UnmarshalJSON(data []byte) error {
+	type unmarshaler SearchOrdersGroup
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*b = BatchSeatAssignmentsRequestAssignmentsItem(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *b)
+	*s = SearchOrdersGroup(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *s)
 	if err != nil {
 		return err
 	}
-	b.extraProperties = extraProperties
-	b.rawJSON = json.RawMessage(data)
+	s.extraProperties = extraProperties
+	s.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (b *BatchSeatAssignmentsRequestAssignmentsItem) String() string {
-	if len(b.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(b.rawJSON); err == nil {
+func (s *SearchOrdersGroup) String() string {
+	if len(s.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(b); err == nil {
+	if value, err := internal.StringifyJSON(s); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", b)
+	return fmt.Sprintf("%#v", s)
 }
 
-type CreateOrderRequestPaymentTerms string
+// The order's billing cycle.
+type StoredOrderBillingCycle struct {
+	// Calendar-month billing cycle.
+	Interval StoredOrderBillingCycleInterval `json:"interval" url:"interval"`
+	// Months per invoice cycle when every line of the order bills on one frequency; null when the lines differ or store none.
+	IntervalCount *int `json:"intervalCount,omitempty" url:"intervalCount,omitempty"`
+	// Anchor day; defaults to the start day.
+	AnchorDay *int `json:"anchorDay,omitempty" url:"anchorDay,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (s *StoredOrderBillingCycle) GetInterval() StoredOrderBillingCycleInterval {
+	if s == nil {
+		return ""
+	}
+	return s.Interval
+}
+
+func (s *StoredOrderBillingCycle) GetIntervalCount() *int {
+	if s == nil {
+		return nil
+	}
+	return s.IntervalCount
+}
+
+func (s *StoredOrderBillingCycle) GetAnchorDay() *int {
+	if s == nil {
+		return nil
+	}
+	return s.AnchorDay
+}
+
+func (s *StoredOrderBillingCycle) GetExtraProperties() map[string]interface{} {
+	return s.extraProperties
+}
+
+func (s *StoredOrderBillingCycle) UnmarshalJSON(data []byte) error {
+	type unmarshaler StoredOrderBillingCycle
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*s = StoredOrderBillingCycle(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+	if err != nil {
+		return err
+	}
+	s.extraProperties = extraProperties
+	s.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (s *StoredOrderBillingCycle) String() string {
+	if len(s.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(s); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", s)
+}
+
+// Calendar-month billing cycle.
+type StoredOrderBillingCycleInterval string
 
 const (
-	CreateOrderRequestPaymentTermsDueOnReceipt CreateOrderRequestPaymentTerms = "DueOnReceipt"
-	CreateOrderRequestPaymentTermsNet15        CreateOrderRequestPaymentTerms = "Net15"
-	CreateOrderRequestPaymentTermsNet30        CreateOrderRequestPaymentTerms = "Net30"
-	CreateOrderRequestPaymentTermsNet45        CreateOrderRequestPaymentTerms = "Net45"
-	CreateOrderRequestPaymentTermsNet60        CreateOrderRequestPaymentTerms = "Net60"
-	CreateOrderRequestPaymentTermsNet90        CreateOrderRequestPaymentTerms = "Net90"
+	StoredOrderBillingCycleIntervalMonth StoredOrderBillingCycleInterval = "month"
 )
 
-func NewCreateOrderRequestPaymentTermsFromString(s string) (CreateOrderRequestPaymentTerms, error) {
+func NewStoredOrderBillingCycleIntervalFromString(s string) (StoredOrderBillingCycleInterval, error) {
 	switch s {
-	case "DueOnReceipt":
-		return CreateOrderRequestPaymentTermsDueOnReceipt, nil
-	case "Net15":
-		return CreateOrderRequestPaymentTermsNet15, nil
-	case "Net30":
-		return CreateOrderRequestPaymentTermsNet30, nil
-	case "Net45":
-		return CreateOrderRequestPaymentTermsNet45, nil
-	case "Net60":
-		return CreateOrderRequestPaymentTermsNet60, nil
-	case "Net90":
-		return CreateOrderRequestPaymentTermsNet90, nil
+	case "month":
+		return StoredOrderBillingCycleIntervalMonth, nil
 	}
-	var t CreateOrderRequestPaymentTerms
+	var t StoredOrderBillingCycleInterval
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (c CreateOrderRequestPaymentTerms) Ptr() *CreateOrderRequestPaymentTerms {
+func (s StoredOrderBillingCycleInterval) Ptr() *StoredOrderBillingCycleInterval {
+	return &s
+}
+
+// The order's invoice settings.
+type StoredOrderInvoiceSettings struct {
+	// Whether the order's invoices are finalized automatically, as billing reads it. An order that stores no setting, as after an update sends `null`, follows the account's, and is `false` when the account has none.
+	AutoFinalize bool `json:"autoFinalize" url:"autoFinalize"`
+	// Whether the order's invoices are emailed automatically, as billing reads it. An order that stores no setting, as after an update sends `null`, follows the account's, and is `false` when the account has none.
+	AutoSend bool `json:"autoSend" url:"autoSend"`
+	// Whether the order's invoices print the account's payment instructions; true when the order stores no setting, as billing reads it. The customer's virtual bank account is a separate setting.
+	IncludePaymentInstructions *bool `json:"includePaymentInstructions,omitempty" url:"includePaymentInstructions,omitempty"`
+	// Whether the order's invoices carry a link to pay them online. An order that stores no setting follows the account's, as billing reads it.
+	IncludePaymentLink *bool `json:"includePaymentLink,omitempty" url:"includePaymentLink,omitempty"`
+	// Whether the order's invoices print the customer's virtual bank account, when the customer has one in the invoice's currency. An order that stores no setting follows the account's, as billing reads it. Present only when the account has virtual bank accounts.
+	IncludeVirtualBankAccount *bool `json:"includeVirtualBankAccount,omitempty" url:"includeVirtualBankAccount,omitempty"`
+	// Whether the customer is emailed a payment confirmation when they pay one of the order's invoices. An order that stores no setting follows the account's, as billing reads it.
+	SendPaymentConfirmations *bool `json:"sendPaymentConfirmations,omitempty" url:"sendPaymentConfirmations,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (s *StoredOrderInvoiceSettings) GetAutoFinalize() bool {
+	if s == nil {
+		return false
+	}
+	return s.AutoFinalize
+}
+
+func (s *StoredOrderInvoiceSettings) GetAutoSend() bool {
+	if s == nil {
+		return false
+	}
+	return s.AutoSend
+}
+
+func (s *StoredOrderInvoiceSettings) GetIncludePaymentInstructions() *bool {
+	if s == nil {
+		return nil
+	}
+	return s.IncludePaymentInstructions
+}
+
+func (s *StoredOrderInvoiceSettings) GetIncludePaymentLink() *bool {
+	if s == nil {
+		return nil
+	}
+	return s.IncludePaymentLink
+}
+
+func (s *StoredOrderInvoiceSettings) GetIncludeVirtualBankAccount() *bool {
+	if s == nil {
+		return nil
+	}
+	return s.IncludeVirtualBankAccount
+}
+
+func (s *StoredOrderInvoiceSettings) GetSendPaymentConfirmations() *bool {
+	if s == nil {
+		return nil
+	}
+	return s.SendPaymentConfirmations
+}
+
+func (s *StoredOrderInvoiceSettings) GetExtraProperties() map[string]interface{} {
+	return s.extraProperties
+}
+
+func (s *StoredOrderInvoiceSettings) UnmarshalJSON(data []byte) error {
+	type unmarshaler StoredOrderInvoiceSettings
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*s = StoredOrderInvoiceSettings(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+	if err != nil {
+		return err
+	}
+	s.extraProperties = extraProperties
+	s.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (s *StoredOrderInvoiceSettings) String() string {
+	if len(s.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(s); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", s)
+}
+
+// Invoice settings to change; a setting left out keeps its value.
+type UpdateOrderInvoiceSettings struct {
+	// Finalize invoices automatically, or `null` to follow the account's setting from then on, including later changes to it.
+	AutoFinalize *bool `json:"autoFinalize,omitempty" url:"autoFinalize,omitempty"`
+	// Email invoices automatically, or `null` to follow the account's setting from then on, including later changes to it.
+	AutoSend *bool `json:"autoSend,omitempty" url:"autoSend,omitempty"`
+	// Print the account's payment instructions on the order's invoices. The customer's virtual bank account is a separate setting.
+	IncludePaymentInstructions *bool `json:"includePaymentInstructions,omitempty" url:"includePaymentInstructions,omitempty"`
+	// Add a link to the order's invoices for the customer to pay them online.
+	IncludePaymentLink *bool `json:"includePaymentLink,omitempty" url:"includePaymentLink,omitempty"`
+	// Print the customer's virtual bank account on the order's invoices, when the customer has one in the invoice's currency. Needs virtual bank accounts enabled for the account; otherwise sending it, either value, is 403 `feature_not_enabled` and nothing is written, and 500 `api_error` when Paid can't check.
+	IncludeVirtualBankAccount *bool `json:"includeVirtualBankAccount,omitempty" url:"includeVirtualBankAccount,omitempty"`
+	// Email the customer a payment confirmation when they pay one of the order's invoices.
+	SendPaymentConfirmations *bool `json:"sendPaymentConfirmations,omitempty" url:"sendPaymentConfirmations,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (u *UpdateOrderInvoiceSettings) GetAutoFinalize() *bool {
+	if u == nil {
+		return nil
+	}
+	return u.AutoFinalize
+}
+
+func (u *UpdateOrderInvoiceSettings) GetAutoSend() *bool {
+	if u == nil {
+		return nil
+	}
+	return u.AutoSend
+}
+
+func (u *UpdateOrderInvoiceSettings) GetIncludePaymentInstructions() *bool {
+	if u == nil {
+		return nil
+	}
+	return u.IncludePaymentInstructions
+}
+
+func (u *UpdateOrderInvoiceSettings) GetIncludePaymentLink() *bool {
+	if u == nil {
+		return nil
+	}
+	return u.IncludePaymentLink
+}
+
+func (u *UpdateOrderInvoiceSettings) GetIncludeVirtualBankAccount() *bool {
+	if u == nil {
+		return nil
+	}
+	return u.IncludeVirtualBankAccount
+}
+
+func (u *UpdateOrderInvoiceSettings) GetSendPaymentConfirmations() *bool {
+	if u == nil {
+		return nil
+	}
+	return u.SendPaymentConfirmations
+}
+
+func (u *UpdateOrderInvoiceSettings) GetExtraProperties() map[string]interface{} {
+	return u.extraProperties
+}
+
+func (u *UpdateOrderInvoiceSettings) UnmarshalJSON(data []byte) error {
+	type unmarshaler UpdateOrderInvoiceSettings
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*u = UpdateOrderInvoiceSettings(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *u)
+	if err != nil {
+		return err
+	}
+	u.extraProperties = extraProperties
+	u.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (u *UpdateOrderInvoiceSettings) String() string {
+	if len(u.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(u.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(u); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", u)
+}
+
+// When the order invoices: every calendar month, on `anchorDay`, or on the day it starts when `anchorDay` is left out.
+type CreateRateCardOrderRequestBillingCycle struct {
+	// Calendar-month billing cycle.
+	Interval CreateRateCardOrderRequestBillingCycleInterval `json:"interval" url:"interval"`
+	// Anchor day; defaults to the start day.
+	AnchorDay *int `json:"anchorDay,omitempty" url:"anchorDay,omitempty"`
+	// One month per invoice cycle.
+	IntervalCount *float64 `json:"intervalCount,omitempty" url:"intervalCount,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CreateRateCardOrderRequestBillingCycle) GetInterval() CreateRateCardOrderRequestBillingCycleInterval {
+	if c == nil {
+		return ""
+	}
+	return c.Interval
+}
+
+func (c *CreateRateCardOrderRequestBillingCycle) GetAnchorDay() *int {
+	if c == nil {
+		return nil
+	}
+	return c.AnchorDay
+}
+
+func (c *CreateRateCardOrderRequestBillingCycle) GetIntervalCount() *float64 {
+	if c == nil {
+		return nil
+	}
+	return c.IntervalCount
+}
+
+func (c *CreateRateCardOrderRequestBillingCycle) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *CreateRateCardOrderRequestBillingCycle) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreateRateCardOrderRequestBillingCycle
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CreateRateCardOrderRequestBillingCycle(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CreateRateCardOrderRequestBillingCycle) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// Calendar-month billing cycle.
+type CreateRateCardOrderRequestBillingCycleInterval string
+
+const (
+	CreateRateCardOrderRequestBillingCycleIntervalMonth CreateRateCardOrderRequestBillingCycleInterval = "month"
+)
+
+func NewCreateRateCardOrderRequestBillingCycleIntervalFromString(s string) (CreateRateCardOrderRequestBillingCycleInterval, error) {
+	switch s {
+	case "month":
+		return CreateRateCardOrderRequestBillingCycleIntervalMonth, nil
+	}
+	var t CreateRateCardOrderRequestBillingCycleInterval
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (c CreateRateCardOrderRequestBillingCycleInterval) Ptr() *CreateRateCardOrderRequestBillingCycleInterval {
 	return &c
 }
 
-type ListOrderSeatsRequestStatus string
+type CreateRateCardOrderRequestLinesItem struct {
+	Type     string
+	Price    *CreateRateCardOrderPriceLine
+	RateCard *CreateRateCardOrderLine
+}
+
+func (c *CreateRateCardOrderRequestLinesItem) GetType() string {
+	if c == nil {
+		return ""
+	}
+	return c.Type
+}
+
+func (c *CreateRateCardOrderRequestLinesItem) GetPrice() *CreateRateCardOrderPriceLine {
+	if c == nil {
+		return nil
+	}
+	return c.Price
+}
+
+func (c *CreateRateCardOrderRequestLinesItem) GetRateCard() *CreateRateCardOrderLine {
+	if c == nil {
+		return nil
+	}
+	return c.RateCard
+}
+
+func (c *CreateRateCardOrderRequestLinesItem) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	c.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", c)
+	}
+	switch unmarshaler.Type {
+	case "price":
+		value := new(CreateRateCardOrderPriceLine)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		c.Price = value
+	case "rateCard":
+		value := new(CreateRateCardOrderLine)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		c.RateCard = value
+	}
+	return nil
+}
+
+func (c CreateRateCardOrderRequestLinesItem) MarshalJSON() ([]byte, error) {
+	if err := c.validate(); err != nil {
+		return nil, err
+	}
+	if c.Price != nil {
+		return internal.MarshalJSONWithExtraProperty(c.Price, "type", "price")
+	}
+	if c.RateCard != nil {
+		return internal.MarshalJSONWithExtraProperty(c.RateCard, "type", "rateCard")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", c)
+}
+
+type CreateRateCardOrderRequestLinesItemVisitor interface {
+	VisitPrice(*CreateRateCardOrderPriceLine) error
+	VisitRateCard(*CreateRateCardOrderLine) error
+}
+
+func (c *CreateRateCardOrderRequestLinesItem) Accept(visitor CreateRateCardOrderRequestLinesItemVisitor) error {
+	if c.Price != nil {
+		return visitor.VisitPrice(c.Price)
+	}
+	if c.RateCard != nil {
+		return visitor.VisitRateCard(c.RateCard)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", c)
+}
+
+func (c *CreateRateCardOrderRequestLinesItem) validate() error {
+	if c == nil {
+		return fmt.Errorf("type %T is nil", c)
+	}
+	var fields []string
+	if c.Price != nil {
+		fields = append(fields, "price")
+	}
+	if c.RateCard != nil {
+		fields = append(fields, "rateCard")
+	}
+	if len(fields) == 0 {
+		if c.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", c, c.Type)
+		}
+		return fmt.Errorf("type %T is empty", c)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", c, fields)
+	}
+	if c.Type != "" {
+		field := fields[0]
+		if c.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				c,
+				c.Type,
+				c,
+			)
+		}
+	}
+	return nil
+}
+
+// Invoice payment terms.
+type CreateRateCardOrderRequestPaymentTerms string
 
 const (
-	ListOrderSeatsRequestStatusAssigned   ListOrderSeatsRequestStatus = "assigned"
-	ListOrderSeatsRequestStatusUnassigned ListOrderSeatsRequestStatus = "unassigned"
+	CreateRateCardOrderRequestPaymentTermsDueOnReceipt CreateRateCardOrderRequestPaymentTerms = "dueOnReceipt"
+	CreateRateCardOrderRequestPaymentTermsNet15        CreateRateCardOrderRequestPaymentTerms = "net15"
+	CreateRateCardOrderRequestPaymentTermsNet30        CreateRateCardOrderRequestPaymentTerms = "net30"
+	CreateRateCardOrderRequestPaymentTermsNet45        CreateRateCardOrderRequestPaymentTerms = "net45"
+	CreateRateCardOrderRequestPaymentTermsNet60        CreateRateCardOrderRequestPaymentTerms = "net60"
+	CreateRateCardOrderRequestPaymentTermsNet90        CreateRateCardOrderRequestPaymentTerms = "net90"
 )
 
-func NewListOrderSeatsRequestStatusFromString(s string) (ListOrderSeatsRequestStatus, error) {
+func NewCreateRateCardOrderRequestPaymentTermsFromString(s string) (CreateRateCardOrderRequestPaymentTerms, error) {
 	switch s {
-	case "assigned":
-		return ListOrderSeatsRequestStatusAssigned, nil
-	case "unassigned":
-		return ListOrderSeatsRequestStatusUnassigned, nil
+	case "dueOnReceipt":
+		return CreateRateCardOrderRequestPaymentTermsDueOnReceipt, nil
+	case "net15":
+		return CreateRateCardOrderRequestPaymentTermsNet15, nil
+	case "net30":
+		return CreateRateCardOrderRequestPaymentTermsNet30, nil
+	case "net45":
+		return CreateRateCardOrderRequestPaymentTermsNet45, nil
+	case "net60":
+		return CreateRateCardOrderRequestPaymentTermsNet60, nil
+	case "net90":
+		return CreateRateCardOrderRequestPaymentTermsNet90, nil
 	}
-	var t ListOrderSeatsRequestStatus
+	var t CreateRateCardOrderRequestPaymentTerms
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (l ListOrderSeatsRequestStatus) Ptr() *ListOrderSeatsRequestStatus {
+func (c CreateRateCardOrderRequestPaymentTerms) Ptr() *CreateRateCardOrderRequestPaymentTerms {
+	return &c
+}
+
+type ListOrdersRequestIncludeEnded string
+
+const (
+	ListOrdersRequestIncludeEndedTrue  ListOrdersRequestIncludeEnded = "true"
+	ListOrdersRequestIncludeEndedFalse ListOrdersRequestIncludeEnded = "false"
+)
+
+func NewListOrdersRequestIncludeEndedFromString(s string) (ListOrdersRequestIncludeEnded, error) {
+	switch s {
+	case "true":
+		return ListOrdersRequestIncludeEndedTrue, nil
+	case "false":
+		return ListOrdersRequestIncludeEndedFalse, nil
+	}
+	var t ListOrdersRequestIncludeEnded
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (l ListOrdersRequestIncludeEnded) Ptr() *ListOrdersRequestIncludeEnded {
 	return &l
 }
 
-type ListOrdersRequestCreationState string
+type ListOrdersRequestStatus string
 
 const (
-	ListOrdersRequestCreationStateDraft  ListOrdersRequestCreationState = "draft"
-	ListOrdersRequestCreationStateActive ListOrdersRequestCreationState = "active"
+	ListOrdersRequestStatusDraft      ListOrdersRequestStatus = "draft"
+	ListOrdersRequestStatusActivating ListOrdersRequestStatus = "activating"
+	ListOrdersRequestStatusActive     ListOrdersRequestStatus = "active"
+	ListOrdersRequestStatusPaused     ListOrdersRequestStatus = "paused"
+	ListOrdersRequestStatusEnded      ListOrdersRequestStatus = "ended"
 )
 
-func NewListOrdersRequestCreationStateFromString(s string) (ListOrdersRequestCreationState, error) {
+func NewListOrdersRequestStatusFromString(s string) (ListOrdersRequestStatus, error) {
 	switch s {
 	case "draft":
-		return ListOrdersRequestCreationStateDraft, nil
+		return ListOrdersRequestStatusDraft, nil
+	case "activating":
+		return ListOrdersRequestStatusActivating, nil
 	case "active":
-		return ListOrdersRequestCreationStateActive, nil
-	}
-	var t ListOrdersRequestCreationState
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (l ListOrdersRequestCreationState) Ptr() *ListOrdersRequestCreationState {
-	return &l
-}
-
-type OrderStatusFilter string
-
-const (
-	OrderStatusFilterDraft  OrderStatusFilter = "draft"
-	OrderStatusFilterPaused OrderStatusFilter = "paused"
-	OrderStatusFilterActive OrderStatusFilter = "active"
-	OrderStatusFilterEnded  OrderStatusFilter = "ended"
-)
-
-func NewOrderStatusFilterFromString(s string) (OrderStatusFilter, error) {
-	switch s {
-	case "draft":
-		return OrderStatusFilterDraft, nil
+		return ListOrdersRequestStatusActive, nil
 	case "paused":
-		return OrderStatusFilterPaused, nil
-	case "active":
-		return OrderStatusFilterActive, nil
+		return ListOrdersRequestStatusPaused, nil
 	case "ended":
-		return OrderStatusFilterEnded, nil
+		return ListOrdersRequestStatusEnded, nil
 	}
-	var t OrderStatusFilter
+	var t ListOrdersRequestStatus
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (o OrderStatusFilter) Ptr() *OrderStatusFilter {
-	return &o
+func (l ListOrdersRequestStatus) Ptr() *ListOrdersRequestStatus {
+	return &l
 }
 
+// A condition, or an `or` group of conditions of which at least one must hold. An entry with an `or` key is a group.
+type SearchOrdersRequestFiltersItem struct {
+	SearchOrdersCondition *SearchOrdersCondition
+	SearchOrdersGroup     *SearchOrdersGroup
+
+	typ string
+}
+
+func (s *SearchOrdersRequestFiltersItem) GetSearchOrdersCondition() *SearchOrdersCondition {
+	if s == nil {
+		return nil
+	}
+	return s.SearchOrdersCondition
+}
+
+func (s *SearchOrdersRequestFiltersItem) GetSearchOrdersGroup() *SearchOrdersGroup {
+	if s == nil {
+		return nil
+	}
+	return s.SearchOrdersGroup
+}
+
+func (s *SearchOrdersRequestFiltersItem) UnmarshalJSON(data []byte) error {
+	valueSearchOrdersCondition := new(SearchOrdersCondition)
+	if err := json.Unmarshal(data, &valueSearchOrdersCondition); err == nil {
+		s.typ = "SearchOrdersCondition"
+		s.SearchOrdersCondition = valueSearchOrdersCondition
+		return nil
+	}
+	valueSearchOrdersGroup := new(SearchOrdersGroup)
+	if err := json.Unmarshal(data, &valueSearchOrdersGroup); err == nil {
+		s.typ = "SearchOrdersGroup"
+		s.SearchOrdersGroup = valueSearchOrdersGroup
+		return nil
+	}
+	return fmt.Errorf("%s cannot be deserialized as a %T", data, s)
+}
+
+func (s SearchOrdersRequestFiltersItem) MarshalJSON() ([]byte, error) {
+	if s.typ == "SearchOrdersCondition" || s.SearchOrdersCondition != nil {
+		return json.Marshal(s.SearchOrdersCondition)
+	}
+	if s.typ == "SearchOrdersGroup" || s.SearchOrdersGroup != nil {
+		return json.Marshal(s.SearchOrdersGroup)
+	}
+	return nil, fmt.Errorf("type %T does not include a non-empty union type", s)
+}
+
+type SearchOrdersRequestFiltersItemVisitor interface {
+	VisitSearchOrdersCondition(*SearchOrdersCondition) error
+	VisitSearchOrdersGroup(*SearchOrdersGroup) error
+}
+
+func (s *SearchOrdersRequestFiltersItem) Accept(visitor SearchOrdersRequestFiltersItemVisitor) error {
+	if s.typ == "SearchOrdersCondition" || s.SearchOrdersCondition != nil {
+		return visitor.VisitSearchOrdersCondition(s.SearchOrdersCondition)
+	}
+	if s.typ == "SearchOrdersGroup" || s.SearchOrdersGroup != nil {
+		return visitor.VisitSearchOrdersGroup(s.SearchOrdersGroup)
+	}
+	return fmt.Errorf("type %T does not include a non-empty union type", s)
+}
+
+// Payment terms of invoices issued from now on. An order that stores none bills on net30.
 type UpdateOrderRequestPaymentTerms string
 
 const (
-	UpdateOrderRequestPaymentTermsDueOnReceipt UpdateOrderRequestPaymentTerms = "DueOnReceipt"
-	UpdateOrderRequestPaymentTermsNet15        UpdateOrderRequestPaymentTerms = "Net15"
-	UpdateOrderRequestPaymentTermsNet30        UpdateOrderRequestPaymentTerms = "Net30"
-	UpdateOrderRequestPaymentTermsNet45        UpdateOrderRequestPaymentTerms = "Net45"
-	UpdateOrderRequestPaymentTermsNet60        UpdateOrderRequestPaymentTerms = "Net60"
-	UpdateOrderRequestPaymentTermsNet90        UpdateOrderRequestPaymentTerms = "Net90"
+	UpdateOrderRequestPaymentTermsDueOnReceipt UpdateOrderRequestPaymentTerms = "dueOnReceipt"
+	UpdateOrderRequestPaymentTermsNet15        UpdateOrderRequestPaymentTerms = "net15"
+	UpdateOrderRequestPaymentTermsNet30        UpdateOrderRequestPaymentTerms = "net30"
+	UpdateOrderRequestPaymentTermsNet45        UpdateOrderRequestPaymentTerms = "net45"
+	UpdateOrderRequestPaymentTermsNet60        UpdateOrderRequestPaymentTerms = "net60"
+	UpdateOrderRequestPaymentTermsNet90        UpdateOrderRequestPaymentTerms = "net90"
 )
 
 func NewUpdateOrderRequestPaymentTermsFromString(s string) (UpdateOrderRequestPaymentTerms, error) {
 	switch s {
-	case "DueOnReceipt":
+	case "dueOnReceipt":
 		return UpdateOrderRequestPaymentTermsDueOnReceipt, nil
-	case "Net15":
+	case "net15":
 		return UpdateOrderRequestPaymentTermsNet15, nil
-	case "Net30":
+	case "net30":
 		return UpdateOrderRequestPaymentTermsNet30, nil
-	case "Net45":
+	case "net45":
 		return UpdateOrderRequestPaymentTermsNet45, nil
-	case "Net60":
+	case "net60":
 		return UpdateOrderRequestPaymentTermsNet60, nil
-	case "Net90":
+	case "net90":
 		return UpdateOrderRequestPaymentTermsNet90, nil
 	}
 	var t UpdateOrderRequestPaymentTerms
@@ -5051,60 +3557,21 @@ func (u UpdateOrderRequestPaymentTerms) Ptr() *UpdateOrderRequestPaymentTerms {
 }
 
 type UpdateOrderRequest struct {
-	ID                string              `json:"-" url:"-"`
-	Name              *string             `json:"name,omitempty" url:"-"`
-	StartDate         *time.Time          `json:"startDate,omitempty" url:"-"`
-	EndDate           *time.Time          `json:"endDate,omitempty" url:"-"`
-	SubscriptionTerms *int                `json:"subscriptionTerms,omitempty" url:"-"`
-	CreationState     *OrderCreationState `json:"creationState,omitempty" url:"-"`
-	// Day of month for billing anchor (1-31). Defaults to start date day if not provided.
-	BillingAnchor         *int                            `json:"billingAnchor,omitempty" url:"-"`
-	PaymentTerms          *UpdateOrderRequestPaymentTerms `json:"paymentTerms,omitempty" url:"-"`
-	ExternalID            *string                         `json:"externalId,omitempty" url:"-"`
-	Metadata              map[string]interface{}          `json:"metadata,omitempty" url:"-"`
-	BillingCustomerID     *string                         `json:"billingCustomerId,omitempty" url:"-"`
-	BillingContactIDs     []string                        `json:"billingContactIds,omitempty" url:"-"`
-	AutoPostInvoices      *bool                           `json:"autoPostInvoices,omitempty" url:"-"`
-	AutoSendBillingEmails *bool                           `json:"autoSendBillingEmails,omitempty" url:"-"`
-	AutoSendPaymentEmails *bool                           `json:"autoSendPaymentEmails,omitempty" url:"-"`
-	// Purchase order number printed on invoices generated from this order.
-	PurchaseOrderReference *string `json:"purchaseOrderReference,omitempty" url:"-"`
-}
-
-func (u *UpdateOrderRequest) UnmarshalJSON(data []byte) error {
-	type unmarshaler UpdateOrderRequest
-	var body unmarshaler
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
-	}
-	*u = UpdateOrderRequest(body)
-	return nil
-}
-
-func (u *UpdateOrderRequest) MarshalJSON() ([]byte, error) {
-	type embed UpdateOrderRequest
-	var marshaler = struct {
-		embed
-		StartDate *internal.DateTime `json:"startDate,omitempty"`
-		EndDate   *internal.DateTime `json:"endDate,omitempty"`
-	}{
-		embed:     embed(*u),
-		StartDate: internal.NewOptionalDateTime(u.StartDate),
-		EndDate:   internal.NewOptionalDateTime(u.EndDate),
-	}
-	return json.Marshal(marshaler)
-}
-
-type UpdateSeatAssignmentRequest struct {
-	ID             string  `json:"-" url:"-"`
-	SeatID         string  `json:"-" url:"-"`
-	UserExternalID *string `json:"userExternalId,omitempty" url:"-"`
-}
-
-type ProvisionRequest struct {
-	IdempotencyKey    string                      `json:"-" url:"-"`
-	ExternalReference *ProvisionExternalReference `json:"externalReference,omitempty" url:"-"`
-	Customer          *ProvisionCustomer          `json:"customer,omitempty" url:"-"`
-	Contact           *ProvisionContact           `json:"contact,omitempty" url:"-"`
-	Order             *ProvisionOrder             `json:"order,omitempty" url:"-"`
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	Order string `json:"-" url:"-"`
+	// Replaces the list, up to 100: `con_` contacts of the customer who pays, who receive its invoice emails from now on, including later emails about invoices already made; `[]` removes them all. Another customer's contact is `customer_mismatch` and an archived one not already listed `resource_archived`, both with `param: billingContacts[i]`.
+	BillingContacts []string `json:"billingContacts,omitempty" url:"-"`
+	// The customer who pays for invoices issued from now on; null bills the order's customer.
+	BillTo *string `json:"billTo,omitempty" url:"-"`
+	// Your stable identifier, 1 to 255 characters; null removes it. One another order of the account holds for overlapping dates is `resource_exists`.
+	ExternalID      *string                     `json:"externalId,omitempty" url:"-"`
+	InvoiceSettings *UpdateOrderInvoiceSettings `json:"invoiceSettings,omitempty" url:"-"`
+	// Replaces the whole map; `{}` removes every key. Values up to 500 characters.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// The resource name.
+	Name *string `json:"name,omitempty" url:"-"`
+	// Payment terms of invoices issued from now on. An order that stores none bills on net30.
+	PaymentTerms *UpdateOrderRequestPaymentTerms `json:"paymentTerms,omitempty" url:"-"`
+	// Purchase-order number printed on invoices issued from now on; null removes it.
+	PurchaseOrderNumber *string `json:"purchaseOrderNumber,omitempty" url:"-"`
 }

@@ -5,2154 +5,275 @@ package api
 import (
 	json "encoding/json"
 	fmt "fmt"
-	internal "github.com/paid-ai/paid-go/v2/internal"
+	internal "github.com/paid-ai/paid-go/v3/internal"
 	time "time"
 )
 
-type UnifiedAmendmentExecuteRequest struct {
-	// Display id of the order (for example `ord_5rLZXDFSHNw`). Line and attribute ids in amendment bodies are UUIDs from the options response.
-	OrderID string `json:"-" url:"-"`
-	// Must match `orderVersion` from the options response. Returns 409 if the order has been amended since.
-	OrderVersion int `json:"orderVersion" url:"-"`
-	// At least one intent, discriminated by type.
-	Intents []*UnifiedAmendmentIntent `json:"intents,omitempty" url:"-"`
-	// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-	DefaultTreatment *UnifiedAmendmentExecuteRequestDefaultTreatment `json:"defaultTreatment,omitempty" url:"-"`
-	// From preview. When set, execute recomputes the plan and returns 409 `PLAN_CONFLICT` if billing state has drifted. Omit only for one-shot execute.
-	PlanHash *string `json:"planHash,omitempty" url:"-"`
+type CancelAmendmentRequest struct {
+	// The order's `ord_` ID or your `externalId`.
+	Order string `json:"-" url:"-"`
+	// The amendment's `amd_` ID.
+	Amendment string `json:"-" url:"-"`
+	// The order `version` you read; a different current version is `order_version_mismatch`. Leave it out to cancel whatever the order's version.
+	ExpectedVersion *int `json:"expectedVersion,omitempty" url:"-"`
 }
 
-type GetOrderAmendmentOptionsRequest struct {
-	// Display id of the order (for example `ord_5rLZXDFSHNw`). Line and attribute ids in amendment bodies are UUIDs from the options response.
-	OrderID string `json:"-" url:"-"`
+type CreateAmendmentRequest struct {
+	// The order's `ord_` ID or your `externalId`.
+	Order string `json:"-" url:"-"`
+	// The changes to make, applied together in one amendment, in order.
+	Changes []*AmendmentChange `json:"changes,omitempty" url:"-"`
+	// The `previewToken` from previewing exactly these changes.
+	PreviewToken string `json:"previewToken" url:"-"`
+	// Commits to add with the amendment. Not taken yet: any is `amendment_change_not_supported`.
+	Commits []*InlineCommit `json:"commits,omitempty" url:"-"`
+	// When the amendment takes effect: midnight UTC of a day from today to the order's `endsAt`. Any other time of day is refused, never rounded. Leave it out to apply the changes now. A later day schedules the amendment, which can be canceled until then. An amendment of negotiated pricing alone applies when it is created, each entry from its own dates: `effectiveAt` dates it, and may be any day from the start of the order's open billing period.
+	EffectiveAt *time.Time `json:"effectiveAt,omitempty" url:"-"`
+	// The order `version` you read; a different current version is `order_version_mismatch`. Leave it out to amend whatever the version.
+	ExpectedVersion *int `json:"expectedVersion,omitempty" url:"-"`
+	// String key-value pairs of your own, such as a CRM deal or change ticket, up to 500 characters per value. Returned on the amendment.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// `prorate` credits and charges recurring fees billed in advance for the part of the period the change covers; `none` changes them from `effectiveAt` with no credit or charge.
+	Proration *CreateAmendmentRequestProration `json:"proration,omitempty" url:"-"`
 }
 
-type UnifiedAmendmentPreviewRequest struct {
-	// Display id of the order (for example `ord_5rLZXDFSHNw`). Line and attribute ids in amendment bodies are UUIDs from the options response.
-	OrderID string `json:"-" url:"-"`
-	// Must match `orderVersion` from the options response. Returns 409 if the order has been amended since.
-	OrderVersion int `json:"orderVersion" url:"-"`
-	// At least one intent, discriminated by type.
-	Intents []*UnifiedAmendmentIntent `json:"intents,omitempty" url:"-"`
-	// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-	DefaultTreatment *UnifiedAmendmentPreviewRequestDefaultTreatment `json:"defaultTreatment,omitempty" url:"-"`
+func (c *CreateAmendmentRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreateAmendmentRequest
+	var body unmarshaler
+	if err := json.Unmarshal(data, &body); err != nil {
+		return err
+	}
+	*c = CreateAmendmentRequest(body)
+	return nil
 }
 
-// Advanced add with caller-authored pricing. Prefer `addFromCatalog` unless you need a raw pricing payload.
-type AddAttributeIntent struct {
-	// Product UUID.
-	ProductID string `json:"productId" url:"productId"`
-	// Plan product UUID, when the add is from a plan.
-	PlanProductID *string `json:"planProductId,omitempty" url:"planProductId,omitempty"`
-	// Catalog product attribute UUID, when known.
-	ProductAttributeID *string `json:"productAttributeId,omitempty" url:"productAttributeId,omitempty"`
-	// Name of the new line.
-	LineName string `json:"lineName" url:"lineName"`
-	// Full pricing JSON. Prefer `addFromCatalog` or `newUnitPriceMinor` unless you are replacing the pricing shape.
-	Pricing  map[string]interface{} `json:"pricing" url:"pricing"`
-	Quantity int                    `json:"quantity" url:"quantity"`
-	Currency *string                `json:"currency,omitempty" url:"currency,omitempty"`
-	// How to charge the partial first period when adding an attribute mid-cycle.
-	ChargeStub *AddAttributeIntentChargeStub `json:"chargeStub,omitempty" url:"chargeStub,omitempty"`
-	// How much of the credit benefit to grant for the current period. Only full is accepted today.
-	CreditGrant *AddAttributeIntentCreditGrant `json:"creditGrant,omitempty" url:"creditGrant,omitempty"`
-	// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-	Treatment *AddAttributeIntentTreatment `json:"treatment,omitempty" url:"treatment,omitempty"`
+func (c *CreateAmendmentRequest) MarshalJSON() ([]byte, error) {
+	type embed CreateAmendmentRequest
+	var marshaler = struct {
+		embed
+		EffectiveAt *internal.DateTime `json:"effectiveAt,omitempty"`
+	}{
+		embed:       embed(*c),
+		EffectiveAt: internal.NewOptionalDateTime(c.EffectiveAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+type ListAmendmentsRequest struct {
+	// The order's `ord_` ID or your `externalId`.
+	Order string `json:"-" url:"-"`
+	// The `nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"-" url:"limit,omitempty"`
+}
+
+type PreviewAmendmentRequest struct {
+	// The order's `ord_` ID or your `externalId`.
+	Order string `json:"-" url:"-"`
+	// The changes to make, applied together in one amendment, in order.
+	Changes []*AmendmentChange `json:"changes,omitempty" url:"-"`
+	// Commits to add with the amendment. Not taken yet: any is `amendment_change_not_supported`.
+	Commits []*InlineCommit `json:"commits,omitempty" url:"-"`
+	// When the amendment takes effect: midnight UTC of a day from today to the order's `endsAt`. Any other time of day is refused, never rounded. Leave it out to apply the changes now. A later day schedules the amendment, which can be canceled until then. An amendment of negotiated pricing alone applies when it is created, each entry from its own dates: `effectiveAt` dates it, and may be any day from the start of the order's open billing period.
+	EffectiveAt *time.Time `json:"effectiveAt,omitempty" url:"-"`
+	// The order `version` you read; a different current version is `order_version_mismatch`. Leave it out to amend whatever the version.
+	ExpectedVersion *int `json:"expectedVersion,omitempty" url:"-"`
+	// `prorate` credits and charges recurring fees billed in advance for the part of the period the change covers; `none` changes them from `effectiveAt` with no credit or charge.
+	Proration *PreviewAmendmentRequestProration `json:"proration,omitempty" url:"-"`
+}
+
+func (p *PreviewAmendmentRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler PreviewAmendmentRequest
+	var body unmarshaler
+	if err := json.Unmarshal(data, &body); err != nil {
+		return err
+	}
+	*p = PreviewAmendmentRequest(body)
+	return nil
+}
+
+func (p *PreviewAmendmentRequest) MarshalJSON() ([]byte, error) {
+	type embed PreviewAmendmentRequest
+	var marshaler = struct {
+		embed
+		EffectiveAt *internal.DateTime `json:"effectiveAt,omitempty"`
+	}{
+		embed:       embed(*p),
+		EffectiveAt: internal.NewOptionalDateTime(p.EffectiveAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+type RetrieveAmendmentsRequest struct {
+	// The order's `ord_` ID or your `externalId`.
+	Order string `json:"-" url:"-"`
+	// The amendment's `amd_` ID.
+	Amendment string `json:"-" url:"-"`
+}
+
+// A change to a running order, kept as a record: what changed, when it takes or took effect, and the order version after it.
+type Amendment struct {
+	// The amendment's ID.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `amendment`.
+	Object AmendmentObject `json:"object" url:"object"`
+	// When the object was created.
+	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
+	// When the scheduled amendment was canceled.
+	CanceledAt *time.Time `json:"canceledAt,omitempty" url:"canceledAt,omitempty"`
+	// The changes, as sent to `createAmendment`. `null` when they weren't recorded: an amendment made outside the Date Versioned API (`source.type: "other"`).
+	Changes []*AmendmentChange `json:"changes,omitempty" url:"changes,omitempty"`
+	// When the amendment takes effect, or took effect.
+	EffectiveAt time.Time `json:"effectiveAt" url:"effectiveAt"`
+	// `true` for an object on a live account, `false` on a test account.
+	Livemode bool `json:"livemode" url:"livemode"`
+	// String key-value pairs of your own, sent with `createAmendment`; `{}` for none, and for an amendment made outside the Date Versioned API.
+	Metadata map[string]string `json:"metadata" url:"metadata"`
+	// The `ord_` ID of the order the amendment changes.
+	Order string `json:"order" url:"order"`
+	// How this amendment was made. `api` for one created with `createAmendment`; `other` for one whose source wasn't recorded. New types may be added for amendments made after their source is recorded; an `other` amendment never changes type.
+	Source *AmendmentSource `json:"source" url:"source"`
+	// Where the amendment is, from its dates: `scheduled` until its `effectiveAt`, then `completed`. `canceled`: withdrawn before it took effect. An amendment applied now is `completed` at once. More statuses may be added.
+	Status AmendmentStatus `json:"status" url:"status"`
+	// The order's `version` once the amendment was made; send it as `expectedVersion` to amend on top of it.
+	VersionAfter int `json:"versionAfter" url:"versionAfter"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (a *AddAttributeIntent) GetProductID() string {
+func (a *Amendment) GetID() string {
 	if a == nil {
 		return ""
 	}
-	return a.ProductID
+	return a.ID
 }
 
-func (a *AddAttributeIntent) GetPlanProductID() *string {
-	if a == nil {
-		return nil
-	}
-	return a.PlanProductID
-}
-
-func (a *AddAttributeIntent) GetProductAttributeID() *string {
-	if a == nil {
-		return nil
-	}
-	return a.ProductAttributeID
-}
-
-func (a *AddAttributeIntent) GetLineName() string {
+func (a *Amendment) GetObject() AmendmentObject {
 	if a == nil {
 		return ""
 	}
-	return a.LineName
+	return a.Object
 }
 
-func (a *AddAttributeIntent) GetPricing() map[string]interface{} {
+func (a *Amendment) GetCreatedAt() time.Time {
+	if a == nil {
+		return time.Time{}
+	}
+	return a.CreatedAt
+}
+
+func (a *Amendment) GetCanceledAt() *time.Time {
 	if a == nil {
 		return nil
 	}
-	return a.Pricing
+	return a.CanceledAt
 }
 
-func (a *AddAttributeIntent) GetQuantity() int {
-	if a == nil {
-		return 0
-	}
-	return a.Quantity
-}
-
-func (a *AddAttributeIntent) GetCurrency() *string {
+func (a *Amendment) GetChanges() []*AmendmentChange {
 	if a == nil {
 		return nil
 	}
-	return a.Currency
+	return a.Changes
 }
 
-func (a *AddAttributeIntent) GetChargeStub() *AddAttributeIntentChargeStub {
+func (a *Amendment) GetEffectiveAt() time.Time {
 	if a == nil {
-		return nil
+		return time.Time{}
 	}
-	return a.ChargeStub
+	return a.EffectiveAt
 }
 
-func (a *AddAttributeIntent) GetCreditGrant() *AddAttributeIntentCreditGrant {
-	if a == nil {
-		return nil
-	}
-	return a.CreditGrant
-}
-
-func (a *AddAttributeIntent) GetTreatment() *AddAttributeIntentTreatment {
-	if a == nil {
-		return nil
-	}
-	return a.Treatment
-}
-
-func (a *AddAttributeIntent) GetExtraProperties() map[string]interface{} {
-	return a.extraProperties
-}
-
-func (a *AddAttributeIntent) UnmarshalJSON(data []byte) error {
-	type unmarshaler AddAttributeIntent
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*a = AddAttributeIntent(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.extraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AddAttributeIntent) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-// How to charge the partial first period when adding an attribute mid-cycle.
-type AddAttributeIntentChargeStub string
-
-const (
-	AddAttributeIntentChargeStubNone     AddAttributeIntentChargeStub = "none"
-	AddAttributeIntentChargeStubProrated AddAttributeIntentChargeStub = "prorated"
-	AddAttributeIntentChargeStubFull     AddAttributeIntentChargeStub = "full"
-)
-
-func NewAddAttributeIntentChargeStubFromString(s string) (AddAttributeIntentChargeStub, error) {
-	switch s {
-	case "none":
-		return AddAttributeIntentChargeStubNone, nil
-	case "prorated":
-		return AddAttributeIntentChargeStubProrated, nil
-	case "full":
-		return AddAttributeIntentChargeStubFull, nil
-	}
-	var t AddAttributeIntentChargeStub
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AddAttributeIntentChargeStub) Ptr() *AddAttributeIntentChargeStub {
-	return &a
-}
-
-// How much of the credit benefit to grant for the current period. Only full is accepted today.
-type AddAttributeIntentCreditGrant string
-
-const (
-	AddAttributeIntentCreditGrantFull AddAttributeIntentCreditGrant = "full"
-)
-
-func NewAddAttributeIntentCreditGrantFromString(s string) (AddAttributeIntentCreditGrant, error) {
-	switch s {
-	case "full":
-		return AddAttributeIntentCreditGrantFull, nil
-	}
-	var t AddAttributeIntentCreditGrant
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AddAttributeIntentCreditGrant) Ptr() *AddAttributeIntentCreditGrant {
-	return &a
-}
-
-// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-type AddAttributeIntentTreatment string
-
-const (
-	AddAttributeIntentTreatmentNone                 AddAttributeIntentTreatment = "none"
-	AddAttributeIntentTreatmentProrate              AddAttributeIntentTreatment = "prorate"
-	AddAttributeIntentTreatmentSignalsFromAmendment AddAttributeIntentTreatment = "signalsFromAmendment"
-	AddAttributeIntentTreatmentAllSignalsInPeriod   AddAttributeIntentTreatment = "allSignalsInPeriod"
-)
-
-func NewAddAttributeIntentTreatmentFromString(s string) (AddAttributeIntentTreatment, error) {
-	switch s {
-	case "none":
-		return AddAttributeIntentTreatmentNone, nil
-	case "prorate":
-		return AddAttributeIntentTreatmentProrate, nil
-	case "signalsFromAmendment":
-		return AddAttributeIntentTreatmentSignalsFromAmendment, nil
-	case "allSignalsInPeriod":
-		return AddAttributeIntentTreatmentAllSignalsInPeriod, nil
-	}
-	var t AddAttributeIntentTreatment
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AddAttributeIntentTreatment) Ptr() *AddAttributeIntentTreatment {
-	return &a
-}
-
-// Add a catalog attribute to the order. This is the supported add path.
-type AddFromCatalogIntent struct {
-	// Catalog product attribute id. Pricing and credit benefits are snapshotted from the catalog.
-	ProductAttributeID string `json:"productAttributeId" url:"productAttributeId"`
-	// Override quantity. Only for quantity-based charges.
-	Quantity *int `json:"quantity,omitempty" url:"quantity,omitempty"`
-	// Override unit price. Only for per-unit pricing. Amount in cents (minor currency units).
-	UnitPriceMinor *int `json:"unitPriceMinor,omitempty" url:"unitPriceMinor,omitempty"`
-	// How to charge the partial first period when adding an attribute mid-cycle.
-	ChargeStub *AddFromCatalogIntentChargeStub `json:"chargeStub,omitempty" url:"chargeStub,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (a *AddFromCatalogIntent) GetProductAttributeID() string {
-	if a == nil {
-		return ""
-	}
-	return a.ProductAttributeID
-}
-
-func (a *AddFromCatalogIntent) GetQuantity() *int {
-	if a == nil {
-		return nil
-	}
-	return a.Quantity
-}
-
-func (a *AddFromCatalogIntent) GetUnitPriceMinor() *int {
-	if a == nil {
-		return nil
-	}
-	return a.UnitPriceMinor
-}
-
-func (a *AddFromCatalogIntent) GetChargeStub() *AddFromCatalogIntentChargeStub {
-	if a == nil {
-		return nil
-	}
-	return a.ChargeStub
-}
-
-func (a *AddFromCatalogIntent) GetExtraProperties() map[string]interface{} {
-	return a.extraProperties
-}
-
-func (a *AddFromCatalogIntent) UnmarshalJSON(data []byte) error {
-	type unmarshaler AddFromCatalogIntent
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*a = AddFromCatalogIntent(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.extraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AddFromCatalogIntent) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-// How to charge the partial first period when adding an attribute mid-cycle.
-type AddFromCatalogIntentChargeStub string
-
-const (
-	AddFromCatalogIntentChargeStubNone     AddFromCatalogIntentChargeStub = "none"
-	AddFromCatalogIntentChargeStubProrated AddFromCatalogIntentChargeStub = "prorated"
-	AddFromCatalogIntentChargeStubFull     AddFromCatalogIntentChargeStub = "full"
-)
-
-func NewAddFromCatalogIntentChargeStubFromString(s string) (AddFromCatalogIntentChargeStub, error) {
-	switch s {
-	case "none":
-		return AddFromCatalogIntentChargeStubNone, nil
-	case "prorated":
-		return AddFromCatalogIntentChargeStubProrated, nil
-	case "full":
-		return AddFromCatalogIntentChargeStubFull, nil
-	}
-	var t AddFromCatalogIntentChargeStub
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AddFromCatalogIntentChargeStub) Ptr() *AddFromCatalogIntentChargeStub {
-	return &a
-}
-
-// Axes for adding an attribute mid-cycle.
-type AmendmentAddAttributeOptions struct {
-	Axes []*AmendmentAddAxisOptions `json:"axes" url:"axes"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentAddAttributeOptions) GetAxes() []*AmendmentAddAxisOptions {
-	if a == nil {
-		return nil
-	}
-	return a.Axes
-}
-
-func (a *AmendmentAddAttributeOptions) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentAddAttributeOptions) UnmarshalJSON(data []byte) error {
-	type embed AmendmentAddAttributeOptions
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentAddAttributeOptions(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentAddAttributeOptions) MarshalJSON() ([]byte, error) {
-	type embed AmendmentAddAttributeOptions
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentAddAttributeOptions) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type AmendmentAddAxisOptions struct {
-	Axis        string
-	ChargeStub  *ChargeStubAddAxisOptions
-	CreditGrant *CreditGrantAddAxisOptions
-}
-
-func (a *AmendmentAddAxisOptions) GetAxis() string {
-	if a == nil {
-		return ""
-	}
-	return a.Axis
-}
-
-func (a *AmendmentAddAxisOptions) GetChargeStub() *ChargeStubAddAxisOptions {
-	if a == nil {
-		return nil
-	}
-	return a.ChargeStub
-}
-
-func (a *AmendmentAddAxisOptions) GetCreditGrant() *CreditGrantAddAxisOptions {
-	if a == nil {
-		return nil
-	}
-	return a.CreditGrant
-}
-
-func (a *AmendmentAddAxisOptions) UnmarshalJSON(data []byte) error {
-	var unmarshaler struct {
-		Axis string `json:"axis"`
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	a.Axis = unmarshaler.Axis
-	if unmarshaler.Axis == "" {
-		return fmt.Errorf("%T did not include discriminant axis", a)
-	}
-	switch unmarshaler.Axis {
-	case "chargeStub":
-		value := new(ChargeStubAddAxisOptions)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		a.ChargeStub = value
-	case "creditGrant":
-		value := new(CreditGrantAddAxisOptions)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		a.CreditGrant = value
-	}
-	return nil
-}
-
-func (a AmendmentAddAxisOptions) MarshalJSON() ([]byte, error) {
-	if err := a.validate(); err != nil {
-		return nil, err
-	}
-	if a.ChargeStub != nil {
-		return internal.MarshalJSONWithExtraProperty(a.ChargeStub, "axis", "chargeStub")
-	}
-	if a.CreditGrant != nil {
-		return internal.MarshalJSONWithExtraProperty(a.CreditGrant, "axis", "creditGrant")
-	}
-	return nil, fmt.Errorf("type %T does not define a non-empty union type", a)
-}
-
-type AmendmentAddAxisOptionsVisitor interface {
-	VisitChargeStub(*ChargeStubAddAxisOptions) error
-	VisitCreditGrant(*CreditGrantAddAxisOptions) error
-}
-
-func (a *AmendmentAddAxisOptions) Accept(visitor AmendmentAddAxisOptionsVisitor) error {
-	if a.ChargeStub != nil {
-		return visitor.VisitChargeStub(a.ChargeStub)
-	}
-	if a.CreditGrant != nil {
-		return visitor.VisitCreditGrant(a.CreditGrant)
-	}
-	return fmt.Errorf("type %T does not define a non-empty union type", a)
-}
-
-func (a *AmendmentAddAxisOptions) validate() error {
-	if a == nil {
-		return fmt.Errorf("type %T is nil", a)
-	}
-	var fields []string
-	if a.ChargeStub != nil {
-		fields = append(fields, "chargeStub")
-	}
-	if a.CreditGrant != nil {
-		fields = append(fields, "creditGrant")
-	}
-	if len(fields) == 0 {
-		if a.Axis != "" {
-			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", a, a.Axis)
-		}
-		return fmt.Errorf("type %T is empty", a)
-	}
-	if len(fields) > 1 {
-		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", a, fields)
-	}
-	if a.Axis != "" {
-		field := fields[0]
-		if a.Axis != field {
-			return fmt.Errorf(
-				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
-				a,
-				a.Axis,
-				a,
-			)
-		}
-	}
-	return nil
-}
-
-type AmendmentAttributeOptions struct {
-	// Attribute UUID. Pass this on quantity, pricing, and end intents.
-	OrderLineAttributeID string                   `json:"orderLineAttributeId" url:"orderLineAttributeId"`
-	State                *AmendmentAttributeState `json:"state" url:"state"`
-	// True when this attribute bills from usage signals.
-	MeteredUsage bool `json:"meteredUsage" url:"meteredUsage"`
-	// Intents available on this attribute, with the axis choices each supports.
-	Intents []*AmendmentIntentOptions `json:"intents" url:"intents"`
-	// Set when this attribute cannot be amended, for example seat-based charges.
-	LockedReason *string `json:"lockedReason,omitempty" url:"lockedReason,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentAttributeOptions) GetOrderLineAttributeID() string {
-	if a == nil {
-		return ""
-	}
-	return a.OrderLineAttributeID
-}
-
-func (a *AmendmentAttributeOptions) GetState() *AmendmentAttributeState {
-	if a == nil {
-		return nil
-	}
-	return a.State
-}
-
-func (a *AmendmentAttributeOptions) GetMeteredUsage() bool {
+func (a *Amendment) GetLivemode() bool {
 	if a == nil {
 		return false
 	}
-	return a.MeteredUsage
+	return a.Livemode
 }
 
-func (a *AmendmentAttributeOptions) GetIntents() []*AmendmentIntentOptions {
+func (a *Amendment) GetMetadata() map[string]string {
 	if a == nil {
 		return nil
 	}
-	return a.Intents
+	return a.Metadata
 }
 
-func (a *AmendmentAttributeOptions) GetLockedReason() *string {
-	if a == nil {
-		return nil
-	}
-	return a.LockedReason
-}
-
-func (a *AmendmentAttributeOptions) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentAttributeOptions) UnmarshalJSON(data []byte) error {
-	type embed AmendmentAttributeOptions
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentAttributeOptions(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentAttributeOptions) MarshalJSON() ([]byte, error) {
-	type embed AmendmentAttributeOptions
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentAttributeOptions) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type AmendmentAttributeState struct {
-	// Billed quantity. Signal-driven usage reports 0.
-	Quantity float64 `json:"quantity" url:"quantity"`
-	// Unit price in cents. Absent when no single per-unit rate exists (tiered models).
-	UnitPriceMinor *float64 `json:"unitPriceMinor,omitempty" url:"unitPriceMinor,omitempty"`
-	// Total in cents of this attribute's currency.
-	TotalAmountMinor *float64 `json:"totalAmountMinor,omitempty" url:"totalAmountMinor,omitempty"`
-	// Credits burned per signal unit for credit-billed usage.
-	CreditCost *float64 `json:"creditCost,omitempty" url:"creditCost,omitempty"`
-	// Summable credits this pricing grants. Absent when nothing summable exists.
-	CreditBenefitAmount *float64 `json:"creditBenefitAmount,omitempty" url:"creditBenefitAmount,omitempty"`
-	// True when the pricing grants unlimited credits, which no amount can express.
-	HasInfiniteCreditBenefits *bool `json:"hasInfiniteCreditBenefits,omitempty" url:"hasInfiniteCreditBenefits,omitempty"`
-	// Currency of the money fields. Attributes carry their own currency; do not assume the order's.
-	Currency   *string              `json:"currency,omitempty" url:"currency,omitempty"`
-	ChargeType *AmendmentChargeType `json:"chargeType,omitempty" url:"chargeType,omitempty"`
-	// True for arrears-metered usage, where quantity is signal-driven.
-	MeteredUsage *bool `json:"meteredUsage,omitempty" url:"meteredUsage,omitempty"`
-	// Product UUID.
-	ProductID *string `json:"productId,omitempty" url:"productId,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentAttributeState) GetQuantity() float64 {
-	if a == nil {
-		return 0
-	}
-	return a.Quantity
-}
-
-func (a *AmendmentAttributeState) GetUnitPriceMinor() *float64 {
-	if a == nil {
-		return nil
-	}
-	return a.UnitPriceMinor
-}
-
-func (a *AmendmentAttributeState) GetTotalAmountMinor() *float64 {
-	if a == nil {
-		return nil
-	}
-	return a.TotalAmountMinor
-}
-
-func (a *AmendmentAttributeState) GetCreditCost() *float64 {
-	if a == nil {
-		return nil
-	}
-	return a.CreditCost
-}
-
-func (a *AmendmentAttributeState) GetCreditBenefitAmount() *float64 {
-	if a == nil {
-		return nil
-	}
-	return a.CreditBenefitAmount
-}
-
-func (a *AmendmentAttributeState) GetHasInfiniteCreditBenefits() *bool {
-	if a == nil {
-		return nil
-	}
-	return a.HasInfiniteCreditBenefits
-}
-
-func (a *AmendmentAttributeState) GetCurrency() *string {
-	if a == nil {
-		return nil
-	}
-	return a.Currency
-}
-
-func (a *AmendmentAttributeState) GetChargeType() *AmendmentChargeType {
-	if a == nil {
-		return nil
-	}
-	return a.ChargeType
-}
-
-func (a *AmendmentAttributeState) GetMeteredUsage() *bool {
-	if a == nil {
-		return nil
-	}
-	return a.MeteredUsage
-}
-
-func (a *AmendmentAttributeState) GetProductID() *string {
-	if a == nil {
-		return nil
-	}
-	return a.ProductID
-}
-
-func (a *AmendmentAttributeState) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentAttributeState) UnmarshalJSON(data []byte) error {
-	type embed AmendmentAttributeState
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentAttributeState(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentAttributeState) MarshalJSON() ([]byte, error) {
-	type embed AmendmentAttributeState
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentAttributeState) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-// Resolved choice for the sibling axis.
-type AmendmentAxisChoiceValue string
-
-const (
-	AmendmentAxisChoiceValueNone                 AmendmentAxisChoiceValue = "none"
-	AmendmentAxisChoiceValueProrate              AmendmentAxisChoiceValue = "prorate"
-	AmendmentAxisChoiceValueSignalsFromAmendment AmendmentAxisChoiceValue = "signalsFromAmendment"
-	AmendmentAxisChoiceValueAllSignalsInPeriod   AmendmentAxisChoiceValue = "allSignalsInPeriod"
-	AmendmentAxisChoiceValueProrated             AmendmentAxisChoiceValue = "prorated"
-	AmendmentAxisChoiceValueFull                 AmendmentAxisChoiceValue = "full"
-)
-
-func NewAmendmentAxisChoiceValueFromString(s string) (AmendmentAxisChoiceValue, error) {
-	switch s {
-	case "none":
-		return AmendmentAxisChoiceValueNone, nil
-	case "prorate":
-		return AmendmentAxisChoiceValueProrate, nil
-	case "signalsFromAmendment":
-		return AmendmentAxisChoiceValueSignalsFromAmendment, nil
-	case "allSignalsInPeriod":
-		return AmendmentAxisChoiceValueAllSignalsInPeriod, nil
-	case "prorated":
-		return AmendmentAxisChoiceValueProrated, nil
-	case "full":
-		return AmendmentAxisChoiceValueFull, nil
-	}
-	var t AmendmentAxisChoiceValue
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentAxisChoiceValue) Ptr() *AmendmentAxisChoiceValue {
-	return &a
-}
-
-// Which treatment this axis is.
-type AmendmentAxisID string
-
-const (
-	AmendmentAxisIDMoney            AmendmentAxisID = "money"
-	AmendmentAxisIDUsageAttribution AmendmentAxisID = "usageAttribution"
-	AmendmentAxisIDChargeStub       AmendmentAxisID = "chargeStub"
-	AmendmentAxisIDCreditGrant      AmendmentAxisID = "creditGrant"
-)
-
-func NewAmendmentAxisIDFromString(s string) (AmendmentAxisID, error) {
-	switch s {
-	case "money":
-		return AmendmentAxisIDMoney, nil
-	case "usageAttribution":
-		return AmendmentAxisIDUsageAttribution, nil
-	case "chargeStub":
-		return AmendmentAxisIDChargeStub, nil
-	case "creditGrant":
-		return AmendmentAxisIDCreditGrant, nil
-	}
-	var t AmendmentAxisID
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentAxisID) Ptr() *AmendmentAxisID {
-	return &a
-}
-
-type AmendmentAxisOptions struct {
-	Axis             string
-	Money            *MoneyAxisOptions
-	UsageAttribution *UsageAttributionAxisOptions
-	ChargeStub       *ChargeStubAxisOptions
-	CreditGrant      *CreditGrantAxisOptions
-}
-
-func (a *AmendmentAxisOptions) GetAxis() string {
+func (a *Amendment) GetOrder() string {
 	if a == nil {
 		return ""
 	}
-	return a.Axis
+	return a.Order
 }
 
-func (a *AmendmentAxisOptions) GetMoney() *MoneyAxisOptions {
+func (a *Amendment) GetSource() *AmendmentSource {
 	if a == nil {
 		return nil
-	}
-	return a.Money
-}
-
-func (a *AmendmentAxisOptions) GetUsageAttribution() *UsageAttributionAxisOptions {
-	if a == nil {
-		return nil
-	}
-	return a.UsageAttribution
-}
-
-func (a *AmendmentAxisOptions) GetChargeStub() *ChargeStubAxisOptions {
-	if a == nil {
-		return nil
-	}
-	return a.ChargeStub
-}
-
-func (a *AmendmentAxisOptions) GetCreditGrant() *CreditGrantAxisOptions {
-	if a == nil {
-		return nil
-	}
-	return a.CreditGrant
-}
-
-func (a *AmendmentAxisOptions) UnmarshalJSON(data []byte) error {
-	var unmarshaler struct {
-		Axis string `json:"axis"`
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	a.Axis = unmarshaler.Axis
-	if unmarshaler.Axis == "" {
-		return fmt.Errorf("%T did not include discriminant axis", a)
-	}
-	switch unmarshaler.Axis {
-	case "money":
-		value := new(MoneyAxisOptions)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		a.Money = value
-	case "usageAttribution":
-		value := new(UsageAttributionAxisOptions)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		a.UsageAttribution = value
-	case "chargeStub":
-		value := new(ChargeStubAxisOptions)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		a.ChargeStub = value
-	case "creditGrant":
-		value := new(CreditGrantAxisOptions)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		a.CreditGrant = value
-	}
-	return nil
-}
-
-func (a AmendmentAxisOptions) MarshalJSON() ([]byte, error) {
-	if err := a.validate(); err != nil {
-		return nil, err
-	}
-	if a.Money != nil {
-		return internal.MarshalJSONWithExtraProperty(a.Money, "axis", "money")
-	}
-	if a.UsageAttribution != nil {
-		return internal.MarshalJSONWithExtraProperty(a.UsageAttribution, "axis", "usageAttribution")
-	}
-	if a.ChargeStub != nil {
-		return internal.MarshalJSONWithExtraProperty(a.ChargeStub, "axis", "chargeStub")
-	}
-	if a.CreditGrant != nil {
-		return internal.MarshalJSONWithExtraProperty(a.CreditGrant, "axis", "creditGrant")
-	}
-	return nil, fmt.Errorf("type %T does not define a non-empty union type", a)
-}
-
-type AmendmentAxisOptionsVisitor interface {
-	VisitMoney(*MoneyAxisOptions) error
-	VisitUsageAttribution(*UsageAttributionAxisOptions) error
-	VisitChargeStub(*ChargeStubAxisOptions) error
-	VisitCreditGrant(*CreditGrantAxisOptions) error
-}
-
-func (a *AmendmentAxisOptions) Accept(visitor AmendmentAxisOptionsVisitor) error {
-	if a.Money != nil {
-		return visitor.VisitMoney(a.Money)
-	}
-	if a.UsageAttribution != nil {
-		return visitor.VisitUsageAttribution(a.UsageAttribution)
-	}
-	if a.ChargeStub != nil {
-		return visitor.VisitChargeStub(a.ChargeStub)
-	}
-	if a.CreditGrant != nil {
-		return visitor.VisitCreditGrant(a.CreditGrant)
-	}
-	return fmt.Errorf("type %T does not define a non-empty union type", a)
-}
-
-func (a *AmendmentAxisOptions) validate() error {
-	if a == nil {
-		return fmt.Errorf("type %T is nil", a)
-	}
-	var fields []string
-	if a.Money != nil {
-		fields = append(fields, "money")
-	}
-	if a.UsageAttribution != nil {
-		fields = append(fields, "usageAttribution")
-	}
-	if a.ChargeStub != nil {
-		fields = append(fields, "chargeStub")
-	}
-	if a.CreditGrant != nil {
-		fields = append(fields, "creditGrant")
-	}
-	if len(fields) == 0 {
-		if a.Axis != "" {
-			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", a, a.Axis)
-		}
-		return fmt.Errorf("type %T is empty", a)
-	}
-	if len(fields) > 1 {
-		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", a, fields)
-	}
-	if a.Axis != "" {
-		field := fields[0]
-		if a.Axis != field {
-			return fmt.Errorf(
-				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
-				a,
-				a.Axis,
-				a,
-			)
-		}
-	}
-	return nil
-}
-
-// Whether this choice always has an effect, or only when the amendment falls mid-period.
-type AmendmentAxisRelevance string
-
-const (
-	AmendmentAxisRelevanceAlways   AmendmentAxisRelevance = "always"
-	AmendmentAxisRelevanceMidCycle AmendmentAxisRelevance = "midCycle"
-)
-
-func NewAmendmentAxisRelevanceFromString(s string) (AmendmentAxisRelevance, error) {
-	switch s {
-	case "always":
-		return AmendmentAxisRelevanceAlways, nil
-	case "midCycle":
-		return AmendmentAxisRelevanceMidCycle, nil
-	}
-	var t AmendmentAxisRelevance
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentAxisRelevance) Ptr() *AmendmentAxisRelevance {
-	return &a
-}
-
-// When the charge is billed. Wire values are PascalCase.
-type AmendmentBillingType string
-
-const (
-	AmendmentBillingTypeAdvance AmendmentBillingType = "Advance"
-	AmendmentBillingTypeArrears AmendmentBillingType = "Arrears"
-)
-
-func NewAmendmentBillingTypeFromString(s string) (AmendmentBillingType, error) {
-	switch s {
-	case "Advance":
-		return AmendmentBillingTypeAdvance, nil
-	case "Arrears":
-		return AmendmentBillingTypeArrears, nil
-	}
-	var t AmendmentBillingType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentBillingType) Ptr() *AmendmentBillingType {
-	return &a
-}
-
-// Charge type.
-type AmendmentChargeType string
-
-const (
-	AmendmentChargeTypeUsage     AmendmentChargeType = "usage"
-	AmendmentChargeTypeRecurring AmendmentChargeType = "recurring"
-	AmendmentChargeTypeOneTime   AmendmentChargeType = "oneTime"
-	AmendmentChargeTypeSeatBased AmendmentChargeType = "seatBased"
-)
-
-func NewAmendmentChargeTypeFromString(s string) (AmendmentChargeType, error) {
-	switch s {
-	case "usage":
-		return AmendmentChargeTypeUsage, nil
-	case "recurring":
-		return AmendmentChargeTypeRecurring, nil
-	case "oneTime":
-		return AmendmentChargeTypeOneTime, nil
-	case "seatBased":
-		return AmendmentChargeTypeSeatBased, nil
-	}
-	var t AmendmentChargeType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentChargeType) Ptr() *AmendmentChargeType {
-	return &a
-}
-
-// Whether this ends a superseded grant or grants credits on the added attribute.
-type AmendmentCreditEffectKind string
-
-const (
-	AmendmentCreditEffectKindEndEntitlement    AmendmentCreditEffectKind = "endEntitlement"
-	AmendmentCreditEffectKindGrantOnActivation AmendmentCreditEffectKind = "grantOnActivation"
-)
-
-func NewAmendmentCreditEffectKindFromString(s string) (AmendmentCreditEffectKind, error) {
-	switch s {
-	case "endEntitlement":
-		return AmendmentCreditEffectKindEndEntitlement, nil
-	case "grantOnActivation":
-		return AmendmentCreditEffectKindGrantOnActivation, nil
-	}
-	var t AmendmentCreditEffectKind
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentCreditEffectKind) Ptr() *AmendmentCreditEffectKind {
-	return &a
-}
-
-// What change this entry describes.
-type AmendmentIntentKind string
-
-const (
-	AmendmentIntentKindUpdateQuantity  AmendmentIntentKind = "updateQuantity"
-	AmendmentIntentKindUpdatePricing   AmendmentIntentKind = "updatePricing"
-	AmendmentIntentKindEndAttribute    AmendmentIntentKind = "endAttribute"
-	AmendmentIntentKindAddAttribute    AmendmentIntentKind = "addAttribute"
-	AmendmentIntentKindUpdateLineTerm  AmendmentIntentKind = "updateLineTerm"
-	AmendmentIntentKindUpdateOrderTerm AmendmentIntentKind = "updateOrderTerm"
-)
-
-func NewAmendmentIntentKindFromString(s string) (AmendmentIntentKind, error) {
-	switch s {
-	case "updateQuantity":
-		return AmendmentIntentKindUpdateQuantity, nil
-	case "updatePricing":
-		return AmendmentIntentKindUpdatePricing, nil
-	case "endAttribute":
-		return AmendmentIntentKindEndAttribute, nil
-	case "addAttribute":
-		return AmendmentIntentKindAddAttribute, nil
-	case "updateLineTerm":
-		return AmendmentIntentKindUpdateLineTerm, nil
-	case "updateOrderTerm":
-		return AmendmentIntentKindUpdateOrderTerm, nil
-	}
-	var t AmendmentIntentKind
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentIntentKind) Ptr() *AmendmentIntentKind {
-	return &a
-}
-
-type AmendmentIntentOptions struct {
-	Kind AmendmentIntentKind     `json:"kind" url:"kind"`
-	Axes []*AmendmentAxisOptions `json:"axes" url:"axes"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentIntentOptions) GetKind() AmendmentIntentKind {
-	if a == nil {
-		return ""
-	}
-	return a.Kind
-}
-
-func (a *AmendmentIntentOptions) GetAxes() []*AmendmentAxisOptions {
-	if a == nil {
-		return nil
-	}
-	return a.Axes
-}
-
-func (a *AmendmentIntentOptions) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentIntentOptions) UnmarshalJSON(data []byte) error {
-	type embed AmendmentIntentOptions
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentIntentOptions(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentIntentOptions) MarshalJSON() ([]byte, error) {
-	type embed AmendmentIntentOptions
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentIntentOptions) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type AmendmentLineOptions struct {
-	// Line UUID. Pass this on `updateLineTerm`.
-	OrderLineID string                       `json:"orderLineId" url:"orderLineId"`
-	Attributes  []*AmendmentAttributeOptions `json:"attributes" url:"attributes"`
-	// Line-level intents, such as `updateLineTerm`.
-	Intents []*AmendmentIntentOptions `json:"intents,omitempty" url:"intents,omitempty"`
-	// Set when this line cannot be amended.
-	LockedReason *string `json:"lockedReason,omitempty" url:"lockedReason,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentLineOptions) GetOrderLineID() string {
-	if a == nil {
-		return ""
-	}
-	return a.OrderLineID
-}
-
-func (a *AmendmentLineOptions) GetAttributes() []*AmendmentAttributeOptions {
-	if a == nil {
-		return nil
-	}
-	return a.Attributes
-}
-
-func (a *AmendmentLineOptions) GetIntents() []*AmendmentIntentOptions {
-	if a == nil {
-		return nil
-	}
-	return a.Intents
-}
-
-func (a *AmendmentLineOptions) GetLockedReason() *string {
-	if a == nil {
-		return nil
-	}
-	return a.LockedReason
-}
-
-func (a *AmendmentLineOptions) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentLineOptions) UnmarshalJSON(data []byte) error {
-	type embed AmendmentLineOptions
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentLineOptions(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentLineOptions) MarshalJSON() ([]byte, error) {
-	type embed AmendmentLineOptions
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentLineOptions) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-// Whether this amount is invoiced now or at the next billing run.
-type AmendmentMoneyBilling string
-
-const (
-	AmendmentMoneyBillingInline  AmendmentMoneyBilling = "inline"
-	AmendmentMoneyBillingNextRun AmendmentMoneyBilling = "nextRun"
-)
-
-func NewAmendmentMoneyBillingFromString(s string) (AmendmentMoneyBilling, error) {
-	switch s {
-	case "inline":
-		return AmendmentMoneyBillingInline, nil
-	case "nextRun":
-		return AmendmentMoneyBillingNextRun, nil
-	}
-	var t AmendmentMoneyBilling
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentMoneyBilling) Ptr() *AmendmentMoneyBilling {
-	return &a
-}
-
-type AmendmentOptions struct {
-	// Display id of the order.
-	OrderID string `json:"orderId" url:"orderId"`
-	// Pass this unchanged into preview and execute.
-	OrderVersion float64 `json:"orderVersion" url:"orderVersion"`
-	// Order currency (ISO 4217).
-	Currency string `json:"currency" url:"currency"`
-	// When an amendment submitted now takes effect.
-	EffectiveDate string `json:"effectiveDate" url:"effectiveDate"`
-	// False when the order cannot be amended right now.
-	Amendable bool `json:"amendable" url:"amendable"`
-	// Machine-readable reason when `amendable` is false.
-	NotAmendableCode *string `json:"notAmendableCode,omitempty" url:"notAmendableCode,omitempty"`
-	// Human-readable reason when `amendable` is false.
-	NotAmendableReason *string                       `json:"notAmendableReason,omitempty" url:"notAmendableReason,omitempty"`
-	Lines              []*AmendmentLineOptions       `json:"lines" url:"lines"`
-	AddAttribute       *AmendmentAddAttributeOptions `json:"addAttribute" url:"addAttribute"`
-	// True when an attribute added now would have a partial period before the next order anchor. When false, every `chargeStub` choice degenerates to the plain full-cycle add.
-	StubPeriodExists *bool                   `json:"stubPeriodExists,omitempty" url:"stubPeriodExists,omitempty"`
-	OrderTerm        *AmendmentIntentOptions `json:"orderTerm,omitempty" url:"orderTerm,omitempty"`
-	// Last day of the current billing period. Natural cancel-renewal target.
-	CurrentPeriodEnd *string `json:"currentPeriodEnd,omitempty" url:"currentPeriodEnd,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentOptions) GetOrderID() string {
-	if a == nil {
-		return ""
-	}
-	return a.OrderID
-}
-
-func (a *AmendmentOptions) GetOrderVersion() float64 {
-	if a == nil {
-		return 0
-	}
-	return a.OrderVersion
-}
-
-func (a *AmendmentOptions) GetCurrency() string {
-	if a == nil {
-		return ""
-	}
-	return a.Currency
-}
-
-func (a *AmendmentOptions) GetEffectiveDate() string {
-	if a == nil {
-		return ""
-	}
-	return a.EffectiveDate
-}
-
-func (a *AmendmentOptions) GetAmendable() bool {
-	if a == nil {
-		return false
-	}
-	return a.Amendable
-}
-
-func (a *AmendmentOptions) GetNotAmendableCode() *string {
-	if a == nil {
-		return nil
-	}
-	return a.NotAmendableCode
-}
-
-func (a *AmendmentOptions) GetNotAmendableReason() *string {
-	if a == nil {
-		return nil
-	}
-	return a.NotAmendableReason
-}
-
-func (a *AmendmentOptions) GetLines() []*AmendmentLineOptions {
-	if a == nil {
-		return nil
-	}
-	return a.Lines
-}
-
-func (a *AmendmentOptions) GetAddAttribute() *AmendmentAddAttributeOptions {
-	if a == nil {
-		return nil
-	}
-	return a.AddAttribute
-}
-
-func (a *AmendmentOptions) GetStubPeriodExists() *bool {
-	if a == nil {
-		return nil
-	}
-	return a.StubPeriodExists
-}
-
-func (a *AmendmentOptions) GetOrderTerm() *AmendmentIntentOptions {
-	if a == nil {
-		return nil
-	}
-	return a.OrderTerm
-}
-
-func (a *AmendmentOptions) GetCurrentPeriodEnd() *string {
-	if a == nil {
-		return nil
-	}
-	return a.CurrentPeriodEnd
-}
-
-func (a *AmendmentOptions) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentOptions) UnmarshalJSON(data []byte) error {
-	type embed AmendmentOptions
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentOptions(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentOptions) MarshalJSON() ([]byte, error) {
-	type embed AmendmentOptions
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentOptions) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type AmendmentPlan struct {
-	// Version of the plan format. Currently 1.
-	PlanVersion  float64 `json:"planVersion" url:"planVersion"`
-	OrderID      string  `json:"orderId" url:"orderId"`
-	OrderVersion float64 `json:"orderVersion" url:"orderVersion"`
-	// When the amendment takes effect.
-	EffectiveDate string             `json:"effectiveDate" url:"effectiveDate"`
-	Operations    *PlannedOperations `json:"operations" url:"operations"`
-	// Mid-cycle money the amendment moves.
-	MoneyEffects []*AmendmentPlanMoneyEffect `json:"moneyEffects,omitempty" url:"moneyEffects,omitempty"`
-	// Credit entitlement changes the amendment causes.
-	CreditEffects []*AmendmentPlanCreditEffect `json:"creditEffects,omitempty" url:"creditEffects,omitempty"`
-	// How un-invoiced usage is handled for repriced metered attributes.
-	UsageEffects []*AmendmentPlanUsageEffect `json:"usageEffects,omitempty" url:"usageEffects,omitempty"`
-	// The resolved choice for every treatment axis, with its source.
-	TreatmentsResolved []*AmendmentPlanTreatmentResolution `json:"treatmentsResolved,omitempty" url:"treatmentsResolved,omitempty"`
-	// Before and after billed configuration. Not included in `planHash`.
-	StateDiff []*AmendmentPlanAttributeDiff `json:"stateDiff,omitempty" url:"stateDiff,omitempty"`
-	// Pass this to execute for two-phase drift protection.
-	PlanHash string `json:"planHash" url:"planHash"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentPlan) GetPlanVersion() float64 {
-	if a == nil {
-		return 0
-	}
-	return a.PlanVersion
-}
-
-func (a *AmendmentPlan) GetOrderID() string {
-	if a == nil {
-		return ""
-	}
-	return a.OrderID
-}
-
-func (a *AmendmentPlan) GetOrderVersion() float64 {
-	if a == nil {
-		return 0
-	}
-	return a.OrderVersion
-}
-
-func (a *AmendmentPlan) GetEffectiveDate() string {
-	if a == nil {
-		return ""
-	}
-	return a.EffectiveDate
-}
-
-func (a *AmendmentPlan) GetOperations() *PlannedOperations {
-	if a == nil {
-		return nil
-	}
-	return a.Operations
-}
-
-func (a *AmendmentPlan) GetMoneyEffects() []*AmendmentPlanMoneyEffect {
-	if a == nil {
-		return nil
-	}
-	return a.MoneyEffects
-}
-
-func (a *AmendmentPlan) GetCreditEffects() []*AmendmentPlanCreditEffect {
-	if a == nil {
-		return nil
-	}
-	return a.CreditEffects
-}
-
-func (a *AmendmentPlan) GetUsageEffects() []*AmendmentPlanUsageEffect {
-	if a == nil {
-		return nil
-	}
-	return a.UsageEffects
-}
-
-func (a *AmendmentPlan) GetTreatmentsResolved() []*AmendmentPlanTreatmentResolution {
-	if a == nil {
-		return nil
-	}
-	return a.TreatmentsResolved
-}
-
-func (a *AmendmentPlan) GetStateDiff() []*AmendmentPlanAttributeDiff {
-	if a == nil {
-		return nil
-	}
-	return a.StateDiff
-}
-
-func (a *AmendmentPlan) GetPlanHash() string {
-	if a == nil {
-		return ""
-	}
-	return a.PlanHash
-}
-
-func (a *AmendmentPlan) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentPlan) UnmarshalJSON(data []byte) error {
-	type embed AmendmentPlan
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentPlan(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentPlan) MarshalJSON() ([]byte, error) {
-	type embed AmendmentPlan
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentPlan) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-type AmendmentPlanAttributeDiff struct {
-	// Index of the request intent that produced this entry.
-	IntentIndex          int                 `json:"intentIndex" url:"intentIndex"`
-	Change               AmendmentPlanChange `json:"change" url:"change"`
-	OrderLineAttributeID *string             `json:"orderLineAttributeId,omitempty" url:"orderLineAttributeId,omitempty"`
-	OrderLineID          *string             `json:"orderLineId,omitempty" url:"orderLineId,omitempty"`
-	// Billed configuration before the change. JSON null for an added attribute.
-	Before *AmendmentAttributeState `json:"before,omitempty" url:"before,omitempty"`
-	// Billed configuration after the change. JSON null for an ended attribute.
-	After *AmendmentAttributeState `json:"after,omitempty" url:"after,omitempty"`
-	// When the new configuration starts governing charges.
-	GovernsFrom *string `json:"governsFrom,omitempty" url:"governsFrom,omitempty"`
-	// When the first affected invoice lands. Absent when invoice timing is engine-owned and unknown at plan time.
-	NextInvoiceAt *string `json:"nextInvoiceAt,omitempty" url:"nextInvoiceAt,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentPlanAttributeDiff) GetIntentIndex() int {
-	if a == nil {
-		return 0
-	}
-	return a.IntentIndex
-}
-
-func (a *AmendmentPlanAttributeDiff) GetChange() AmendmentPlanChange {
-	if a == nil {
-		return ""
-	}
-	return a.Change
-}
-
-func (a *AmendmentPlanAttributeDiff) GetOrderLineAttributeID() *string {
-	if a == nil {
-		return nil
-	}
-	return a.OrderLineAttributeID
-}
-
-func (a *AmendmentPlanAttributeDiff) GetOrderLineID() *string {
-	if a == nil {
-		return nil
-	}
-	return a.OrderLineID
-}
-
-func (a *AmendmentPlanAttributeDiff) GetBefore() *AmendmentAttributeState {
-	if a == nil {
-		return nil
-	}
-	return a.Before
-}
-
-func (a *AmendmentPlanAttributeDiff) GetAfter() *AmendmentAttributeState {
-	if a == nil {
-		return nil
-	}
-	return a.After
-}
-
-func (a *AmendmentPlanAttributeDiff) GetGovernsFrom() *string {
-	if a == nil {
-		return nil
-	}
-	return a.GovernsFrom
-}
-
-func (a *AmendmentPlanAttributeDiff) GetNextInvoiceAt() *string {
-	if a == nil {
-		return nil
-	}
-	return a.NextInvoiceAt
-}
-
-func (a *AmendmentPlanAttributeDiff) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentPlanAttributeDiff) UnmarshalJSON(data []byte) error {
-	type embed AmendmentPlanAttributeDiff
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentPlanAttributeDiff(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentPlanAttributeDiff) MarshalJSON() ([]byte, error) {
-	type embed AmendmentPlanAttributeDiff
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentPlanAttributeDiff) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-// What happened to the attribute. orderTermChanged is the order-level entry of an updateOrderTerm intent and carries no attribute id.
-type AmendmentPlanChange string
-
-const (
-	AmendmentPlanChangeAdded            AmendmentPlanChange = "added"
-	AmendmentPlanChangeEnded            AmendmentPlanChange = "ended"
-	AmendmentPlanChangeReplaced         AmendmentPlanChange = "replaced"
-	AmendmentPlanChangeLineTermChanged  AmendmentPlanChange = "lineTermChanged"
-	AmendmentPlanChangeOrderTermChanged AmendmentPlanChange = "orderTermChanged"
-)
-
-func NewAmendmentPlanChangeFromString(s string) (AmendmentPlanChange, error) {
-	switch s {
-	case "added":
-		return AmendmentPlanChangeAdded, nil
-	case "ended":
-		return AmendmentPlanChangeEnded, nil
-	case "replaced":
-		return AmendmentPlanChangeReplaced, nil
-	case "lineTermChanged":
-		return AmendmentPlanChangeLineTermChanged, nil
-	case "orderTermChanged":
-		return AmendmentPlanChangeOrderTermChanged, nil
-	}
-	var t AmendmentPlanChange
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentPlanChange) Ptr() *AmendmentPlanChange {
-	return &a
-}
-
-type AmendmentPlanCreditEffect struct {
-	// Index of the request intent that produced this entry.
-	IntentIndex          int                       `json:"intentIndex" url:"intentIndex"`
-	Kind                 AmendmentCreditEffectKind `json:"kind" url:"kind"`
-	OrderLineAttributeID *string                   `json:"orderLineAttributeId,omitempty" url:"orderLineAttributeId,omitempty"`
-	// When the effect applies.
-	At string `json:"at" url:"at"`
-	// Credits ended or granted. Absent for infinite benefits.
-	CreditAmount *float64 `json:"creditAmount,omitempty" url:"creditAmount,omitempty"`
-	// True when the affected benefit is unlimited.
-	HasInfiniteCredits *bool `json:"hasInfiniteCredits,omitempty" url:"hasInfiniteCredits,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentPlanCreditEffect) GetIntentIndex() int {
-	if a == nil {
-		return 0
-	}
-	return a.IntentIndex
-}
-
-func (a *AmendmentPlanCreditEffect) GetKind() AmendmentCreditEffectKind {
-	if a == nil {
-		return ""
-	}
-	return a.Kind
-}
-
-func (a *AmendmentPlanCreditEffect) GetOrderLineAttributeID() *string {
-	if a == nil {
-		return nil
-	}
-	return a.OrderLineAttributeID
-}
-
-func (a *AmendmentPlanCreditEffect) GetAt() string {
-	if a == nil {
-		return ""
-	}
-	return a.At
-}
-
-func (a *AmendmentPlanCreditEffect) GetCreditAmount() *float64 {
-	if a == nil {
-		return nil
-	}
-	return a.CreditAmount
-}
-
-func (a *AmendmentPlanCreditEffect) GetHasInfiniteCredits() *bool {
-	if a == nil {
-		return nil
-	}
-	return a.HasInfiniteCredits
-}
-
-func (a *AmendmentPlanCreditEffect) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentPlanCreditEffect) UnmarshalJSON(data []byte) error {
-	type embed AmendmentPlanCreditEffect
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentPlanCreditEffect(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentPlanCreditEffect) MarshalJSON() ([]byte, error) {
-	type embed AmendmentPlanCreditEffect
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentPlanCreditEffect) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-// STANDARD is a caller-intended add. PRORATION lines are amendment-computed settlement.
-type AmendmentPlanLineType string
-
-const (
-	AmendmentPlanLineTypeStandard        AmendmentPlanLineType = "STANDARD"
-	AmendmentPlanLineTypeProrationCredit AmendmentPlanLineType = "PRORATION_CREDIT"
-	AmendmentPlanLineTypeProrationCharge AmendmentPlanLineType = "PRORATION_CHARGE"
-	AmendmentPlanLineTypeCredit          AmendmentPlanLineType = "CREDIT"
-)
-
-func NewAmendmentPlanLineTypeFromString(s string) (AmendmentPlanLineType, error) {
-	switch s {
-	case "STANDARD":
-		return AmendmentPlanLineTypeStandard, nil
-	case "PRORATION_CREDIT":
-		return AmendmentPlanLineTypeProrationCredit, nil
-	case "PRORATION_CHARGE":
-		return AmendmentPlanLineTypeProrationCharge, nil
-	case "CREDIT":
-		return AmendmentPlanLineTypeCredit, nil
-	}
-	var t AmendmentPlanLineType
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentPlanLineType) Ptr() *AmendmentPlanLineType {
-	return &a
-}
-
-type AmendmentPlanMoneyEffect struct {
-	// Index of the request intent that produced this entry.
-	IntentIndex int `json:"intentIndex" url:"intentIndex"`
-	// Proration settles now. First-period charge is billed at the next run.
-	Kind                 AmendmentPlanMoneyEffectKind `json:"kind" url:"kind"`
-	OrderLineAttributeID *string                      `json:"orderLineAttributeId,omitempty" url:"orderLineAttributeId,omitempty"`
-	OrderLineID          *string                      `json:"orderLineId,omitempty" url:"orderLineId,omitempty"`
-	// Amount in cents. Always positive; `kind` is the sign.
-	AmountMinor float64 `json:"amountMinor" url:"amountMinor"`
-	Currency    string  `json:"currency" url:"currency"`
-	// Start of the billing cycle the effect prorates over.
-	CycleStart string `json:"cycleStart" url:"cycleStart"`
-	// End of the billing cycle the effect prorates over.
-	CycleEnd string `json:"cycleEnd" url:"cycleEnd"`
-	// Days of the cycle remaining from the effective date.
-	RemainingDays    float64               `json:"remainingDays" url:"remainingDays"`
-	TotalDaysInCycle float64               `json:"totalDaysInCycle" url:"totalDaysInCycle"`
-	Billing          AmendmentMoneyBilling `json:"billing" url:"billing"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentPlanMoneyEffect) GetIntentIndex() int {
-	if a == nil {
-		return 0
-	}
-	return a.IntentIndex
-}
-
-func (a *AmendmentPlanMoneyEffect) GetKind() AmendmentPlanMoneyEffectKind {
-	if a == nil {
-		return ""
-	}
-	return a.Kind
-}
-
-func (a *AmendmentPlanMoneyEffect) GetOrderLineAttributeID() *string {
-	if a == nil {
-		return nil
-	}
-	return a.OrderLineAttributeID
-}
-
-func (a *AmendmentPlanMoneyEffect) GetOrderLineID() *string {
-	if a == nil {
-		return nil
-	}
-	return a.OrderLineID
-}
-
-func (a *AmendmentPlanMoneyEffect) GetAmountMinor() float64 {
-	if a == nil {
-		return 0
-	}
-	return a.AmountMinor
-}
-
-func (a *AmendmentPlanMoneyEffect) GetCurrency() string {
-	if a == nil {
-		return ""
-	}
-	return a.Currency
-}
-
-func (a *AmendmentPlanMoneyEffect) GetCycleStart() string {
-	if a == nil {
-		return ""
-	}
-	return a.CycleStart
-}
-
-func (a *AmendmentPlanMoneyEffect) GetCycleEnd() string {
-	if a == nil {
-		return ""
-	}
-	return a.CycleEnd
-}
-
-func (a *AmendmentPlanMoneyEffect) GetRemainingDays() float64 {
-	if a == nil {
-		return 0
-	}
-	return a.RemainingDays
-}
-
-func (a *AmendmentPlanMoneyEffect) GetTotalDaysInCycle() float64 {
-	if a == nil {
-		return 0
-	}
-	return a.TotalDaysInCycle
-}
-
-func (a *AmendmentPlanMoneyEffect) GetBilling() AmendmentMoneyBilling {
-	if a == nil {
-		return ""
-	}
-	return a.Billing
-}
-
-func (a *AmendmentPlanMoneyEffect) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentPlanMoneyEffect) UnmarshalJSON(data []byte) error {
-	type embed AmendmentPlanMoneyEffect
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentPlanMoneyEffect(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentPlanMoneyEffect) MarshalJSON() ([]byte, error) {
-	type embed AmendmentPlanMoneyEffect
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentPlanMoneyEffect) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-// Proration settles now. First-period charge is billed at the next run.
-type AmendmentPlanMoneyEffectKind string
-
-const (
-	AmendmentPlanMoneyEffectKindProrationCredit   AmendmentPlanMoneyEffectKind = "prorationCredit"
-	AmendmentPlanMoneyEffectKindProrationCharge   AmendmentPlanMoneyEffectKind = "prorationCharge"
-	AmendmentPlanMoneyEffectKindFirstPeriodCharge AmendmentPlanMoneyEffectKind = "firstPeriodCharge"
-)
-
-func NewAmendmentPlanMoneyEffectKindFromString(s string) (AmendmentPlanMoneyEffectKind, error) {
-	switch s {
-	case "prorationCredit":
-		return AmendmentPlanMoneyEffectKindProrationCredit, nil
-	case "prorationCharge":
-		return AmendmentPlanMoneyEffectKindProrationCharge, nil
-	case "firstPeriodCharge":
-		return AmendmentPlanMoneyEffectKindFirstPeriodCharge, nil
-	}
-	var t AmendmentPlanMoneyEffectKind
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentPlanMoneyEffectKind) Ptr() *AmendmentPlanMoneyEffectKind {
-	return &a
-}
-
-type AmendmentPlanTreatmentResolution struct {
-	// Index of the request intent that produced this entry.
-	IntentIndex int                      `json:"intentIndex" url:"intentIndex"`
-	Axis        AmendmentAxisID          `json:"axis" url:"axis"`
-	Value       AmendmentAxisChoiceValue `json:"value" url:"value"`
-	Source      AmendmentTreatmentSource `json:"source" url:"source"`
-	// Human-readable explanation of why this value was chosen.
-	Reason string `json:"reason" url:"reason"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentPlanTreatmentResolution) GetIntentIndex() int {
-	if a == nil {
-		return 0
-	}
-	return a.IntentIndex
-}
-
-func (a *AmendmentPlanTreatmentResolution) GetAxis() AmendmentAxisID {
-	if a == nil {
-		return ""
-	}
-	return a.Axis
-}
-
-func (a *AmendmentPlanTreatmentResolution) GetValue() AmendmentAxisChoiceValue {
-	if a == nil {
-		return ""
-	}
-	return a.Value
-}
-
-func (a *AmendmentPlanTreatmentResolution) GetSource() AmendmentTreatmentSource {
-	if a == nil {
-		return ""
 	}
 	return a.Source
 }
 
-func (a *AmendmentPlanTreatmentResolution) GetReason() string {
+func (a *Amendment) GetStatus() AmendmentStatus {
 	if a == nil {
 		return ""
 	}
-	return a.Reason
+	return a.Status
 }
 
-func (a *AmendmentPlanTreatmentResolution) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
+func (a *Amendment) GetVersionAfter() int {
+	if a == nil {
+		return 0
+	}
+	return a.VersionAfter
 }
 
-func (a *AmendmentPlanTreatmentResolution) UnmarshalJSON(data []byte) error {
-	type embed AmendmentPlanTreatmentResolution
+func (a *Amendment) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *Amendment) UnmarshalJSON(data []byte) error {
+	type embed Amendment
 	var unmarshaler = struct {
 		embed
+		CreatedAt   *internal.DateTime `json:"createdAt"`
+		CanceledAt  *internal.DateTime `json:"canceledAt,omitempty"`
+		EffectiveAt *internal.DateTime `json:"effectiveAt"`
 	}{
 		embed: embed(*a),
 	}
 	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*a = AmendmentPlanTreatmentResolution(unmarshaler.embed)
+	*a = Amendment(unmarshaler.embed)
+	a.CreatedAt = unmarshaler.CreatedAt.Time()
+	a.CanceledAt = unmarshaler.CanceledAt.TimePtr()
+	a.EffectiveAt = unmarshaler.EffectiveAt.Time()
 	extraProperties, err := internal.ExtractExtraProperties(data, *a)
 	if err != nil {
 		return err
 	}
-	a.ExtraProperties = extraProperties
+	a.extraProperties = extraProperties
 	a.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (a *AmendmentPlanTreatmentResolution) MarshalJSON() ([]byte, error) {
-	type embed AmendmentPlanTreatmentResolution
+func (a *Amendment) MarshalJSON() ([]byte, error) {
+	type embed Amendment
 	var marshaler = struct {
 		embed
+		CreatedAt   *internal.DateTime `json:"createdAt"`
+		CanceledAt  *internal.DateTime `json:"canceledAt,omitempty"`
+		EffectiveAt *internal.DateTime `json:"effectiveAt"`
 	}{
-		embed: embed(*a),
+		embed:       embed(*a),
+		CreatedAt:   internal.NewDateTime(a.CreatedAt),
+		CanceledAt:  internal.NewOptionalDateTime(a.CanceledAt),
+		EffectiveAt: internal.NewDateTime(a.EffectiveAt),
 	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
+	return json.Marshal(marshaler)
 }
 
-func (a *AmendmentPlanTreatmentResolution) String() string {
+func (a *Amendment) String() string {
 	if len(a.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
 			return value
@@ -2164,2817 +285,3779 @@ func (a *AmendmentPlanTreatmentResolution) String() string {
 	return fmt.Sprintf("%#v", a)
 }
 
-type AmendmentPlanUsageEffect struct {
-	// Index of the request intent that produced this entry.
-	IntentIndex int `json:"intentIndex" url:"intentIndex"`
-	// Whether un-invoiced summaries move to the successor now, or bill at the old rate the next day.
-	Kind                 AmendmentPlanUsageEffectKind `json:"kind" url:"kind"`
-	OrderLineAttributeID string                       `json:"orderLineAttributeId" url:"orderLineAttributeId"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
+// A change applied by an amendment.
+type AmendmentChange struct {
+	Type                 string
+	AddLine              *AmendmentChangeAddLine
+	EndLine              *AmendmentChangeEndLine
+	UpdateQuantity       *AmendmentChangeUpdateQuantity
+	ReplacePrice         *AmendmentChangeReplacePrice
+	UpdateTerm           *AmendmentChangeUpdateTerm
+	UpdateQuantityLimits *AmendmentChangeUpdateQuantityLimits
+	ChangePlan           *AmendmentChangeChangePlan
+	AddNegotiatedPricing *AmendmentChangeAddNegotiatedPricing
+	EndNegotiatedPricing *AmendmentChangeEndNegotiatedPricing
 }
 
-func (a *AmendmentPlanUsageEffect) GetIntentIndex() int {
-	if a == nil {
-		return 0
-	}
-	return a.IntentIndex
-}
-
-func (a *AmendmentPlanUsageEffect) GetKind() AmendmentPlanUsageEffectKind {
+func (a *AmendmentChange) GetType() string {
 	if a == nil {
 		return ""
 	}
-	return a.Kind
+	return a.Type
 }
 
-func (a *AmendmentPlanUsageEffect) GetOrderLineAttributeID() string {
-	if a == nil {
-		return ""
-	}
-	return a.OrderLineAttributeID
-}
-
-func (a *AmendmentPlanUsageEffect) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentPlanUsageEffect) UnmarshalJSON(data []byte) error {
-	type embed AmendmentPlanUsageEffect
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentPlanUsageEffect(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentPlanUsageEffect) MarshalJSON() ([]byte, error) {
-	type embed AmendmentPlanUsageEffect
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentPlanUsageEffect) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-// Whether un-invoiced summaries move to the successor now, or bill at the old rate the next day.
-type AmendmentPlanUsageEffectKind string
-
-const (
-	AmendmentPlanUsageEffectKindMigrateSummaries AmendmentPlanUsageEffectKind = "migrateSummaries"
-	AmendmentPlanUsageEffectKindTrailingBill     AmendmentPlanUsageEffectKind = "trailingBill"
-)
-
-func NewAmendmentPlanUsageEffectKindFromString(s string) (AmendmentPlanUsageEffectKind, error) {
-	switch s {
-	case "migrateSummaries":
-		return AmendmentPlanUsageEffectKindMigrateSummaries, nil
-	case "trailingBill":
-		return AmendmentPlanUsageEffectKindTrailingBill, nil
-	}
-	var t AmendmentPlanUsageEffectKind
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentPlanUsageEffectKind) Ptr() *AmendmentPlanUsageEffectKind {
-	return &a
-}
-
-// One applicability clause. Match every non-empty list. Empty lists constrain nothing.
-type AmendmentPricingClause struct {
-	// Charge types this clause matches. Empty matches any.
-	ChargeTypes []AmendmentChargeType `json:"chargeTypes,omitempty" url:"chargeTypes,omitempty"`
-	// Billing types this clause matches. Empty matches any.
-	BillingTypes []AmendmentBillingType `json:"billingTypes,omitempty" url:"billingTypes,omitempty"`
-	// Pricing models this clause matches. Empty matches any.
-	PricingModels []AmendmentPricingModel `json:"pricingModels,omitempty" url:"pricingModels,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (a *AmendmentPricingClause) GetChargeTypes() []AmendmentChargeType {
+func (a *AmendmentChange) GetAddLine() *AmendmentChangeAddLine {
 	if a == nil {
 		return nil
 	}
-	return a.ChargeTypes
+	return a.AddLine
 }
 
-func (a *AmendmentPricingClause) GetBillingTypes() []AmendmentBillingType {
+func (a *AmendmentChange) GetEndLine() *AmendmentChangeEndLine {
 	if a == nil {
 		return nil
 	}
-	return a.BillingTypes
+	return a.EndLine
 }
 
-func (a *AmendmentPricingClause) GetPricingModels() []AmendmentPricingModel {
+func (a *AmendmentChange) GetUpdateQuantity() *AmendmentChangeUpdateQuantity {
 	if a == nil {
 		return nil
 	}
-	return a.PricingModels
+	return a.UpdateQuantity
 }
 
-func (a *AmendmentPricingClause) GetExtraProperties() map[string]interface{} {
-	return a.ExtraProperties
-}
-
-func (a *AmendmentPricingClause) UnmarshalJSON(data []byte) error {
-	type embed AmendmentPricingClause
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*a = AmendmentPricingClause(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *a)
-	if err != nil {
-		return err
-	}
-	a.ExtraProperties = extraProperties
-	a.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (a *AmendmentPricingClause) MarshalJSON() ([]byte, error) {
-	type embed AmendmentPricingClause
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*a),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, a.ExtraProperties)
-}
-
-func (a *AmendmentPricingClause) String() string {
-	if len(a.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(a); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", a)
-}
-
-// Pricing model. Wire values are PascalCase.
-type AmendmentPricingModel string
-
-const (
-	AmendmentPricingModelPerUnit                 AmendmentPricingModel = "PerUnit"
-	AmendmentPricingModelVolumePricing           AmendmentPricingModel = "VolumePricing"
-	AmendmentPricingModelGraduatedPricing        AmendmentPricingModel = "GraduatedPricing"
-	AmendmentPricingModelPrepaidCredits          AmendmentPricingModel = "PrepaidCredits"
-	AmendmentPricingModelBracketedPrepaidCredits AmendmentPricingModel = "BracketedPrepaidCredits"
-	AmendmentPricingModelPercentOfTotal          AmendmentPricingModel = "PercentOfTotal"
-	AmendmentPricingModelCostPlus                AmendmentPricingModel = "CostPlus"
-)
-
-func NewAmendmentPricingModelFromString(s string) (AmendmentPricingModel, error) {
-	switch s {
-	case "PerUnit":
-		return AmendmentPricingModelPerUnit, nil
-	case "VolumePricing":
-		return AmendmentPricingModelVolumePricing, nil
-	case "GraduatedPricing":
-		return AmendmentPricingModelGraduatedPricing, nil
-	case "PrepaidCredits":
-		return AmendmentPricingModelPrepaidCredits, nil
-	case "BracketedPrepaidCredits":
-		return AmendmentPricingModelBracketedPrepaidCredits, nil
-	case "PercentOfTotal":
-		return AmendmentPricingModelPercentOfTotal, nil
-	case "CostPlus":
-		return AmendmentPricingModelCostPlus, nil
-	}
-	var t AmendmentPricingModel
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentPricingModel) Ptr() *AmendmentPricingModel {
-	return &a
-}
-
-// Whether the choice came from the intent, the request default, or the axis default.
-type AmendmentTreatmentSource string
-
-const (
-	AmendmentTreatmentSourceRequest        AmendmentTreatmentSource = "request"
-	AmendmentTreatmentSourceRequestDefault AmendmentTreatmentSource = "requestDefault"
-	AmendmentTreatmentSourceDefault        AmendmentTreatmentSource = "default"
-)
-
-func NewAmendmentTreatmentSourceFromString(s string) (AmendmentTreatmentSource, error) {
-	switch s {
-	case "request":
-		return AmendmentTreatmentSourceRequest, nil
-	case "requestDefault":
-		return AmendmentTreatmentSourceRequestDefault, nil
-	case "default":
-		return AmendmentTreatmentSourceDefault, nil
-	}
-	var t AmendmentTreatmentSource
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (a AmendmentTreatmentSource) Ptr() *AmendmentTreatmentSource {
-	return &a
-}
-
-type ChargeStubAddAxisOptions struct {
-	Relevance AmendmentAxisRelevance `json:"relevance" url:"relevance"`
-	// Pricing this axis applies to. Match every non-empty list. Empty lists constrain nothing. Evaluate against the attribute you are adding.
-	AppliesTo []*AmendmentPricingClause              `json:"appliesTo" url:"appliesTo"`
-	Options   []*ChargeStubAddAxisOptionsOptionsItem `json:"options" url:"options"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (c *ChargeStubAddAxisOptions) GetRelevance() AmendmentAxisRelevance {
-	if c == nil {
-		return ""
-	}
-	return c.Relevance
-}
-
-func (c *ChargeStubAddAxisOptions) GetAppliesTo() []*AmendmentPricingClause {
-	if c == nil {
+func (a *AmendmentChange) GetReplacePrice() *AmendmentChangeReplacePrice {
+	if a == nil {
 		return nil
 	}
-	return c.AppliesTo
+	return a.ReplacePrice
 }
 
-func (c *ChargeStubAddAxisOptions) GetOptions() []*ChargeStubAddAxisOptionsOptionsItem {
-	if c == nil {
+func (a *AmendmentChange) GetUpdateTerm() *AmendmentChangeUpdateTerm {
+	if a == nil {
 		return nil
 	}
-	return c.Options
+	return a.UpdateTerm
 }
 
-func (c *ChargeStubAddAxisOptions) GetExtraProperties() map[string]interface{} {
-	return c.ExtraProperties
-}
-
-func (c *ChargeStubAddAxisOptions) UnmarshalJSON(data []byte) error {
-	type embed ChargeStubAddAxisOptions
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = ChargeStubAddAxisOptions(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.ExtraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *ChargeStubAddAxisOptions) MarshalJSON() ([]byte, error) {
-	type embed ChargeStubAddAxisOptions
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, c.ExtraProperties)
-}
-
-func (c *ChargeStubAddAxisOptions) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type ChargeStubAddAxisOptionsOptionsItem struct {
-	// How to charge the partial first period when adding an attribute mid-cycle.
-	Value ChargeStubAddAxisOptionsOptionsItemValue `json:"value" url:"value"`
-	// True when this is the value used if you omit the choice.
-	IsDefault         bool    `json:"isDefault" url:"isDefault"`
-	UnsupportedReason *string `json:"unsupportedReason,omitempty" url:"unsupportedReason,omitempty"`
-	// Extra pricing constraint on this option. Empty means choosable wherever the axis applies.
-	Requires []*AmendmentPricingClause `json:"requires,omitempty" url:"requires,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (c *ChargeStubAddAxisOptionsOptionsItem) GetValue() ChargeStubAddAxisOptionsOptionsItemValue {
-	if c == nil {
-		return ""
-	}
-	return c.Value
-}
-
-func (c *ChargeStubAddAxisOptionsOptionsItem) GetIsDefault() bool {
-	if c == nil {
-		return false
-	}
-	return c.IsDefault
-}
-
-func (c *ChargeStubAddAxisOptionsOptionsItem) GetUnsupportedReason() *string {
-	if c == nil {
+func (a *AmendmentChange) GetUpdateQuantityLimits() *AmendmentChangeUpdateQuantityLimits {
+	if a == nil {
 		return nil
 	}
-	return c.UnsupportedReason
+	return a.UpdateQuantityLimits
 }
 
-func (c *ChargeStubAddAxisOptionsOptionsItem) GetRequires() []*AmendmentPricingClause {
-	if c == nil {
+func (a *AmendmentChange) GetChangePlan() *AmendmentChangeChangePlan {
+	if a == nil {
 		return nil
 	}
-	return c.Requires
+	return a.ChangePlan
 }
 
-func (c *ChargeStubAddAxisOptionsOptionsItem) GetExtraProperties() map[string]interface{} {
-	return c.ExtraProperties
-}
-
-func (c *ChargeStubAddAxisOptionsOptionsItem) UnmarshalJSON(data []byte) error {
-	type embed ChargeStubAddAxisOptionsOptionsItem
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = ChargeStubAddAxisOptionsOptionsItem(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.ExtraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *ChargeStubAddAxisOptionsOptionsItem) MarshalJSON() ([]byte, error) {
-	type embed ChargeStubAddAxisOptionsOptionsItem
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, c.ExtraProperties)
-}
-
-func (c *ChargeStubAddAxisOptionsOptionsItem) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// How to charge the partial first period when adding an attribute mid-cycle.
-type ChargeStubAddAxisOptionsOptionsItemValue string
-
-const (
-	ChargeStubAddAxisOptionsOptionsItemValueNone     ChargeStubAddAxisOptionsOptionsItemValue = "none"
-	ChargeStubAddAxisOptionsOptionsItemValueProrated ChargeStubAddAxisOptionsOptionsItemValue = "prorated"
-	ChargeStubAddAxisOptionsOptionsItemValueFull     ChargeStubAddAxisOptionsOptionsItemValue = "full"
-)
-
-func NewChargeStubAddAxisOptionsOptionsItemValueFromString(s string) (ChargeStubAddAxisOptionsOptionsItemValue, error) {
-	switch s {
-	case "none":
-		return ChargeStubAddAxisOptionsOptionsItemValueNone, nil
-	case "prorated":
-		return ChargeStubAddAxisOptionsOptionsItemValueProrated, nil
-	case "full":
-		return ChargeStubAddAxisOptionsOptionsItemValueFull, nil
-	}
-	var t ChargeStubAddAxisOptionsOptionsItemValue
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c ChargeStubAddAxisOptionsOptionsItemValue) Ptr() *ChargeStubAddAxisOptionsOptionsItemValue {
-	return &c
-}
-
-type ChargeStubAxisOptions struct {
-	Relevance AmendmentAxisRelevance              `json:"relevance" url:"relevance"`
-	Options   []*ChargeStubAxisOptionsOptionsItem `json:"options" url:"options"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (c *ChargeStubAxisOptions) GetRelevance() AmendmentAxisRelevance {
-	if c == nil {
-		return ""
-	}
-	return c.Relevance
-}
-
-func (c *ChargeStubAxisOptions) GetOptions() []*ChargeStubAxisOptionsOptionsItem {
-	if c == nil {
+func (a *AmendmentChange) GetAddNegotiatedPricing() *AmendmentChangeAddNegotiatedPricing {
+	if a == nil {
 		return nil
 	}
-	return c.Options
+	return a.AddNegotiatedPricing
 }
 
-func (c *ChargeStubAxisOptions) GetExtraProperties() map[string]interface{} {
-	return c.ExtraProperties
-}
-
-func (c *ChargeStubAxisOptions) UnmarshalJSON(data []byte) error {
-	type embed ChargeStubAxisOptions
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = ChargeStubAxisOptions(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.ExtraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *ChargeStubAxisOptions) MarshalJSON() ([]byte, error) {
-	type embed ChargeStubAxisOptions
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, c.ExtraProperties)
-}
-
-func (c *ChargeStubAxisOptions) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type ChargeStubAxisOptionsOptionsItem struct {
-	// How to charge the partial first period when adding an attribute mid-cycle.
-	Value ChargeStubAxisOptionsOptionsItemValue `json:"value" url:"value"`
-	// True when this is the value used if you omit the choice.
-	IsDefault bool `json:"isDefault" url:"isDefault"`
-	// False when this option cannot be chosen for this intent.
-	Available bool `json:"available" url:"available"`
-	// Why the option is unavailable, when `available` is false.
-	UnavailableReason *string `json:"unavailableReason,omitempty" url:"unavailableReason,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (c *ChargeStubAxisOptionsOptionsItem) GetValue() ChargeStubAxisOptionsOptionsItemValue {
-	if c == nil {
-		return ""
-	}
-	return c.Value
-}
-
-func (c *ChargeStubAxisOptionsOptionsItem) GetIsDefault() bool {
-	if c == nil {
-		return false
-	}
-	return c.IsDefault
-}
-
-func (c *ChargeStubAxisOptionsOptionsItem) GetAvailable() bool {
-	if c == nil {
-		return false
-	}
-	return c.Available
-}
-
-func (c *ChargeStubAxisOptionsOptionsItem) GetUnavailableReason() *string {
-	if c == nil {
+func (a *AmendmentChange) GetEndNegotiatedPricing() *AmendmentChangeEndNegotiatedPricing {
+	if a == nil {
 		return nil
 	}
-	return c.UnavailableReason
+	return a.EndNegotiatedPricing
 }
 
-func (c *ChargeStubAxisOptionsOptionsItem) GetExtraProperties() map[string]interface{} {
-	return c.ExtraProperties
-}
-
-func (c *ChargeStubAxisOptionsOptionsItem) UnmarshalJSON(data []byte) error {
-	type embed ChargeStubAxisOptionsOptionsItem
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = ChargeStubAxisOptionsOptionsItem(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.ExtraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *ChargeStubAxisOptionsOptionsItem) MarshalJSON() ([]byte, error) {
-	type embed ChargeStubAxisOptionsOptionsItem
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, c.ExtraProperties)
-}
-
-func (c *ChargeStubAxisOptionsOptionsItem) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// How to charge the partial first period when adding an attribute mid-cycle.
-type ChargeStubAxisOptionsOptionsItemValue string
-
-const (
-	ChargeStubAxisOptionsOptionsItemValueNone     ChargeStubAxisOptionsOptionsItemValue = "none"
-	ChargeStubAxisOptionsOptionsItemValueProrated ChargeStubAxisOptionsOptionsItemValue = "prorated"
-	ChargeStubAxisOptionsOptionsItemValueFull     ChargeStubAxisOptionsOptionsItemValue = "full"
-)
-
-func NewChargeStubAxisOptionsOptionsItemValueFromString(s string) (ChargeStubAxisOptionsOptionsItemValue, error) {
-	switch s {
-	case "none":
-		return ChargeStubAxisOptionsOptionsItemValueNone, nil
-	case "prorated":
-		return ChargeStubAxisOptionsOptionsItemValueProrated, nil
-	case "full":
-		return ChargeStubAxisOptionsOptionsItemValueFull, nil
-	}
-	var t ChargeStubAxisOptionsOptionsItemValue
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c ChargeStubAxisOptionsOptionsItemValue) Ptr() *ChargeStubAxisOptionsOptionsItemValue {
-	return &c
-}
-
-type CreditGrantAddAxisOptions struct {
-	Relevance AmendmentAxisRelevance `json:"relevance" url:"relevance"`
-	// Pricing this axis applies to. Match every non-empty list. Empty lists constrain nothing. Evaluate against the attribute you are adding.
-	AppliesTo []*AmendmentPricingClause               `json:"appliesTo" url:"appliesTo"`
-	Options   []*CreditGrantAddAxisOptionsOptionsItem `json:"options" url:"options"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (c *CreditGrantAddAxisOptions) GetRelevance() AmendmentAxisRelevance {
-	if c == nil {
-		return ""
-	}
-	return c.Relevance
-}
-
-func (c *CreditGrantAddAxisOptions) GetAppliesTo() []*AmendmentPricingClause {
-	if c == nil {
-		return nil
-	}
-	return c.AppliesTo
-}
-
-func (c *CreditGrantAddAxisOptions) GetOptions() []*CreditGrantAddAxisOptionsOptionsItem {
-	if c == nil {
-		return nil
-	}
-	return c.Options
-}
-
-func (c *CreditGrantAddAxisOptions) GetExtraProperties() map[string]interface{} {
-	return c.ExtraProperties
-}
-
-func (c *CreditGrantAddAxisOptions) UnmarshalJSON(data []byte) error {
-	type embed CreditGrantAddAxisOptions
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CreditGrantAddAxisOptions(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.ExtraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreditGrantAddAxisOptions) MarshalJSON() ([]byte, error) {
-	type embed CreditGrantAddAxisOptions
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, c.ExtraProperties)
-}
-
-func (c *CreditGrantAddAxisOptions) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreditGrantAddAxisOptionsOptionsItem struct {
-	Value CreditGrantValue `json:"value" url:"value"`
-	// True when this is the value used if you omit the choice.
-	IsDefault         bool    `json:"isDefault" url:"isDefault"`
-	UnsupportedReason *string `json:"unsupportedReason,omitempty" url:"unsupportedReason,omitempty"`
-	// Extra pricing constraint on this option. Empty means choosable wherever the axis applies.
-	Requires []*AmendmentPricingClause `json:"requires,omitempty" url:"requires,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (c *CreditGrantAddAxisOptionsOptionsItem) GetValue() CreditGrantValue {
-	if c == nil {
-		return ""
-	}
-	return c.Value
-}
-
-func (c *CreditGrantAddAxisOptionsOptionsItem) GetIsDefault() bool {
-	if c == nil {
-		return false
-	}
-	return c.IsDefault
-}
-
-func (c *CreditGrantAddAxisOptionsOptionsItem) GetUnsupportedReason() *string {
-	if c == nil {
-		return nil
-	}
-	return c.UnsupportedReason
-}
-
-func (c *CreditGrantAddAxisOptionsOptionsItem) GetRequires() []*AmendmentPricingClause {
-	if c == nil {
-		return nil
-	}
-	return c.Requires
-}
-
-func (c *CreditGrantAddAxisOptionsOptionsItem) GetExtraProperties() map[string]interface{} {
-	return c.ExtraProperties
-}
-
-func (c *CreditGrantAddAxisOptionsOptionsItem) UnmarshalJSON(data []byte) error {
-	type embed CreditGrantAddAxisOptionsOptionsItem
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CreditGrantAddAxisOptionsOptionsItem(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.ExtraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreditGrantAddAxisOptionsOptionsItem) MarshalJSON() ([]byte, error) {
-	type embed CreditGrantAddAxisOptionsOptionsItem
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, c.ExtraProperties)
-}
-
-func (c *CreditGrantAddAxisOptionsOptionsItem) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreditGrantAxisOptions struct {
-	Relevance AmendmentAxisRelevance               `json:"relevance" url:"relevance"`
-	Options   []*CreditGrantAxisOptionsOptionsItem `json:"options" url:"options"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (c *CreditGrantAxisOptions) GetRelevance() AmendmentAxisRelevance {
-	if c == nil {
-		return ""
-	}
-	return c.Relevance
-}
-
-func (c *CreditGrantAxisOptions) GetOptions() []*CreditGrantAxisOptionsOptionsItem {
-	if c == nil {
-		return nil
-	}
-	return c.Options
-}
-
-func (c *CreditGrantAxisOptions) GetExtraProperties() map[string]interface{} {
-	return c.ExtraProperties
-}
-
-func (c *CreditGrantAxisOptions) UnmarshalJSON(data []byte) error {
-	type embed CreditGrantAxisOptions
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CreditGrantAxisOptions(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.ExtraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreditGrantAxisOptions) MarshalJSON() ([]byte, error) {
-	type embed CreditGrantAxisOptions
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, c.ExtraProperties)
-}
-
-func (c *CreditGrantAxisOptions) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-type CreditGrantAxisOptionsOptionsItem struct {
-	Value CreditGrantValue `json:"value" url:"value"`
-	// True when this is the value used if you omit the choice.
-	IsDefault bool `json:"isDefault" url:"isDefault"`
-	// False when this option cannot be chosen for this intent.
-	Available bool `json:"available" url:"available"`
-	// Why the option is unavailable, when `available` is false.
-	UnavailableReason *string `json:"unavailableReason,omitempty" url:"unavailableReason,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (c *CreditGrantAxisOptionsOptionsItem) GetValue() CreditGrantValue {
-	if c == nil {
-		return ""
-	}
-	return c.Value
-}
-
-func (c *CreditGrantAxisOptionsOptionsItem) GetIsDefault() bool {
-	if c == nil {
-		return false
-	}
-	return c.IsDefault
-}
-
-func (c *CreditGrantAxisOptionsOptionsItem) GetAvailable() bool {
-	if c == nil {
-		return false
-	}
-	return c.Available
-}
-
-func (c *CreditGrantAxisOptionsOptionsItem) GetUnavailableReason() *string {
-	if c == nil {
-		return nil
-	}
-	return c.UnavailableReason
-}
-
-func (c *CreditGrantAxisOptionsOptionsItem) GetExtraProperties() map[string]interface{} {
-	return c.ExtraProperties
-}
-
-func (c *CreditGrantAxisOptionsOptionsItem) UnmarshalJSON(data []byte) error {
-	type embed CreditGrantAxisOptionsOptionsItem
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*c = CreditGrantAxisOptionsOptionsItem(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *c)
-	if err != nil {
-		return err
-	}
-	c.ExtraProperties = extraProperties
-	c.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (c *CreditGrantAxisOptionsOptionsItem) MarshalJSON() ([]byte, error) {
-	type embed CreditGrantAxisOptionsOptionsItem
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*c),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, c.ExtraProperties)
-}
-
-func (c *CreditGrantAxisOptionsOptionsItem) String() string {
-	if len(c.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(c); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", c)
-}
-
-// How much of the credit benefit is granted for the current period. none and prorated are reserved.
-type CreditGrantValue string
-
-const (
-	CreditGrantValueFull     CreditGrantValue = "full"
-	CreditGrantValueNone     CreditGrantValue = "none"
-	CreditGrantValueProrated CreditGrantValue = "prorated"
-)
-
-func NewCreditGrantValueFromString(s string) (CreditGrantValue, error) {
-	switch s {
-	case "full":
-		return CreditGrantValueFull, nil
-	case "none":
-		return CreditGrantValueNone, nil
-	case "prorated":
-		return CreditGrantValueProrated, nil
-	}
-	var t CreditGrantValue
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (c CreditGrantValue) Ptr() *CreditGrantValue {
-	return &c
-}
-
-type EndAttributeIntent struct {
-	// Attribute UUID from the options response. Not the order display id.
-	OrderLineAttributeID string `json:"orderLineAttributeId" url:"orderLineAttributeId"`
-	// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-	Treatment *EndAttributeIntentTreatment `json:"treatment,omitempty" url:"treatment,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (e *EndAttributeIntent) GetOrderLineAttributeID() string {
-	if e == nil {
-		return ""
-	}
-	return e.OrderLineAttributeID
-}
-
-func (e *EndAttributeIntent) GetTreatment() *EndAttributeIntentTreatment {
-	if e == nil {
-		return nil
-	}
-	return e.Treatment
-}
-
-func (e *EndAttributeIntent) GetExtraProperties() map[string]interface{} {
-	return e.extraProperties
-}
-
-func (e *EndAttributeIntent) UnmarshalJSON(data []byte) error {
-	type unmarshaler EndAttributeIntent
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*e = EndAttributeIntent(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *e)
-	if err != nil {
-		return err
-	}
-	e.extraProperties = extraProperties
-	e.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (e *EndAttributeIntent) String() string {
-	if len(e.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(e.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(e); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", e)
-}
-
-// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-type EndAttributeIntentTreatment string
-
-const (
-	EndAttributeIntentTreatmentNone                 EndAttributeIntentTreatment = "none"
-	EndAttributeIntentTreatmentProrate              EndAttributeIntentTreatment = "prorate"
-	EndAttributeIntentTreatmentSignalsFromAmendment EndAttributeIntentTreatment = "signalsFromAmendment"
-	EndAttributeIntentTreatmentAllSignalsInPeriod   EndAttributeIntentTreatment = "allSignalsInPeriod"
-)
-
-func NewEndAttributeIntentTreatmentFromString(s string) (EndAttributeIntentTreatment, error) {
-	switch s {
-	case "none":
-		return EndAttributeIntentTreatmentNone, nil
-	case "prorate":
-		return EndAttributeIntentTreatmentProrate, nil
-	case "signalsFromAmendment":
-		return EndAttributeIntentTreatmentSignalsFromAmendment, nil
-	case "allSignalsInPeriod":
-		return EndAttributeIntentTreatmentAllSignalsInPeriod, nil
-	}
-	var t EndAttributeIntentTreatment
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (e EndAttributeIntentTreatment) Ptr() *EndAttributeIntentTreatment {
-	return &e
-}
-
-type MoneyAxisOptions struct {
-	Relevance AmendmentAxisRelevance         `json:"relevance" url:"relevance"`
-	Options   []*MoneyAxisOptionsOptionsItem `json:"options" url:"options"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (m *MoneyAxisOptions) GetRelevance() AmendmentAxisRelevance {
-	if m == nil {
-		return ""
-	}
-	return m.Relevance
-}
-
-func (m *MoneyAxisOptions) GetOptions() []*MoneyAxisOptionsOptionsItem {
-	if m == nil {
-		return nil
-	}
-	return m.Options
-}
-
-func (m *MoneyAxisOptions) GetExtraProperties() map[string]interface{} {
-	return m.ExtraProperties
-}
-
-func (m *MoneyAxisOptions) UnmarshalJSON(data []byte) error {
-	type embed MoneyAxisOptions
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*m),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*m = MoneyAxisOptions(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *m)
-	if err != nil {
-		return err
-	}
-	m.ExtraProperties = extraProperties
-	m.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (m *MoneyAxisOptions) MarshalJSON() ([]byte, error) {
-	type embed MoneyAxisOptions
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*m),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, m.ExtraProperties)
-}
-
-func (m *MoneyAxisOptions) String() string {
-	if len(m.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(m); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", m)
-}
-
-type MoneyAxisOptionsOptionsItem struct {
-	Value MoneyAxisValue `json:"value" url:"value"`
-	// True when this is the value used if you omit the choice.
-	IsDefault bool `json:"isDefault" url:"isDefault"`
-	// False when this option cannot be chosen for this intent.
-	Available bool `json:"available" url:"available"`
-	// Why the option is unavailable, when `available` is false.
-	UnavailableReason *string `json:"unavailableReason,omitempty" url:"unavailableReason,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (m *MoneyAxisOptionsOptionsItem) GetValue() MoneyAxisValue {
-	if m == nil {
-		return ""
-	}
-	return m.Value
-}
-
-func (m *MoneyAxisOptionsOptionsItem) GetIsDefault() bool {
-	if m == nil {
-		return false
-	}
-	return m.IsDefault
-}
-
-func (m *MoneyAxisOptionsOptionsItem) GetAvailable() bool {
-	if m == nil {
-		return false
-	}
-	return m.Available
-}
-
-func (m *MoneyAxisOptionsOptionsItem) GetUnavailableReason() *string {
-	if m == nil {
-		return nil
-	}
-	return m.UnavailableReason
-}
-
-func (m *MoneyAxisOptionsOptionsItem) GetExtraProperties() map[string]interface{} {
-	return m.ExtraProperties
-}
-
-func (m *MoneyAxisOptionsOptionsItem) UnmarshalJSON(data []byte) error {
-	type embed MoneyAxisOptionsOptionsItem
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*m),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*m = MoneyAxisOptionsOptionsItem(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *m)
-	if err != nil {
-		return err
-	}
-	m.ExtraProperties = extraProperties
-	m.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (m *MoneyAxisOptionsOptionsItem) MarshalJSON() ([]byte, error) {
-	type embed MoneyAxisOptionsOptionsItem
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*m),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, m.ExtraProperties)
-}
-
-func (m *MoneyAxisOptionsOptionsItem) String() string {
-	if len(m.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(m); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", m)
-}
-
-// none changes structure only and lets billing pick it up on its own schedule. prorate also settles the current period's difference now.
-type MoneyAxisValue string
-
-const (
-	MoneyAxisValueNone    MoneyAxisValue = "none"
-	MoneyAxisValueProrate MoneyAxisValue = "prorate"
-)
-
-func NewMoneyAxisValueFromString(s string) (MoneyAxisValue, error) {
-	switch s {
-	case "none":
-		return MoneyAxisValueNone, nil
-	case "prorate":
-		return MoneyAxisValueProrate, nil
-	}
-	var t MoneyAxisValue
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (m MoneyAxisValue) Ptr() *MoneyAxisValue {
-	return &m
-}
-
-// Attribute the amendment adds.
-type PlannedAdd struct {
-	// Index of the request intent that produced this entry.
-	IntentIndex        int                    `json:"intentIndex" url:"intentIndex"`
-	LineName           *string                `json:"lineName,omitempty" url:"lineName,omitempty"`
-	LineType           *AmendmentPlanLineType `json:"lineType,omitempty" url:"lineType,omitempty"`
-	ProductID          *string                `json:"productId,omitempty" url:"productId,omitempty"`
-	ProductAttributeID *string                `json:"productAttributeId,omitempty" url:"productAttributeId,omitempty"`
-	Quantity           *int                   `json:"quantity,omitempty" url:"quantity,omitempty"`
-	Currency           *string                `json:"currency,omitempty" url:"currency,omitempty"`
-	// How to charge the partial first period when adding an attribute mid-cycle.
-	ChargeStub  *PlannedAddChargeStub `json:"chargeStub,omitempty" url:"chargeStub,omitempty"`
-	CreditGrant *CreditGrantValue     `json:"creditGrant,omitempty" url:"creditGrant,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (p *PlannedAdd) GetIntentIndex() int {
-	if p == nil {
-		return 0
-	}
-	return p.IntentIndex
-}
-
-func (p *PlannedAdd) GetLineName() *string {
-	if p == nil {
-		return nil
-	}
-	return p.LineName
-}
-
-func (p *PlannedAdd) GetLineType() *AmendmentPlanLineType {
-	if p == nil {
-		return nil
-	}
-	return p.LineType
-}
-
-func (p *PlannedAdd) GetProductID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.ProductID
-}
-
-func (p *PlannedAdd) GetProductAttributeID() *string {
-	if p == nil {
-		return nil
-	}
-	return p.ProductAttributeID
-}
-
-func (p *PlannedAdd) GetQuantity() *int {
-	if p == nil {
-		return nil
-	}
-	return p.Quantity
-}
-
-func (p *PlannedAdd) GetCurrency() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Currency
-}
-
-func (p *PlannedAdd) GetChargeStub() *PlannedAddChargeStub {
-	if p == nil {
-		return nil
-	}
-	return p.ChargeStub
-}
-
-func (p *PlannedAdd) GetCreditGrant() *CreditGrantValue {
-	if p == nil {
-		return nil
-	}
-	return p.CreditGrant
-}
-
-func (p *PlannedAdd) GetExtraProperties() map[string]interface{} {
-	return p.ExtraProperties
-}
-
-func (p *PlannedAdd) UnmarshalJSON(data []byte) error {
-	type embed PlannedAdd
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = PlannedAdd(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.ExtraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PlannedAdd) MarshalJSON() ([]byte, error) {
-	type embed PlannedAdd
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, p.ExtraProperties)
-}
-
-func (p *PlannedAdd) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// How to charge the partial first period when adding an attribute mid-cycle.
-type PlannedAddChargeStub string
-
-const (
-	PlannedAddChargeStubNone     PlannedAddChargeStub = "none"
-	PlannedAddChargeStubProrated PlannedAddChargeStub = "prorated"
-	PlannedAddChargeStubFull     PlannedAddChargeStub = "full"
-)
-
-func NewPlannedAddChargeStubFromString(s string) (PlannedAddChargeStub, error) {
-	switch s {
-	case "none":
-		return PlannedAddChargeStubNone, nil
-	case "prorated":
-		return PlannedAddChargeStubProrated, nil
-	case "full":
-		return PlannedAddChargeStubFull, nil
-	}
-	var t PlannedAddChargeStub
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (p PlannedAddChargeStub) Ptr() *PlannedAddChargeStub {
-	return &p
-}
-
-// An untouched sibling attribute carried to the successor line of an end or replace on the same line. Derived by the planner, never requested.
-type PlannedCopy struct {
-	OrderLineAttributeID string `json:"orderLineAttributeId" url:"orderLineAttributeId"`
-	// Index of the request intent that produced this entry.
-	IntentIndex int `json:"intentIndex" url:"intentIndex"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (p *PlannedCopy) GetOrderLineAttributeID() string {
-	if p == nil {
-		return ""
-	}
-	return p.OrderLineAttributeID
-}
-
-func (p *PlannedCopy) GetIntentIndex() int {
-	if p == nil {
-		return 0
-	}
-	return p.IntentIndex
-}
-
-func (p *PlannedCopy) GetExtraProperties() map[string]interface{} {
-	return p.ExtraProperties
-}
-
-func (p *PlannedCopy) UnmarshalJSON(data []byte) error {
-	type embed PlannedCopy
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = PlannedCopy(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.ExtraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PlannedCopy) MarshalJSON() ([]byte, error) {
-	type embed PlannedCopy
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, p.ExtraProperties)
-}
-
-func (p *PlannedCopy) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// Attribute the amendment ends.
-type PlannedEnd struct {
-	OrderLineAttributeID string `json:"orderLineAttributeId" url:"orderLineAttributeId"`
-	// Index of the request intent that produced this entry.
-	IntentIndex int `json:"intentIndex" url:"intentIndex"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (p *PlannedEnd) GetOrderLineAttributeID() string {
-	if p == nil {
-		return ""
-	}
-	return p.OrderLineAttributeID
-}
-
-func (p *PlannedEnd) GetIntentIndex() int {
-	if p == nil {
-		return 0
-	}
-	return p.IntentIndex
-}
-
-func (p *PlannedEnd) GetExtraProperties() map[string]interface{} {
-	return p.ExtraProperties
-}
-
-func (p *PlannedEnd) UnmarshalJSON(data []byte) error {
-	type embed PlannedEnd
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = PlannedEnd(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.ExtraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PlannedEnd) MarshalJSON() ([]byte, error) {
-	type embed PlannedEnd
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, p.ExtraProperties)
-}
-
-func (p *PlannedEnd) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// Structural writes the amendment executes.
-type PlannedOperations struct {
-	Ends      []*PlannedEnd     `json:"ends,omitempty" url:"ends,omitempty"`
-	Replaces  []*PlannedReplace `json:"replaces,omitempty" url:"replaces,omitempty"`
-	Copies    []*PlannedCopy    `json:"copies,omitempty" url:"copies,omitempty"`
-	Adds      []*PlannedAdd     `json:"adds,omitempty" url:"adds,omitempty"`
-	OrderTerm *PlannedOrderTerm `json:"orderTerm,omitempty" url:"orderTerm,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (p *PlannedOperations) GetEnds() []*PlannedEnd {
-	if p == nil {
-		return nil
-	}
-	return p.Ends
-}
-
-func (p *PlannedOperations) GetReplaces() []*PlannedReplace {
-	if p == nil {
-		return nil
-	}
-	return p.Replaces
-}
-
-func (p *PlannedOperations) GetCopies() []*PlannedCopy {
-	if p == nil {
-		return nil
-	}
-	return p.Copies
-}
-
-func (p *PlannedOperations) GetAdds() []*PlannedAdd {
-	if p == nil {
-		return nil
-	}
-	return p.Adds
-}
-
-func (p *PlannedOperations) GetOrderTerm() *PlannedOrderTerm {
-	if p == nil {
-		return nil
-	}
-	return p.OrderTerm
-}
-
-func (p *PlannedOperations) GetExtraProperties() map[string]interface{} {
-	return p.ExtraProperties
-}
-
-func (p *PlannedOperations) UnmarshalJSON(data []byte) error {
-	type embed PlannedOperations
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = PlannedOperations(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.ExtraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PlannedOperations) MarshalJSON() ([]byte, error) {
-	type embed PlannedOperations
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, p.ExtraProperties)
-}
-
-func (p *PlannedOperations) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// The order-level end-date write of an `updateOrderTerm` intent.
-type PlannedOrderTerm struct {
-	NewEndDate string `json:"newEndDate" url:"newEndDate"`
-	// Index of the request intent that produced this entry.
-	IntentIndex int `json:"intentIndex" url:"intentIndex"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (p *PlannedOrderTerm) GetNewEndDate() string {
-	if p == nil {
-		return ""
-	}
-	return p.NewEndDate
-}
-
-func (p *PlannedOrderTerm) GetIntentIndex() int {
-	if p == nil {
-		return 0
-	}
-	return p.IntentIndex
-}
-
-func (p *PlannedOrderTerm) GetExtraProperties() map[string]interface{} {
-	return p.ExtraProperties
-}
-
-func (p *PlannedOrderTerm) UnmarshalJSON(data []byte) error {
-	type embed PlannedOrderTerm
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = PlannedOrderTerm(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.ExtraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PlannedOrderTerm) MarshalJSON() ([]byte, error) {
-	type embed PlannedOrderTerm
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, p.ExtraProperties)
-}
-
-func (p *PlannedOrderTerm) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// Attribute superseded by a new configuration.
-type PlannedReplace struct {
-	OrderLineAttributeID string `json:"orderLineAttributeId" url:"orderLineAttributeId"`
-	NewQuantity          int    `json:"newQuantity" url:"newQuantity"`
-	// Set by `updatePricing`; absent carries the old pricing over.
-	NewPricing interface{} `json:"newPricing,omitempty" url:"newPricing,omitempty"`
-	// Set by `updateLineTerm`; absent carries the old line end over.
-	NewEndDate *string `json:"newEndDate,omitempty" url:"newEndDate,omitempty"`
-	// Index of the request intent that produced this entry.
-	IntentIndex int `json:"intentIndex" url:"intentIndex"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (p *PlannedReplace) GetOrderLineAttributeID() string {
-	if p == nil {
-		return ""
-	}
-	return p.OrderLineAttributeID
-}
-
-func (p *PlannedReplace) GetNewQuantity() int {
-	if p == nil {
-		return 0
-	}
-	return p.NewQuantity
-}
-
-func (p *PlannedReplace) GetNewPricing() interface{} {
-	if p == nil {
-		return nil
-	}
-	return p.NewPricing
-}
-
-func (p *PlannedReplace) GetNewEndDate() *string {
-	if p == nil {
-		return nil
-	}
-	return p.NewEndDate
-}
-
-func (p *PlannedReplace) GetIntentIndex() int {
-	if p == nil {
-		return 0
-	}
-	return p.IntentIndex
-}
-
-func (p *PlannedReplace) GetExtraProperties() map[string]interface{} {
-	return p.ExtraProperties
-}
-
-func (p *PlannedReplace) UnmarshalJSON(data []byte) error {
-	type embed PlannedReplace
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*p = PlannedReplace(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.ExtraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PlannedReplace) MarshalJSON() ([]byte, error) {
-	type embed PlannedReplace
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*p),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, p.ExtraProperties)
-}
-
-func (p *PlannedReplace) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type UnifiedAmendmentIntent struct {
-	Type            string
-	UpdateQuantity  *UpdateQuantityIntent
-	UpdatePricing   *UpdatePricingIntent
-	EndAttribute    *EndAttributeIntent
-	AddFromCatalog  *AddFromCatalogIntent
-	AddAttribute    *AddAttributeIntent
-	UpdateLineTerm  *UpdateLineTermIntent
-	UpdateOrderTerm *UpdateOrderTermIntent
-}
-
-func (u *UnifiedAmendmentIntent) GetType() string {
-	if u == nil {
-		return ""
-	}
-	return u.Type
-}
-
-func (u *UnifiedAmendmentIntent) GetUpdateQuantity() *UpdateQuantityIntent {
-	if u == nil {
-		return nil
-	}
-	return u.UpdateQuantity
-}
-
-func (u *UnifiedAmendmentIntent) GetUpdatePricing() *UpdatePricingIntent {
-	if u == nil {
-		return nil
-	}
-	return u.UpdatePricing
-}
-
-func (u *UnifiedAmendmentIntent) GetEndAttribute() *EndAttributeIntent {
-	if u == nil {
-		return nil
-	}
-	return u.EndAttribute
-}
-
-func (u *UnifiedAmendmentIntent) GetAddFromCatalog() *AddFromCatalogIntent {
-	if u == nil {
-		return nil
-	}
-	return u.AddFromCatalog
-}
-
-func (u *UnifiedAmendmentIntent) GetAddAttribute() *AddAttributeIntent {
-	if u == nil {
-		return nil
-	}
-	return u.AddAttribute
-}
-
-func (u *UnifiedAmendmentIntent) GetUpdateLineTerm() *UpdateLineTermIntent {
-	if u == nil {
-		return nil
-	}
-	return u.UpdateLineTerm
-}
-
-func (u *UnifiedAmendmentIntent) GetUpdateOrderTerm() *UpdateOrderTermIntent {
-	if u == nil {
-		return nil
-	}
-	return u.UpdateOrderTerm
-}
-
-func (u *UnifiedAmendmentIntent) UnmarshalJSON(data []byte) error {
+func (a *AmendmentChange) UnmarshalJSON(data []byte) error {
 	var unmarshaler struct {
 		Type string `json:"type"`
 	}
 	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	u.Type = unmarshaler.Type
+	a.Type = unmarshaler.Type
 	if unmarshaler.Type == "" {
-		return fmt.Errorf("%T did not include discriminant type", u)
+		return fmt.Errorf("%T did not include discriminant type", a)
 	}
 	switch unmarshaler.Type {
+	case "addLine":
+		value := new(AmendmentChangeAddLine)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		a.AddLine = value
+	case "endLine":
+		value := new(AmendmentChangeEndLine)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		a.EndLine = value
 	case "updateQuantity":
-		value := new(UpdateQuantityIntent)
+		value := new(AmendmentChangeUpdateQuantity)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
-		u.UpdateQuantity = value
-	case "updatePricing":
-		value := new(UpdatePricingIntent)
+		a.UpdateQuantity = value
+	case "replacePrice":
+		value := new(AmendmentChangeReplacePrice)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
-		u.UpdatePricing = value
-	case "endAttribute":
-		value := new(EndAttributeIntent)
+		a.ReplacePrice = value
+	case "updateTerm":
+		value := new(AmendmentChangeUpdateTerm)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
-		u.EndAttribute = value
-	case "addFromCatalog":
-		value := new(AddFromCatalogIntent)
+		a.UpdateTerm = value
+	case "updateQuantityLimits":
+		value := new(AmendmentChangeUpdateQuantityLimits)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
-		u.AddFromCatalog = value
-	case "addAttribute":
-		value := new(AddAttributeIntent)
+		a.UpdateQuantityLimits = value
+	case "changePlan":
+		value := new(AmendmentChangeChangePlan)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
-		u.AddAttribute = value
-	case "updateLineTerm":
-		value := new(UpdateLineTermIntent)
+		a.ChangePlan = value
+	case "addNegotiatedPricing":
+		value := new(AmendmentChangeAddNegotiatedPricing)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
-		u.UpdateLineTerm = value
-	case "updateOrderTerm":
-		value := new(UpdateOrderTermIntent)
+		a.AddNegotiatedPricing = value
+	case "endNegotiatedPricing":
+		value := new(AmendmentChangeEndNegotiatedPricing)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
-		u.UpdateOrderTerm = value
+		a.EndNegotiatedPricing = value
 	}
 	return nil
 }
 
-func (u UnifiedAmendmentIntent) MarshalJSON() ([]byte, error) {
-	if err := u.validate(); err != nil {
+func (a AmendmentChange) MarshalJSON() ([]byte, error) {
+	if err := a.validate(); err != nil {
 		return nil, err
 	}
-	if u.UpdateQuantity != nil {
-		return internal.MarshalJSONWithExtraProperty(u.UpdateQuantity, "type", "updateQuantity")
+	if a.AddLine != nil {
+		return internal.MarshalJSONWithExtraProperty(a.AddLine, "type", "addLine")
 	}
-	if u.UpdatePricing != nil {
-		return internal.MarshalJSONWithExtraProperty(u.UpdatePricing, "type", "updatePricing")
+	if a.EndLine != nil {
+		return internal.MarshalJSONWithExtraProperty(a.EndLine, "type", "endLine")
 	}
-	if u.EndAttribute != nil {
-		return internal.MarshalJSONWithExtraProperty(u.EndAttribute, "type", "endAttribute")
+	if a.UpdateQuantity != nil {
+		return internal.MarshalJSONWithExtraProperty(a.UpdateQuantity, "type", "updateQuantity")
 	}
-	if u.AddFromCatalog != nil {
-		return internal.MarshalJSONWithExtraProperty(u.AddFromCatalog, "type", "addFromCatalog")
+	if a.ReplacePrice != nil {
+		return internal.MarshalJSONWithExtraProperty(a.ReplacePrice, "type", "replacePrice")
 	}
-	if u.AddAttribute != nil {
-		return internal.MarshalJSONWithExtraProperty(u.AddAttribute, "type", "addAttribute")
+	if a.UpdateTerm != nil {
+		return internal.MarshalJSONWithExtraProperty(a.UpdateTerm, "type", "updateTerm")
 	}
-	if u.UpdateLineTerm != nil {
-		return internal.MarshalJSONWithExtraProperty(u.UpdateLineTerm, "type", "updateLineTerm")
+	if a.UpdateQuantityLimits != nil {
+		return internal.MarshalJSONWithExtraProperty(a.UpdateQuantityLimits, "type", "updateQuantityLimits")
 	}
-	if u.UpdateOrderTerm != nil {
-		return internal.MarshalJSONWithExtraProperty(u.UpdateOrderTerm, "type", "updateOrderTerm")
+	if a.ChangePlan != nil {
+		return internal.MarshalJSONWithExtraProperty(a.ChangePlan, "type", "changePlan")
 	}
-	return nil, fmt.Errorf("type %T does not define a non-empty union type", u)
+	if a.AddNegotiatedPricing != nil {
+		return internal.MarshalJSONWithExtraProperty(a.AddNegotiatedPricing, "type", "addNegotiatedPricing")
+	}
+	if a.EndNegotiatedPricing != nil {
+		return internal.MarshalJSONWithExtraProperty(a.EndNegotiatedPricing, "type", "endNegotiatedPricing")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", a)
 }
 
-type UnifiedAmendmentIntentVisitor interface {
-	VisitUpdateQuantity(*UpdateQuantityIntent) error
-	VisitUpdatePricing(*UpdatePricingIntent) error
-	VisitEndAttribute(*EndAttributeIntent) error
-	VisitAddFromCatalog(*AddFromCatalogIntent) error
-	VisitAddAttribute(*AddAttributeIntent) error
-	VisitUpdateLineTerm(*UpdateLineTermIntent) error
-	VisitUpdateOrderTerm(*UpdateOrderTermIntent) error
+type AmendmentChangeVisitor interface {
+	VisitAddLine(*AmendmentChangeAddLine) error
+	VisitEndLine(*AmendmentChangeEndLine) error
+	VisitUpdateQuantity(*AmendmentChangeUpdateQuantity) error
+	VisitReplacePrice(*AmendmentChangeReplacePrice) error
+	VisitUpdateTerm(*AmendmentChangeUpdateTerm) error
+	VisitUpdateQuantityLimits(*AmendmentChangeUpdateQuantityLimits) error
+	VisitChangePlan(*AmendmentChangeChangePlan) error
+	VisitAddNegotiatedPricing(*AmendmentChangeAddNegotiatedPricing) error
+	VisitEndNegotiatedPricing(*AmendmentChangeEndNegotiatedPricing) error
 }
 
-func (u *UnifiedAmendmentIntent) Accept(visitor UnifiedAmendmentIntentVisitor) error {
-	if u.UpdateQuantity != nil {
-		return visitor.VisitUpdateQuantity(u.UpdateQuantity)
+func (a *AmendmentChange) Accept(visitor AmendmentChangeVisitor) error {
+	if a.AddLine != nil {
+		return visitor.VisitAddLine(a.AddLine)
 	}
-	if u.UpdatePricing != nil {
-		return visitor.VisitUpdatePricing(u.UpdatePricing)
+	if a.EndLine != nil {
+		return visitor.VisitEndLine(a.EndLine)
 	}
-	if u.EndAttribute != nil {
-		return visitor.VisitEndAttribute(u.EndAttribute)
+	if a.UpdateQuantity != nil {
+		return visitor.VisitUpdateQuantity(a.UpdateQuantity)
 	}
-	if u.AddFromCatalog != nil {
-		return visitor.VisitAddFromCatalog(u.AddFromCatalog)
+	if a.ReplacePrice != nil {
+		return visitor.VisitReplacePrice(a.ReplacePrice)
 	}
-	if u.AddAttribute != nil {
-		return visitor.VisitAddAttribute(u.AddAttribute)
+	if a.UpdateTerm != nil {
+		return visitor.VisitUpdateTerm(a.UpdateTerm)
 	}
-	if u.UpdateLineTerm != nil {
-		return visitor.VisitUpdateLineTerm(u.UpdateLineTerm)
+	if a.UpdateQuantityLimits != nil {
+		return visitor.VisitUpdateQuantityLimits(a.UpdateQuantityLimits)
 	}
-	if u.UpdateOrderTerm != nil {
-		return visitor.VisitUpdateOrderTerm(u.UpdateOrderTerm)
+	if a.ChangePlan != nil {
+		return visitor.VisitChangePlan(a.ChangePlan)
 	}
-	return fmt.Errorf("type %T does not define a non-empty union type", u)
+	if a.AddNegotiatedPricing != nil {
+		return visitor.VisitAddNegotiatedPricing(a.AddNegotiatedPricing)
+	}
+	if a.EndNegotiatedPricing != nil {
+		return visitor.VisitEndNegotiatedPricing(a.EndNegotiatedPricing)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", a)
 }
 
-func (u *UnifiedAmendmentIntent) validate() error {
-	if u == nil {
-		return fmt.Errorf("type %T is nil", u)
+func (a *AmendmentChange) validate() error {
+	if a == nil {
+		return fmt.Errorf("type %T is nil", a)
 	}
 	var fields []string
-	if u.UpdateQuantity != nil {
+	if a.AddLine != nil {
+		fields = append(fields, "addLine")
+	}
+	if a.EndLine != nil {
+		fields = append(fields, "endLine")
+	}
+	if a.UpdateQuantity != nil {
 		fields = append(fields, "updateQuantity")
 	}
-	if u.UpdatePricing != nil {
-		fields = append(fields, "updatePricing")
+	if a.ReplacePrice != nil {
+		fields = append(fields, "replacePrice")
 	}
-	if u.EndAttribute != nil {
-		fields = append(fields, "endAttribute")
+	if a.UpdateTerm != nil {
+		fields = append(fields, "updateTerm")
 	}
-	if u.AddFromCatalog != nil {
-		fields = append(fields, "addFromCatalog")
+	if a.UpdateQuantityLimits != nil {
+		fields = append(fields, "updateQuantityLimits")
 	}
-	if u.AddAttribute != nil {
-		fields = append(fields, "addAttribute")
+	if a.ChangePlan != nil {
+		fields = append(fields, "changePlan")
 	}
-	if u.UpdateLineTerm != nil {
-		fields = append(fields, "updateLineTerm")
+	if a.AddNegotiatedPricing != nil {
+		fields = append(fields, "addNegotiatedPricing")
 	}
-	if u.UpdateOrderTerm != nil {
-		fields = append(fields, "updateOrderTerm")
+	if a.EndNegotiatedPricing != nil {
+		fields = append(fields, "endNegotiatedPricing")
 	}
 	if len(fields) == 0 {
-		if u.Type != "" {
-			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", u, u.Type)
+		if a.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", a, a.Type)
 		}
-		return fmt.Errorf("type %T is empty", u)
+		return fmt.Errorf("type %T is empty", a)
 	}
 	if len(fields) > 1 {
-		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", u, fields)
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", a, fields)
 	}
-	if u.Type != "" {
+	if a.Type != "" {
 		field := fields[0]
-		if u.Type != field {
+		if a.Type != field {
 			return fmt.Errorf(
 				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
-				u,
-				u.Type,
-				u,
+				a,
+				a.Type,
+				a,
 			)
 		}
 	}
 	return nil
 }
 
-type UnifiedAmendmentResponse struct {
-	// Display id of the order.
-	OrderID string `json:"orderId" url:"orderId"`
-	// UUID of the recorded amendment.
-	AmendmentID string `json:"amendmentId" url:"amendmentId"`
-	// Order version after the amendment.
-	Version float64 `json:"version" url:"version"`
-	// When the amendment took effect.
-	EffectiveDate string `json:"effectiveDate" url:"effectiveDate"`
-	// UUIDs of order lines the amendment ended.
-	EndedLineIDs []string `json:"endedLineIds,omitempty" url:"endedLineIds,omitempty"`
-	// UUIDs of order lines the amendment created.
-	CreatedLineIDs []string `json:"createdLineIds,omitempty" url:"createdLineIds,omitempty"`
-	// The compiled plan that was executed. JSON null when no plan was computed.
-	Plan *AmendmentPlan `json:"plan,omitempty" url:"plan,omitempty"`
-
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
-}
-
-func (u *UnifiedAmendmentResponse) GetOrderID() string {
-	if u == nil {
-		return ""
-	}
-	return u.OrderID
-}
-
-func (u *UnifiedAmendmentResponse) GetAmendmentID() string {
-	if u == nil {
-		return ""
-	}
-	return u.AmendmentID
-}
-
-func (u *UnifiedAmendmentResponse) GetVersion() float64 {
-	if u == nil {
-		return 0
-	}
-	return u.Version
-}
-
-func (u *UnifiedAmendmentResponse) GetEffectiveDate() string {
-	if u == nil {
-		return ""
-	}
-	return u.EffectiveDate
-}
-
-func (u *UnifiedAmendmentResponse) GetEndedLineIDs() []string {
-	if u == nil {
-		return nil
-	}
-	return u.EndedLineIDs
-}
-
-func (u *UnifiedAmendmentResponse) GetCreatedLineIDs() []string {
-	if u == nil {
-		return nil
-	}
-	return u.CreatedLineIDs
-}
-
-func (u *UnifiedAmendmentResponse) GetPlan() *AmendmentPlan {
-	if u == nil {
-		return nil
-	}
-	return u.Plan
-}
-
-func (u *UnifiedAmendmentResponse) GetExtraProperties() map[string]interface{} {
-	return u.ExtraProperties
-}
-
-func (u *UnifiedAmendmentResponse) UnmarshalJSON(data []byte) error {
-	type embed UnifiedAmendmentResponse
-	var unmarshaler = struct {
-		embed
-	}{
-		embed: embed(*u),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*u = UnifiedAmendmentResponse(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *u)
-	if err != nil {
-		return err
-	}
-	u.ExtraProperties = extraProperties
-	u.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (u *UnifiedAmendmentResponse) MarshalJSON() ([]byte, error) {
-	type embed UnifiedAmendmentResponse
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*u),
-	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, u.ExtraProperties)
-}
-
-func (u *UnifiedAmendmentResponse) String() string {
-	if len(u.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(u.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(u); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", u)
-}
-
-type UpdateLineTermIntent struct {
-	// Line UUID from the options response.
-	OrderLineID string `json:"orderLineId" url:"orderLineId"`
-	// New line end date (RFC 3339 with offset).
-	NewEndDate time.Time `json:"newEndDate" url:"newEndDate"`
-	// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-	Treatment *UpdateLineTermIntentTreatment `json:"treatment,omitempty" url:"treatment,omitempty"`
+type AmendmentChangeAddLine struct {
+	AddLine *OrderLineInput `json:"addLine" url:"addLine"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (u *UpdateLineTermIntent) GetOrderLineID() string {
-	if u == nil {
-		return ""
-	}
-	return u.OrderLineID
-}
-
-func (u *UpdateLineTermIntent) GetNewEndDate() time.Time {
-	if u == nil {
-		return time.Time{}
-	}
-	return u.NewEndDate
-}
-
-func (u *UpdateLineTermIntent) GetTreatment() *UpdateLineTermIntentTreatment {
-	if u == nil {
+func (a *AmendmentChangeAddLine) GetAddLine() *OrderLineInput {
+	if a == nil {
 		return nil
 	}
-	return u.Treatment
+	return a.AddLine
 }
 
-func (u *UpdateLineTermIntent) GetExtraProperties() map[string]interface{} {
-	return u.extraProperties
+func (a *AmendmentChangeAddLine) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
 }
 
-func (u *UpdateLineTermIntent) UnmarshalJSON(data []byte) error {
-	type embed UpdateLineTermIntent
-	var unmarshaler = struct {
-		embed
-		NewEndDate *internal.DateTime `json:"newEndDate"`
-	}{
-		embed: embed(*u),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*u = UpdateLineTermIntent(unmarshaler.embed)
-	u.NewEndDate = unmarshaler.NewEndDate.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *u)
-	if err != nil {
-		return err
-	}
-	u.extraProperties = extraProperties
-	u.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (u *UpdateLineTermIntent) MarshalJSON() ([]byte, error) {
-	type embed UpdateLineTermIntent
-	var marshaler = struct {
-		embed
-		NewEndDate *internal.DateTime `json:"newEndDate"`
-	}{
-		embed:      embed(*u),
-		NewEndDate: internal.NewDateTime(u.NewEndDate),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (u *UpdateLineTermIntent) String() string {
-	if len(u.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(u.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(u); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", u)
-}
-
-// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-type UpdateLineTermIntentTreatment string
-
-const (
-	UpdateLineTermIntentTreatmentNone                 UpdateLineTermIntentTreatment = "none"
-	UpdateLineTermIntentTreatmentProrate              UpdateLineTermIntentTreatment = "prorate"
-	UpdateLineTermIntentTreatmentSignalsFromAmendment UpdateLineTermIntentTreatment = "signalsFromAmendment"
-	UpdateLineTermIntentTreatmentAllSignalsInPeriod   UpdateLineTermIntentTreatment = "allSignalsInPeriod"
-)
-
-func NewUpdateLineTermIntentTreatmentFromString(s string) (UpdateLineTermIntentTreatment, error) {
-	switch s {
-	case "none":
-		return UpdateLineTermIntentTreatmentNone, nil
-	case "prorate":
-		return UpdateLineTermIntentTreatmentProrate, nil
-	case "signalsFromAmendment":
-		return UpdateLineTermIntentTreatmentSignalsFromAmendment, nil
-	case "allSignalsInPeriod":
-		return UpdateLineTermIntentTreatmentAllSignalsInPeriod, nil
-	}
-	var t UpdateLineTermIntentTreatment
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (u UpdateLineTermIntentTreatment) Ptr() *UpdateLineTermIntentTreatment {
-	return &u
-}
-
-type UpdateOrderTermIntent struct {
-	// New order end date (RFC 3339 with offset). Earlier caps lines that would outlive it; later extends the lines you list.
-	NewEndDate time.Time `json:"newEndDate" url:"newEndDate"`
-	// Dated lines to extend when moving the order end later. Open-ended lines follow automatically.
-	ExtendLineIDs []string `json:"extendLineIds,omitempty" url:"extendLineIds,omitempty"`
-	// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-	Treatment *UpdateOrderTermIntentTreatment `json:"treatment,omitempty" url:"treatment,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (u *UpdateOrderTermIntent) GetNewEndDate() time.Time {
-	if u == nil {
-		return time.Time{}
-	}
-	return u.NewEndDate
-}
-
-func (u *UpdateOrderTermIntent) GetExtendLineIDs() []string {
-	if u == nil {
-		return nil
-	}
-	return u.ExtendLineIDs
-}
-
-func (u *UpdateOrderTermIntent) GetTreatment() *UpdateOrderTermIntentTreatment {
-	if u == nil {
-		return nil
-	}
-	return u.Treatment
-}
-
-func (u *UpdateOrderTermIntent) GetExtraProperties() map[string]interface{} {
-	return u.extraProperties
-}
-
-func (u *UpdateOrderTermIntent) UnmarshalJSON(data []byte) error {
-	type embed UpdateOrderTermIntent
-	var unmarshaler = struct {
-		embed
-		NewEndDate *internal.DateTime `json:"newEndDate"`
-	}{
-		embed: embed(*u),
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	*u = UpdateOrderTermIntent(unmarshaler.embed)
-	u.NewEndDate = unmarshaler.NewEndDate.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *u)
-	if err != nil {
-		return err
-	}
-	u.extraProperties = extraProperties
-	u.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (u *UpdateOrderTermIntent) MarshalJSON() ([]byte, error) {
-	type embed UpdateOrderTermIntent
-	var marshaler = struct {
-		embed
-		NewEndDate *internal.DateTime `json:"newEndDate"`
-	}{
-		embed:      embed(*u),
-		NewEndDate: internal.NewDateTime(u.NewEndDate),
-	}
-	return json.Marshal(marshaler)
-}
-
-func (u *UpdateOrderTermIntent) String() string {
-	if len(u.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(u.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(u); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", u)
-}
-
-// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-type UpdateOrderTermIntentTreatment string
-
-const (
-	UpdateOrderTermIntentTreatmentNone                 UpdateOrderTermIntentTreatment = "none"
-	UpdateOrderTermIntentTreatmentProrate              UpdateOrderTermIntentTreatment = "prorate"
-	UpdateOrderTermIntentTreatmentSignalsFromAmendment UpdateOrderTermIntentTreatment = "signalsFromAmendment"
-	UpdateOrderTermIntentTreatmentAllSignalsInPeriod   UpdateOrderTermIntentTreatment = "allSignalsInPeriod"
-)
-
-func NewUpdateOrderTermIntentTreatmentFromString(s string) (UpdateOrderTermIntentTreatment, error) {
-	switch s {
-	case "none":
-		return UpdateOrderTermIntentTreatmentNone, nil
-	case "prorate":
-		return UpdateOrderTermIntentTreatmentProrate, nil
-	case "signalsFromAmendment":
-		return UpdateOrderTermIntentTreatmentSignalsFromAmendment, nil
-	case "allSignalsInPeriod":
-		return UpdateOrderTermIntentTreatmentAllSignalsInPeriod, nil
-	}
-	var t UpdateOrderTermIntentTreatment
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (u UpdateOrderTermIntentTreatment) Ptr() *UpdateOrderTermIntentTreatment {
-	return &u
-}
-
-type UpdatePricingIntent struct {
-	// Attribute UUID from the options response. Not the order display id.
-	OrderLineAttributeID string `json:"orderLineAttributeId" url:"orderLineAttributeId"`
-	// New unit price. Prefer this over `newPricing` when you are only changing the rate. Amount in cents (minor currency units).
-	NewUnitPriceMinor *int `json:"newUnitPriceMinor,omitempty" url:"newUnitPriceMinor,omitempty"`
-	// Full pricing JSON. Prefer `addFromCatalog` or `newUnitPriceMinor` unless you are replacing the pricing shape.
-	NewPricing map[string]interface{} `json:"newPricing,omitempty" url:"newPricing,omitempty"`
-	// Optional quantity change in the same intent.
-	NewQuantity *int `json:"newQuantity,omitempty" url:"newQuantity,omitempty"`
-	// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-	Treatment *UpdatePricingIntentTreatment `json:"treatment,omitempty" url:"treatment,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (u *UpdatePricingIntent) GetOrderLineAttributeID() string {
-	if u == nil {
-		return ""
-	}
-	return u.OrderLineAttributeID
-}
-
-func (u *UpdatePricingIntent) GetNewUnitPriceMinor() *int {
-	if u == nil {
-		return nil
-	}
-	return u.NewUnitPriceMinor
-}
-
-func (u *UpdatePricingIntent) GetNewPricing() map[string]interface{} {
-	if u == nil {
-		return nil
-	}
-	return u.NewPricing
-}
-
-func (u *UpdatePricingIntent) GetNewQuantity() *int {
-	if u == nil {
-		return nil
-	}
-	return u.NewQuantity
-}
-
-func (u *UpdatePricingIntent) GetTreatment() *UpdatePricingIntentTreatment {
-	if u == nil {
-		return nil
-	}
-	return u.Treatment
-}
-
-func (u *UpdatePricingIntent) GetExtraProperties() map[string]interface{} {
-	return u.extraProperties
-}
-
-func (u *UpdatePricingIntent) UnmarshalJSON(data []byte) error {
-	type unmarshaler UpdatePricingIntent
+func (a *AmendmentChangeAddLine) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentChangeAddLine
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*u = UpdatePricingIntent(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *u)
+	*a = AmendmentChangeAddLine(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
 	if err != nil {
 		return err
 	}
-	u.extraProperties = extraProperties
-	u.rawJSON = json.RawMessage(data)
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (u *UpdatePricingIntent) String() string {
-	if len(u.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(u.rawJSON); err == nil {
+func (a *AmendmentChangeAddLine) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(u); err == nil {
+	if value, err := internal.StringifyJSON(a); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", u)
+	return fmt.Sprintf("%#v", a)
 }
 
-// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-type UpdatePricingIntentTreatment string
-
-const (
-	UpdatePricingIntentTreatmentNone                 UpdatePricingIntentTreatment = "none"
-	UpdatePricingIntentTreatmentProrate              UpdatePricingIntentTreatment = "prorate"
-	UpdatePricingIntentTreatmentSignalsFromAmendment UpdatePricingIntentTreatment = "signalsFromAmendment"
-	UpdatePricingIntentTreatmentAllSignalsInPeriod   UpdatePricingIntentTreatment = "allSignalsInPeriod"
-)
-
-func NewUpdatePricingIntentTreatmentFromString(s string) (UpdatePricingIntentTreatment, error) {
-	switch s {
-	case "none":
-		return UpdatePricingIntentTreatmentNone, nil
-	case "prorate":
-		return UpdatePricingIntentTreatmentProrate, nil
-	case "signalsFromAmendment":
-		return UpdatePricingIntentTreatmentSignalsFromAmendment, nil
-	case "allSignalsInPeriod":
-		return UpdatePricingIntentTreatmentAllSignalsInPeriod, nil
-	}
-	var t UpdatePricingIntentTreatment
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (u UpdatePricingIntentTreatment) Ptr() *UpdatePricingIntentTreatment {
-	return &u
-}
-
-type UpdateQuantityIntent struct {
-	// Attribute UUID from the options response. Not the order display id.
-	OrderLineAttributeID string `json:"orderLineAttributeId" url:"orderLineAttributeId"`
-	// Quantity the attribute should bill at.
-	NewQuantity int `json:"newQuantity" url:"newQuantity"`
-	// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-	Treatment *UpdateQuantityIntentTreatment `json:"treatment,omitempty" url:"treatment,omitempty"`
+type AmendmentChangeAddNegotiatedPricing struct {
+	AddNegotiatedPricing *NegotiatedPricingAmendmentEntryInput `json:"addNegotiatedPricing" url:"addNegotiatedPricing"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (u *UpdateQuantityIntent) GetOrderLineAttributeID() string {
-	if u == nil {
-		return ""
-	}
-	return u.OrderLineAttributeID
-}
-
-func (u *UpdateQuantityIntent) GetNewQuantity() int {
-	if u == nil {
-		return 0
-	}
-	return u.NewQuantity
-}
-
-func (u *UpdateQuantityIntent) GetTreatment() *UpdateQuantityIntentTreatment {
-	if u == nil {
+func (a *AmendmentChangeAddNegotiatedPricing) GetAddNegotiatedPricing() *NegotiatedPricingAmendmentEntryInput {
+	if a == nil {
 		return nil
 	}
-	return u.Treatment
+	return a.AddNegotiatedPricing
 }
 
-func (u *UpdateQuantityIntent) GetExtraProperties() map[string]interface{} {
-	return u.extraProperties
+func (a *AmendmentChangeAddNegotiatedPricing) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
 }
 
-func (u *UpdateQuantityIntent) UnmarshalJSON(data []byte) error {
-	type unmarshaler UpdateQuantityIntent
+func (a *AmendmentChangeAddNegotiatedPricing) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentChangeAddNegotiatedPricing
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*u = UpdateQuantityIntent(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *u)
+	*a = AmendmentChangeAddNegotiatedPricing(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
 	if err != nil {
 		return err
 	}
-	u.extraProperties = extraProperties
-	u.rawJSON = json.RawMessage(data)
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (u *UpdateQuantityIntent) String() string {
-	if len(u.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(u.rawJSON); err == nil {
+func (a *AmendmentChangeAddNegotiatedPricing) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(u); err == nil {
+	if value, err := internal.StringifyJSON(a); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", u)
+	return fmt.Sprintf("%#v", a)
 }
 
-// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-type UpdateQuantityIntentTreatment string
+type AmendmentChangeChangePlan struct {
+	ChangePlan *AmendmentChangePlan `json:"changePlan" url:"changePlan"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentChangeChangePlan) GetChangePlan() *AmendmentChangePlan {
+	if a == nil {
+		return nil
+	}
+	return a.ChangePlan
+}
+
+func (a *AmendmentChangeChangePlan) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentChangeChangePlan) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentChangeChangePlan
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentChangeChangePlan(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentChangeChangePlan) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+type AmendmentChangeEndLine struct {
+	EndLine *AmendmentEndLine `json:"endLine" url:"endLine"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentChangeEndLine) GetEndLine() *AmendmentEndLine {
+	if a == nil {
+		return nil
+	}
+	return a.EndLine
+}
+
+func (a *AmendmentChangeEndLine) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentChangeEndLine) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentChangeEndLine
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentChangeEndLine(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentChangeEndLine) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+type AmendmentChangeEndNegotiatedPricing struct {
+	EndNegotiatedPricing *AmendmentEndNegotiatedPricing `json:"endNegotiatedPricing" url:"endNegotiatedPricing"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentChangeEndNegotiatedPricing) GetEndNegotiatedPricing() *AmendmentEndNegotiatedPricing {
+	if a == nil {
+		return nil
+	}
+	return a.EndNegotiatedPricing
+}
+
+func (a *AmendmentChangeEndNegotiatedPricing) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentChangeEndNegotiatedPricing) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentChangeEndNegotiatedPricing
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentChangeEndNegotiatedPricing(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentChangeEndNegotiatedPricing) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// The plan to move to, and its quantities.
+type AmendmentChangePlan struct {
+	// The `plan_` ID of the plan to move the order to.
+	Plan string `json:"plan" url:"plan"`
+	// `true` keeps the quantities and seat assignments of prices the two plans share.
+	CarryQuantities *bool `json:"carryQuantities,omitempty" url:"carryQuantities,omitempty"`
+	// The purchased quantity of each of the new plan's prices, keyed by the price's ID.
+	Quantities map[string]int `json:"quantities,omitempty" url:"quantities,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentChangePlan) GetPlan() string {
+	if a == nil {
+		return ""
+	}
+	return a.Plan
+}
+
+func (a *AmendmentChangePlan) GetCarryQuantities() *bool {
+	if a == nil {
+		return nil
+	}
+	return a.CarryQuantities
+}
+
+func (a *AmendmentChangePlan) GetQuantities() map[string]int {
+	if a == nil {
+		return nil
+	}
+	return a.Quantities
+}
+
+func (a *AmendmentChangePlan) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentChangePlan) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentChangePlan
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentChangePlan(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentChangePlan) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+type AmendmentChangeReplacePrice struct {
+	ReplacePrice *AmendmentReplacePrice `json:"replacePrice" url:"replacePrice"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentChangeReplacePrice) GetReplacePrice() *AmendmentReplacePrice {
+	if a == nil {
+		return nil
+	}
+	return a.ReplacePrice
+}
+
+func (a *AmendmentChangeReplacePrice) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentChangeReplacePrice) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentChangeReplacePrice
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentChangeReplacePrice(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentChangeReplacePrice) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+type AmendmentChangeUpdateQuantity struct {
+	UpdateQuantity *AmendmentUpdateQuantity `json:"updateQuantity" url:"updateQuantity"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentChangeUpdateQuantity) GetUpdateQuantity() *AmendmentUpdateQuantity {
+	if a == nil {
+		return nil
+	}
+	return a.UpdateQuantity
+}
+
+func (a *AmendmentChangeUpdateQuantity) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentChangeUpdateQuantity) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentChangeUpdateQuantity
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentChangeUpdateQuantity(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentChangeUpdateQuantity) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+type AmendmentChangeUpdateQuantityLimits struct {
+	UpdateQuantityLimits *AmendmentUpdateQuantityLimits `json:"updateQuantityLimits" url:"updateQuantityLimits"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentChangeUpdateQuantityLimits) GetUpdateQuantityLimits() *AmendmentUpdateQuantityLimits {
+	if a == nil {
+		return nil
+	}
+	return a.UpdateQuantityLimits
+}
+
+func (a *AmendmentChangeUpdateQuantityLimits) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentChangeUpdateQuantityLimits) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentChangeUpdateQuantityLimits
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentChangeUpdateQuantityLimits(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentChangeUpdateQuantityLimits) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+type AmendmentChangeUpdateTerm struct {
+	UpdateTerm *AmendmentUpdateTerm `json:"updateTerm" url:"updateTerm"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentChangeUpdateTerm) GetUpdateTerm() *AmendmentUpdateTerm {
+	if a == nil {
+		return nil
+	}
+	return a.UpdateTerm
+}
+
+func (a *AmendmentChangeUpdateTerm) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentChangeUpdateTerm) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentChangeUpdateTerm
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentChangeUpdateTerm(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentChangeUpdateTerm) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// A commit amount: an exact decimal string in minor units and a currency.
+type AmendmentCommitAmount struct {
+	// The commit's amount after this amendment, exact: a decimal string in the currency's minor units, up to 15 decimal places, rounded half-up at the 15th. A pro-rated amount isn't rounded to whole minor units: $1,000 kept for 7 of 31 days is `"22580.645161290322581"`.
+	Amount string `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`. Must be enabled on your account.
+	Currency string `json:"currency" url:"currency"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentCommitAmount) GetAmount() string {
+	if a == nil {
+		return ""
+	}
+	return a.Amount
+}
+
+func (a *AmendmentCommitAmount) GetCurrency() string {
+	if a == nil {
+		return ""
+	}
+	return a.Currency
+}
+
+func (a *AmendmentCommitAmount) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentCommitAmount) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentCommitAmount
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentCommitAmount(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentCommitAmount) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// What an amendment does to one commit.
+type AmendmentCommitEffect struct {
+	Amount *AmendmentCommitAmount `json:"amount" url:"amount"`
+	// The commit's `cmt_` ID.
+	Commit string `json:"commit" url:"commit"`
+	// `prorated`: its amount changes with the term. `unchanged`: the amendment leaves it. `added`: the amendment adds it.
+	Outcome AmendmentCommitEffectOutcome `json:"outcome" url:"outcome"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentCommitEffect) GetAmount() *AmendmentCommitAmount {
+	if a == nil {
+		return nil
+	}
+	return a.Amount
+}
+
+func (a *AmendmentCommitEffect) GetCommit() string {
+	if a == nil {
+		return ""
+	}
+	return a.Commit
+}
+
+func (a *AmendmentCommitEffect) GetOutcome() AmendmentCommitEffectOutcome {
+	if a == nil {
+		return ""
+	}
+	return a.Outcome
+}
+
+func (a *AmendmentCommitEffect) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentCommitEffect) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentCommitEffect
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentCommitEffect(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentCommitEffect) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// `prorated`: its amount changes with the term. `unchanged`: the amendment leaves it. `added`: the amendment adds it.
+type AmendmentCommitEffectOutcome string
 
 const (
-	UpdateQuantityIntentTreatmentNone                 UpdateQuantityIntentTreatment = "none"
-	UpdateQuantityIntentTreatmentProrate              UpdateQuantityIntentTreatment = "prorate"
-	UpdateQuantityIntentTreatmentSignalsFromAmendment UpdateQuantityIntentTreatment = "signalsFromAmendment"
-	UpdateQuantityIntentTreatmentAllSignalsInPeriod   UpdateQuantityIntentTreatment = "allSignalsInPeriod"
+	AmendmentCommitEffectOutcomeProrated  AmendmentCommitEffectOutcome = "prorated"
+	AmendmentCommitEffectOutcomeUnchanged AmendmentCommitEffectOutcome = "unchanged"
+	AmendmentCommitEffectOutcomeAdded     AmendmentCommitEffectOutcome = "added"
 )
 
-func NewUpdateQuantityIntentTreatmentFromString(s string) (UpdateQuantityIntentTreatment, error) {
+func NewAmendmentCommitEffectOutcomeFromString(s string) (AmendmentCommitEffectOutcome, error) {
 	switch s {
-	case "none":
-		return UpdateQuantityIntentTreatmentNone, nil
-	case "prorate":
-		return UpdateQuantityIntentTreatmentProrate, nil
-	case "signalsFromAmendment":
-		return UpdateQuantityIntentTreatmentSignalsFromAmendment, nil
-	case "allSignalsInPeriod":
-		return UpdateQuantityIntentTreatmentAllSignalsInPeriod, nil
+	case "prorated":
+		return AmendmentCommitEffectOutcomeProrated, nil
+	case "unchanged":
+		return AmendmentCommitEffectOutcomeUnchanged, nil
+	case "added":
+		return AmendmentCommitEffectOutcomeAdded, nil
 	}
-	var t UpdateQuantityIntentTreatment
+	var t AmendmentCommitEffectOutcome
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (u UpdateQuantityIntentTreatment) Ptr() *UpdateQuantityIntentTreatment {
-	return &u
+func (a AmendmentCommitEffectOutcome) Ptr() *AmendmentCommitEffectOutcome {
+	return &a
 }
 
-type UsageAttributionAxisOptions struct {
-	Relevance AmendmentAxisRelevance                    `json:"relevance" url:"relevance"`
-	Options   []*UsageAttributionAxisOptionsOptionsItem `json:"options" url:"options"`
+// The line to end.
+type AmendmentEndLine struct {
+	// The `ordl_` ID of the order line to change.
+	Line string `json:"line" url:"line"`
 
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
 }
 
-func (u *UsageAttributionAxisOptions) GetRelevance() AmendmentAxisRelevance {
-	if u == nil {
+func (a *AmendmentEndLine) GetLine() string {
+	if a == nil {
 		return ""
 	}
-	return u.Relevance
+	return a.Line
 }
 
-func (u *UsageAttributionAxisOptions) GetOptions() []*UsageAttributionAxisOptionsOptionsItem {
-	if u == nil {
-		return nil
+func (a *AmendmentEndLine) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentEndLine) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentEndLine
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
 	}
-	return u.Options
+	*a = AmendmentEndLine(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
 }
 
-func (u *UsageAttributionAxisOptions) GetExtraProperties() map[string]interface{} {
-	return u.ExtraProperties
+func (a *AmendmentEndLine) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
 }
 
-func (u *UsageAttributionAxisOptions) UnmarshalJSON(data []byte) error {
-	type embed UsageAttributionAxisOptions
+// The negotiated pricing entry to end, and when.
+type AmendmentEndNegotiatedPricing struct {
+	// When the entry stops, exclusive. No earlier than the start of the order's open billing period, and no earlier than now on a rate card priced in credits. The entry's own `startsAt` withdraws an entry that hasn't started.
+	EndsAt time.Time `json:"endsAt" url:"endsAt"`
+	// The key of the entry to end: the one with this key in effect at `endsAt`. Entries a migration added to carry it on end with it.
+	Key string `json:"key" url:"key"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentEndNegotiatedPricing) GetEndsAt() time.Time {
+	if a == nil {
+		return time.Time{}
+	}
+	return a.EndsAt
+}
+
+func (a *AmendmentEndNegotiatedPricing) GetKey() string {
+	if a == nil {
+		return ""
+	}
+	return a.Key
+}
+
+func (a *AmendmentEndNegotiatedPricing) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentEndNegotiatedPricing) UnmarshalJSON(data []byte) error {
+	type embed AmendmentEndNegotiatedPricing
 	var unmarshaler = struct {
 		embed
+		EndsAt *internal.DateTime `json:"endsAt"`
 	}{
-		embed: embed(*u),
+		embed: embed(*a),
 	}
 	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*u = UsageAttributionAxisOptions(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *u)
+	*a = AmendmentEndNegotiatedPricing(unmarshaler.embed)
+	a.EndsAt = unmarshaler.EndsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
 	if err != nil {
 		return err
 	}
-	u.ExtraProperties = extraProperties
-	u.rawJSON = json.RawMessage(data)
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (u *UsageAttributionAxisOptions) MarshalJSON() ([]byte, error) {
-	type embed UsageAttributionAxisOptions
+func (a *AmendmentEndNegotiatedPricing) MarshalJSON() ([]byte, error) {
+	type embed AmendmentEndNegotiatedPricing
 	var marshaler = struct {
 		embed
+		EndsAt *internal.DateTime `json:"endsAt"`
 	}{
-		embed: embed(*u),
+		embed:  embed(*a),
+		EndsAt: internal.NewDateTime(a.EndsAt),
 	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, u.ExtraProperties)
+	return json.Marshal(marshaler)
 }
 
-func (u *UsageAttributionAxisOptions) String() string {
-	if len(u.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(u.rawJSON); err == nil {
+func (a *AmendmentEndNegotiatedPricing) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(u); err == nil {
+	if value, err := internal.StringifyJSON(a); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", u)
+	return fmt.Sprintf("%#v", a)
 }
 
-type UsageAttributionAxisOptionsOptionsItem struct {
-	Value UsageAttributionAxisValue `json:"value" url:"value"`
-	// True when this is the value used if you omit the choice.
-	IsDefault bool `json:"isDefault" url:"isDefault"`
-	// False when this option cannot be chosen for this intent.
-	Available bool `json:"available" url:"available"`
-	// Why the option is unavailable, when `available` is false.
-	UnavailableReason *string `json:"unavailableReason,omitempty" url:"unavailableReason,omitempty"`
+// A page of a list, newest first.
+type AmendmentList struct {
+	// The type of object. Always `list`.
+	Object AmendmentListObject `json:"object" url:"object"`
+	// The resources on this page.
+	Data []*Amendment `json:"data" url:"data"`
+	// Whether another page follows this one.
+	HasMore bool `json:"hasMore" url:"hasMore"`
+	// Send it as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"nextCursor,omitempty" url:"nextCursor,omitempty"`
 
-	ExtraProperties map[string]interface{} `json:"-" url:"-"`
-
-	rawJSON json.RawMessage
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
 }
 
-func (u *UsageAttributionAxisOptionsOptionsItem) GetValue() UsageAttributionAxisValue {
-	if u == nil {
+func (a *AmendmentList) GetObject() AmendmentListObject {
+	if a == nil {
 		return ""
 	}
-	return u.Value
+	return a.Object
 }
 
-func (u *UsageAttributionAxisOptionsOptionsItem) GetIsDefault() bool {
-	if u == nil {
-		return false
-	}
-	return u.IsDefault
-}
-
-func (u *UsageAttributionAxisOptionsOptionsItem) GetAvailable() bool {
-	if u == nil {
-		return false
-	}
-	return u.Available
-}
-
-func (u *UsageAttributionAxisOptionsOptionsItem) GetUnavailableReason() *string {
-	if u == nil {
+func (a *AmendmentList) GetData() []*Amendment {
+	if a == nil {
 		return nil
 	}
-	return u.UnavailableReason
+	return a.Data
 }
 
-func (u *UsageAttributionAxisOptionsOptionsItem) GetExtraProperties() map[string]interface{} {
-	return u.ExtraProperties
+func (a *AmendmentList) GetHasMore() bool {
+	if a == nil {
+		return false
+	}
+	return a.HasMore
 }
 
-func (u *UsageAttributionAxisOptionsOptionsItem) UnmarshalJSON(data []byte) error {
-	type embed UsageAttributionAxisOptionsOptionsItem
+func (a *AmendmentList) GetNextCursor() *string {
+	if a == nil {
+		return nil
+	}
+	return a.NextCursor
+}
+
+func (a *AmendmentList) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentList) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentList
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentList(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentList) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// The type of object. Always `list`.
+type AmendmentListObject string
+
+const (
+	AmendmentListObjectList AmendmentListObject = "list"
+)
+
+func NewAmendmentListObjectFromString(s string) (AmendmentListObject, error) {
+	switch s {
+	case "list":
+		return AmendmentListObjectList, nil
+	}
+	var t AmendmentListObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (a AmendmentListObject) Ptr() *AmendmentListObject {
+	return &a
+}
+
+// A proration credit or charge the amendment makes. `amount` is negative for a credit and positive for a charge, in minor units, as billing calculated it.
+type AmendmentMoneyEffect struct {
+	Amount *Money `json:"amount" url:"amount"`
+	// `true` when billing settles the exact amount at the first billing run on or after `effectiveAt`, from what it has billed by then; `amount` is its estimate now.
+	Estimated bool `json:"estimated" url:"estimated"`
+	// `now`: invoiced when the amendment is created. `nextInvoice`: carried by the line's next invoice on or after the amendment's `effectiveAt`.
+	Invoice AmendmentMoneyEffectInvoice `json:"invoice" url:"invoice"`
+	// The `ordl_` line the credit or charge is for. Null for a line the amendment adds, which has no ID until the amendment is created.
+	Line *string `json:"line,omitempty" url:"line,omitempty"`
+	// `prorationCredit`: the unused part of what the line was charged. `prorationCharge`: the rest of the period at the new terms. `firstPeriodCharge`: a whole period charged for an added line's first, partial period.
+	Type AmendmentMoneyEffectType `json:"type" url:"type"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentMoneyEffect) GetAmount() *Money {
+	if a == nil {
+		return nil
+	}
+	return a.Amount
+}
+
+func (a *AmendmentMoneyEffect) GetEstimated() bool {
+	if a == nil {
+		return false
+	}
+	return a.Estimated
+}
+
+func (a *AmendmentMoneyEffect) GetInvoice() AmendmentMoneyEffectInvoice {
+	if a == nil {
+		return ""
+	}
+	return a.Invoice
+}
+
+func (a *AmendmentMoneyEffect) GetLine() *string {
+	if a == nil {
+		return nil
+	}
+	return a.Line
+}
+
+func (a *AmendmentMoneyEffect) GetType() AmendmentMoneyEffectType {
+	if a == nil {
+		return ""
+	}
+	return a.Type
+}
+
+func (a *AmendmentMoneyEffect) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentMoneyEffect) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentMoneyEffect
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentMoneyEffect(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentMoneyEffect) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// `now`: invoiced when the amendment is created. `nextInvoice`: carried by the line's next invoice on or after the amendment's `effectiveAt`.
+type AmendmentMoneyEffectInvoice string
+
+const (
+	AmendmentMoneyEffectInvoiceNow         AmendmentMoneyEffectInvoice = "now"
+	AmendmentMoneyEffectInvoiceNextInvoice AmendmentMoneyEffectInvoice = "nextInvoice"
+)
+
+func NewAmendmentMoneyEffectInvoiceFromString(s string) (AmendmentMoneyEffectInvoice, error) {
+	switch s {
+	case "now":
+		return AmendmentMoneyEffectInvoiceNow, nil
+	case "nextInvoice":
+		return AmendmentMoneyEffectInvoiceNextInvoice, nil
+	}
+	var t AmendmentMoneyEffectInvoice
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (a AmendmentMoneyEffectInvoice) Ptr() *AmendmentMoneyEffectInvoice {
+	return &a
+}
+
+// `prorationCredit`: the unused part of what the line was charged. `prorationCharge`: the rest of the period at the new terms. `firstPeriodCharge`: a whole period charged for an added line's first, partial period.
+type AmendmentMoneyEffectType string
+
+const (
+	AmendmentMoneyEffectTypeProrationCredit   AmendmentMoneyEffectType = "prorationCredit"
+	AmendmentMoneyEffectTypeProrationCharge   AmendmentMoneyEffectType = "prorationCharge"
+	AmendmentMoneyEffectTypeFirstPeriodCharge AmendmentMoneyEffectType = "firstPeriodCharge"
+)
+
+func NewAmendmentMoneyEffectTypeFromString(s string) (AmendmentMoneyEffectType, error) {
+	switch s {
+	case "prorationCredit":
+		return AmendmentMoneyEffectTypeProrationCredit, nil
+	case "prorationCharge":
+		return AmendmentMoneyEffectTypeProrationCharge, nil
+	case "firstPeriodCharge":
+		return AmendmentMoneyEffectTypeFirstPeriodCharge, nil
+	}
+	var t AmendmentMoneyEffectType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (a AmendmentMoneyEffectType) Ptr() *AmendmentMoneyEffectType {
+	return &a
+}
+
+// The type of object. Always `amendment`.
+type AmendmentObject string
+
+const (
+	AmendmentObjectAmendment AmendmentObject = "amendment"
+)
+
+func NewAmendmentObjectFromString(s string) (AmendmentObject, error) {
+	switch s {
+	case "amendment":
+		return AmendmentObjectAmendment, nil
+	}
+	var t AmendmentObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (a AmendmentObject) Ptr() *AmendmentObject {
+	return &a
+}
+
+// What the changes would do, calculated by billing without changing anything.
+type AmendmentPreview struct {
+	// The type of object. Always `amendmentPreview`.
+	Object AmendmentPreviewObject `json:"object" url:"object"`
+	// The previewed changes.
+	Changes []*AmendmentChange `json:"changes" url:"changes"`
+	// What happens to each commit. Empty until amendments can change commits.
+	Commits []*AmendmentCommitEffect `json:"commits" url:"commits"`
+	// Whether a plan change moves the order to a dearer plan, a cheaper one or one at the same price; `null` with no plan change, which is every preview today.
+	Direction *AmendmentPreviewDirection `json:"direction,omitempty" url:"direction,omitempty"`
+	// When the changes would take effect: now, or the `effectiveAt` sent.
+	EffectiveAt time.Time `json:"effectiveAt" url:"effectiveAt"`
+	// Proration credits and charges, as billing calculated them. Empty when the changes move no money until the next invoice.
+	MoneyEffects []*AmendmentMoneyEffect `json:"moneyEffects" url:"moneyEffects"`
+	// The order's negotiated pricing after these changes.
+	NegotiatedPricing []*NegotiatedPricingEntry `json:"negotiatedPricing" url:"negotiatedPricing"`
+	// Send it, with the same changes, `effectiveAt` and `proration`, to create the amendment exactly as previewed. Creating fails with `preview_stale` once the order has changed.
+	PreviewToken string `json:"previewToken" url:"previewToken"`
+	// Consequences to review before creating the amendment. None are returned yet.
+	Warnings []*AmendmentWarning `json:"warnings" url:"warnings"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentPreview) GetObject() AmendmentPreviewObject {
+	if a == nil {
+		return ""
+	}
+	return a.Object
+}
+
+func (a *AmendmentPreview) GetChanges() []*AmendmentChange {
+	if a == nil {
+		return nil
+	}
+	return a.Changes
+}
+
+func (a *AmendmentPreview) GetCommits() []*AmendmentCommitEffect {
+	if a == nil {
+		return nil
+	}
+	return a.Commits
+}
+
+func (a *AmendmentPreview) GetDirection() *AmendmentPreviewDirection {
+	if a == nil {
+		return nil
+	}
+	return a.Direction
+}
+
+func (a *AmendmentPreview) GetEffectiveAt() time.Time {
+	if a == nil {
+		return time.Time{}
+	}
+	return a.EffectiveAt
+}
+
+func (a *AmendmentPreview) GetMoneyEffects() []*AmendmentMoneyEffect {
+	if a == nil {
+		return nil
+	}
+	return a.MoneyEffects
+}
+
+func (a *AmendmentPreview) GetNegotiatedPricing() []*NegotiatedPricingEntry {
+	if a == nil {
+		return nil
+	}
+	return a.NegotiatedPricing
+}
+
+func (a *AmendmentPreview) GetPreviewToken() string {
+	if a == nil {
+		return ""
+	}
+	return a.PreviewToken
+}
+
+func (a *AmendmentPreview) GetWarnings() []*AmendmentWarning {
+	if a == nil {
+		return nil
+	}
+	return a.Warnings
+}
+
+func (a *AmendmentPreview) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentPreview) UnmarshalJSON(data []byte) error {
+	type embed AmendmentPreview
 	var unmarshaler = struct {
 		embed
+		EffectiveAt *internal.DateTime `json:"effectiveAt"`
 	}{
-		embed: embed(*u),
+		embed: embed(*a),
 	}
 	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*u = UsageAttributionAxisOptionsOptionsItem(unmarshaler.embed)
-	extraProperties, err := internal.ExtractExtraProperties(data, *u)
+	*a = AmendmentPreview(unmarshaler.embed)
+	a.EffectiveAt = unmarshaler.EffectiveAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
 	if err != nil {
 		return err
 	}
-	u.ExtraProperties = extraProperties
-	u.rawJSON = json.RawMessage(data)
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (u *UsageAttributionAxisOptionsOptionsItem) MarshalJSON() ([]byte, error) {
-	type embed UsageAttributionAxisOptionsOptionsItem
+func (a *AmendmentPreview) MarshalJSON() ([]byte, error) {
+	type embed AmendmentPreview
 	var marshaler = struct {
 		embed
+		EffectiveAt *internal.DateTime `json:"effectiveAt"`
 	}{
-		embed: embed(*u),
+		embed:       embed(*a),
+		EffectiveAt: internal.NewDateTime(a.EffectiveAt),
 	}
-	return internal.MarshalJSONWithExtraProperties(marshaler, u.ExtraProperties)
+	return json.Marshal(marshaler)
 }
 
-func (u *UsageAttributionAxisOptionsOptionsItem) String() string {
-	if len(u.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(u.rawJSON); err == nil {
+func (a *AmendmentPreview) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(u); err == nil {
+	if value, err := internal.StringifyJSON(a); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", u)
+	return fmt.Sprintf("%#v", a)
 }
 
-// Which usage signals the new rate covers: only ones from the amendment on, or every signal in the current period.
-type UsageAttributionAxisValue string
+// Whether a plan change moves the order to a dearer plan, a cheaper one or one at the same price; `null` with no plan change, which is every preview today.
+type AmendmentPreviewDirection string
 
 const (
-	UsageAttributionAxisValueSignalsFromAmendment UsageAttributionAxisValue = "signalsFromAmendment"
-	UsageAttributionAxisValueAllSignalsInPeriod   UsageAttributionAxisValue = "allSignalsInPeriod"
+	AmendmentPreviewDirectionUpgrade   AmendmentPreviewDirection = "upgrade"
+	AmendmentPreviewDirectionDowngrade AmendmentPreviewDirection = "downgrade"
+	AmendmentPreviewDirectionLateral   AmendmentPreviewDirection = "lateral"
 )
 
-func NewUsageAttributionAxisValueFromString(s string) (UsageAttributionAxisValue, error) {
+func NewAmendmentPreviewDirectionFromString(s string) (AmendmentPreviewDirection, error) {
 	switch s {
-	case "signalsFromAmendment":
-		return UsageAttributionAxisValueSignalsFromAmendment, nil
-	case "allSignalsInPeriod":
-		return UsageAttributionAxisValueAllSignalsInPeriod, nil
+	case "upgrade":
+		return AmendmentPreviewDirectionUpgrade, nil
+	case "downgrade":
+		return AmendmentPreviewDirectionDowngrade, nil
+	case "lateral":
+		return AmendmentPreviewDirectionLateral, nil
 	}
-	var t UsageAttributionAxisValue
+	var t AmendmentPreviewDirection
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (u UsageAttributionAxisValue) Ptr() *UsageAttributionAxisValue {
-	return &u
+func (a AmendmentPreviewDirection) Ptr() *AmendmentPreviewDirection {
+	return &a
 }
 
-// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-type UnifiedAmendmentExecuteRequestDefaultTreatment string
+// The type of object. Always `amendmentPreview`.
+type AmendmentPreviewObject string
 
 const (
-	UnifiedAmendmentExecuteRequestDefaultTreatmentNone                 UnifiedAmendmentExecuteRequestDefaultTreatment = "none"
-	UnifiedAmendmentExecuteRequestDefaultTreatmentProrate              UnifiedAmendmentExecuteRequestDefaultTreatment = "prorate"
-	UnifiedAmendmentExecuteRequestDefaultTreatmentSignalsFromAmendment UnifiedAmendmentExecuteRequestDefaultTreatment = "signalsFromAmendment"
-	UnifiedAmendmentExecuteRequestDefaultTreatmentAllSignalsInPeriod   UnifiedAmendmentExecuteRequestDefaultTreatment = "allSignalsInPeriod"
+	AmendmentPreviewObjectAmendmentPreview AmendmentPreviewObject = "amendmentPreview"
 )
 
-func NewUnifiedAmendmentExecuteRequestDefaultTreatmentFromString(s string) (UnifiedAmendmentExecuteRequestDefaultTreatment, error) {
+func NewAmendmentPreviewObjectFromString(s string) (AmendmentPreviewObject, error) {
 	switch s {
+	case "amendmentPreview":
+		return AmendmentPreviewObjectAmendmentPreview, nil
+	}
+	var t AmendmentPreviewObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (a AmendmentPreviewObject) Ptr() *AmendmentPreviewObject {
+	return &a
+}
+
+// The line and the price that replaces its fees.
+type AmendmentReplacePrice struct {
+	// The `ordl_` ID of the order line to change.
+	Line string `json:"line" url:"line"`
+	// The price to bill the line on instead, by the ID an order line shows in `price.price` (`prc_` once prices have stored IDs).
+	Price string `json:"price" url:"price"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentReplacePrice) GetLine() string {
+	if a == nil {
+		return ""
+	}
+	return a.Line
+}
+
+func (a *AmendmentReplacePrice) GetPrice() string {
+	if a == nil {
+		return ""
+	}
+	return a.Price
+}
+
+func (a *AmendmentReplacePrice) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentReplacePrice) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentReplacePrice
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentReplacePrice(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentReplacePrice) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// How this amendment was made. `api` for one created with `createAmendment`; `other` for one whose source wasn't recorded. New types may be added for amendments made after their source is recorded; an `other` amendment never changes type.
+type AmendmentSource struct {
+	Type  string
+	API   *AmendmentSourceAPI
+	Other *AmendmentSourceOther
+}
+
+func (a *AmendmentSource) GetType() string {
+	if a == nil {
+		return ""
+	}
+	return a.Type
+}
+
+func (a *AmendmentSource) GetAPI() *AmendmentSourceAPI {
+	if a == nil {
+		return nil
+	}
+	return a.API
+}
+
+func (a *AmendmentSource) GetOther() *AmendmentSourceOther {
+	if a == nil {
+		return nil
+	}
+	return a.Other
+}
+
+func (a *AmendmentSource) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	a.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", a)
+	}
+	switch unmarshaler.Type {
+	case "api":
+		value := new(AmendmentSourceAPI)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		a.API = value
+	case "other":
+		value := new(AmendmentSourceOther)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		a.Other = value
+	}
+	return nil
+}
+
+func (a AmendmentSource) MarshalJSON() ([]byte, error) {
+	if err := a.validate(); err != nil {
+		return nil, err
+	}
+	if a.API != nil {
+		return internal.MarshalJSONWithExtraProperty(a.API, "type", "api")
+	}
+	if a.Other != nil {
+		return internal.MarshalJSONWithExtraProperty(a.Other, "type", "other")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", a)
+}
+
+type AmendmentSourceVisitor interface {
+	VisitAPI(*AmendmentSourceAPI) error
+	VisitOther(*AmendmentSourceOther) error
+}
+
+func (a *AmendmentSource) Accept(visitor AmendmentSourceVisitor) error {
+	if a.API != nil {
+		return visitor.VisitAPI(a.API)
+	}
+	if a.Other != nil {
+		return visitor.VisitOther(a.Other)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", a)
+}
+
+func (a *AmendmentSource) validate() error {
+	if a == nil {
+		return fmt.Errorf("type %T is nil", a)
+	}
+	var fields []string
+	if a.API != nil {
+		fields = append(fields, "api")
+	}
+	if a.Other != nil {
+		fields = append(fields, "other")
+	}
+	if len(fields) == 0 {
+		if a.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", a, a.Type)
+		}
+		return fmt.Errorf("type %T is empty", a)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", a, fields)
+	}
+	if a.Type != "" {
+		field := fields[0]
+		if a.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				a,
+				a.Type,
+				a,
+			)
+		}
+	}
+	return nil
+}
+
+type AmendmentSourceAPI struct {
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentSourceAPI) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentSourceAPI) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentSourceAPI
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentSourceAPI(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentSourceAPI) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+type AmendmentSourceOther struct {
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentSourceOther) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentSourceOther) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentSourceOther
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentSourceOther(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentSourceOther) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// Where the amendment is, from its dates: `scheduled` until its `effectiveAt`, then `completed`. `canceled`: withdrawn before it took effect. An amendment applied now is `completed` at once. More statuses may be added.
+type AmendmentStatus string
+
+const (
+	AmendmentStatusScheduled AmendmentStatus = "scheduled"
+	AmendmentStatusCompleted AmendmentStatus = "completed"
+	AmendmentStatusCanceled  AmendmentStatus = "canceled"
+)
+
+func NewAmendmentStatusFromString(s string) (AmendmentStatus, error) {
+	switch s {
+	case "scheduled":
+		return AmendmentStatusScheduled, nil
+	case "completed":
+		return AmendmentStatusCompleted, nil
+	case "canceled":
+		return AmendmentStatusCanceled, nil
+	}
+	var t AmendmentStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (a AmendmentStatus) Ptr() *AmendmentStatus {
+	return &a
+}
+
+// The line and its new quantity.
+type AmendmentUpdateQuantity struct {
+	// The `ordl_` ID of the order line to change.
+	Line string `json:"line" url:"line"`
+	// The line's new purchased quantity.
+	Quantity int `json:"quantity" url:"quantity"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentUpdateQuantity) GetLine() string {
+	if a == nil {
+		return ""
+	}
+	return a.Line
+}
+
+func (a *AmendmentUpdateQuantity) GetQuantity() int {
+	if a == nil {
+		return 0
+	}
+	return a.Quantity
+}
+
+func (a *AmendmentUpdateQuantity) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentUpdateQuantity) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentUpdateQuantity
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentUpdateQuantity(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentUpdateQuantity) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// The line and its new quantity limits.
+type AmendmentUpdateQuantityLimits struct {
+	// The `ordl_` ID of the order line to change.
+	Line           string          `json:"line" url:"line"`
+	QuantityLimits *QuantityLimits `json:"quantityLimits" url:"quantityLimits"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentUpdateQuantityLimits) GetLine() string {
+	if a == nil {
+		return ""
+	}
+	return a.Line
+}
+
+func (a *AmendmentUpdateQuantityLimits) GetQuantityLimits() *QuantityLimits {
+	if a == nil {
+		return nil
+	}
+	return a.QuantityLimits
+}
+
+func (a *AmendmentUpdateQuantityLimits) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentUpdateQuantityLimits) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentUpdateQuantityLimits
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentUpdateQuantityLimits(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentUpdateQuantityLimits) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// The order's new end.
+type AmendmentUpdateTerm struct {
+	// The order's new end, exclusive: the first instant it no longer runs.
+	EndsAt time.Time `json:"endsAt" url:"endsAt"`
+	// `true` moves the lines that end with the order's old end to the new one; `false` leaves them. It matters only when the end moves later.
+	ExtendLines *bool `json:"extendLines,omitempty" url:"extendLines,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentUpdateTerm) GetEndsAt() time.Time {
+	if a == nil {
+		return time.Time{}
+	}
+	return a.EndsAt
+}
+
+func (a *AmendmentUpdateTerm) GetExtendLines() *bool {
+	if a == nil {
+		return nil
+	}
+	return a.ExtendLines
+}
+
+func (a *AmendmentUpdateTerm) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentUpdateTerm) UnmarshalJSON(data []byte) error {
+	type embed AmendmentUpdateTerm
+	var unmarshaler = struct {
+		embed
+		EndsAt *internal.DateTime `json:"endsAt"`
+	}{
+		embed: embed(*a),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*a = AmendmentUpdateTerm(unmarshaler.embed)
+	a.EndsAt = unmarshaler.EndsAt.Time()
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentUpdateTerm) MarshalJSON() ([]byte, error) {
+	type embed AmendmentUpdateTerm
+	var marshaler = struct {
+		embed
+		EndsAt *internal.DateTime `json:"endsAt"`
+	}{
+		embed:  embed(*a),
+		EndsAt: internal.NewDateTime(a.EndsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (a *AmendmentUpdateTerm) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// A consequence to review before creating the amendment. Warning codes are registered like error codes.
+type AmendmentWarning struct {
+	// A registered warning code, stable to branch on. Expect new codes.
+	Code string `json:"code" url:"code"`
+	// What to review, for a person.
+	Message string `json:"message" url:"message"`
+	// The request field it is about, e.g. `changes[0]`, or null.
+	Param *string `json:"param,omitempty" url:"param,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (a *AmendmentWarning) GetCode() string {
+	if a == nil {
+		return ""
+	}
+	return a.Code
+}
+
+func (a *AmendmentWarning) GetMessage() string {
+	if a == nil {
+		return ""
+	}
+	return a.Message
+}
+
+func (a *AmendmentWarning) GetParam() *string {
+	if a == nil {
+		return nil
+	}
+	return a.Param
+}
+
+func (a *AmendmentWarning) GetExtraProperties() map[string]interface{} {
+	return a.extraProperties
+}
+
+func (a *AmendmentWarning) UnmarshalJSON(data []byte) error {
+	type unmarshaler AmendmentWarning
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*a = AmendmentWarning(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *a)
+	if err != nil {
+		return err
+	}
+	a.extraProperties = extraProperties
+	a.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (a *AmendmentWarning) String() string {
+	if len(a.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(a.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(a); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", a)
+}
+
+// Eligible products or prices, never both.
+type ChargeScope struct {
+	ChargeScopeProducts *ChargeScopeProducts
+	ChargeScopePrices   *ChargeScopePrices
+
+	typ string
+}
+
+func (c *ChargeScope) GetChargeScopeProducts() *ChargeScopeProducts {
+	if c == nil {
+		return nil
+	}
+	return c.ChargeScopeProducts
+}
+
+func (c *ChargeScope) GetChargeScopePrices() *ChargeScopePrices {
+	if c == nil {
+		return nil
+	}
+	return c.ChargeScopePrices
+}
+
+func (c *ChargeScope) UnmarshalJSON(data []byte) error {
+	valueChargeScopeProducts := new(ChargeScopeProducts)
+	if err := json.Unmarshal(data, &valueChargeScopeProducts); err == nil {
+		c.typ = "ChargeScopeProducts"
+		c.ChargeScopeProducts = valueChargeScopeProducts
+		return nil
+	}
+	valueChargeScopePrices := new(ChargeScopePrices)
+	if err := json.Unmarshal(data, &valueChargeScopePrices); err == nil {
+		c.typ = "ChargeScopePrices"
+		c.ChargeScopePrices = valueChargeScopePrices
+		return nil
+	}
+	return fmt.Errorf("%s cannot be deserialized as a %T", data, c)
+}
+
+func (c ChargeScope) MarshalJSON() ([]byte, error) {
+	if c.typ == "ChargeScopeProducts" || c.ChargeScopeProducts != nil {
+		return json.Marshal(c.ChargeScopeProducts)
+	}
+	if c.typ == "ChargeScopePrices" || c.ChargeScopePrices != nil {
+		return json.Marshal(c.ChargeScopePrices)
+	}
+	return nil, fmt.Errorf("type %T does not include a non-empty union type", c)
+}
+
+type ChargeScopeVisitor interface {
+	VisitChargeScopeProducts(*ChargeScopeProducts) error
+	VisitChargeScopePrices(*ChargeScopePrices) error
+}
+
+func (c *ChargeScope) Accept(visitor ChargeScopeVisitor) error {
+	if c.typ == "ChargeScopeProducts" || c.ChargeScopeProducts != nil {
+		return visitor.VisitChargeScopeProducts(c.ChargeScopeProducts)
+	}
+	if c.typ == "ChargeScopePrices" || c.ChargeScopePrices != nil {
+		return visitor.VisitChargeScopePrices(c.ChargeScopePrices)
+	}
+	return fmt.Errorf("type %T does not include a non-empty union type", c)
+}
+
+type ChargeScopePrices struct {
+	// Prices eligible for the grant or commit.
+	Prices []string `json:"prices" url:"prices"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *ChargeScopePrices) GetPrices() []string {
+	if c == nil {
+		return nil
+	}
+	return c.Prices
+}
+
+func (c *ChargeScopePrices) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *ChargeScopePrices) UnmarshalJSON(data []byte) error {
+	type unmarshaler ChargeScopePrices
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = ChargeScopePrices(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *ChargeScopePrices) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+type ChargeScopeProducts struct {
+	// Products eligible for the grant or commit.
+	Products []string `json:"products" url:"products"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *ChargeScopeProducts) GetProducts() []string {
+	if c == nil {
+		return nil
+	}
+	return c.Products
+}
+
+func (c *ChargeScopeProducts) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *ChargeScopeProducts) UnmarshalJSON(data []byte) error {
+	type unmarshaler ChargeScopeProducts
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = ChargeScopeProducts(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *ChargeScopeProducts) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// A spend commitment.
+type InlineCommit struct {
+	// Committed amount in minor currency units.
+	Amount int `json:"amount" url:"amount"`
+	// Lowercase ISO 4217 currency code, e.g. `usd`. Must be enabled on your account.
+	Currency string `json:"currency" url:"currency"`
+	// Reset each cycle or once across the term.
+	Period InlineCommitPeriod `json:"period" url:"period"`
+	// `invoicedMinimum`: Invoice the minimum shortfall. `prepaid`: Draw down prepaid money.
+	Type InlineCommitType `json:"type" url:"type"`
+	// What your customers see on invoices, credit notes, checkout and the portal; null uses the resource name.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// Commit end; defaults to the order.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// Minimum commitment settings. Only when `type` is `invoicedMinimum`.
+	InvoicedMinimum *InlineCommitInvoicedMinimum `json:"invoicedMinimum,omitempty" url:"invoicedMinimum,omitempty"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"metadata,omitempty"`
+	// The resource name.
+	Name *string `json:"name,omitempty" url:"name,omitempty"`
+	// Required when `type` is `prepaid`.
+	Prepaid *PrepaidCommitSettings `json:"prepaid,omitempty" url:"prepaid,omitempty"`
+	Scope   *ChargeScope           `json:"scope,omitempty" url:"scope,omitempty"`
+	// Commit start; defaults to the order.
+	StartsAt *time.Time `json:"startsAt,omitempty" url:"startsAt,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InlineCommit) GetAmount() int {
+	if i == nil {
+		return 0
+	}
+	return i.Amount
+}
+
+func (i *InlineCommit) GetCurrency() string {
+	if i == nil {
+		return ""
+	}
+	return i.Currency
+}
+
+func (i *InlineCommit) GetPeriod() InlineCommitPeriod {
+	if i == nil {
+		return ""
+	}
+	return i.Period
+}
+
+func (i *InlineCommit) GetType() InlineCommitType {
+	if i == nil {
+		return ""
+	}
+	return i.Type
+}
+
+func (i *InlineCommit) GetDisplayName() *string {
+	if i == nil {
+		return nil
+	}
+	return i.DisplayName
+}
+
+func (i *InlineCommit) GetEndsAt() *time.Time {
+	if i == nil {
+		return nil
+	}
+	return i.EndsAt
+}
+
+func (i *InlineCommit) GetInvoicedMinimum() *InlineCommitInvoicedMinimum {
+	if i == nil {
+		return nil
+	}
+	return i.InvoicedMinimum
+}
+
+func (i *InlineCommit) GetMetadata() map[string]string {
+	if i == nil {
+		return nil
+	}
+	return i.Metadata
+}
+
+func (i *InlineCommit) GetName() *string {
+	if i == nil {
+		return nil
+	}
+	return i.Name
+}
+
+func (i *InlineCommit) GetPrepaid() *PrepaidCommitSettings {
+	if i == nil {
+		return nil
+	}
+	return i.Prepaid
+}
+
+func (i *InlineCommit) GetScope() *ChargeScope {
+	if i == nil {
+		return nil
+	}
+	return i.Scope
+}
+
+func (i *InlineCommit) GetStartsAt() *time.Time {
+	if i == nil {
+		return nil
+	}
+	return i.StartsAt
+}
+
+func (i *InlineCommit) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InlineCommit) UnmarshalJSON(data []byte) error {
+	type embed InlineCommit
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed: embed(*i),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*i = InlineCommit(unmarshaler.embed)
+	i.EndsAt = unmarshaler.EndsAt.TimePtr()
+	i.StartsAt = unmarshaler.StartsAt.TimePtr()
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InlineCommit) MarshalJSON() ([]byte, error) {
+	type embed InlineCommit
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed:    embed(*i),
+		EndsAt:   internal.NewOptionalDateTime(i.EndsAt),
+		StartsAt: internal.NewOptionalDateTime(i.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (i *InlineCommit) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// Minimum commitment settings. Only when `type` is `invoicedMinimum`.
+type InlineCommitInvoicedMinimum struct {
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InlineCommitInvoicedMinimum) GetExtraProperties() map[string]interface{} {
+	return i.extraProperties
+}
+
+func (i *InlineCommitInvoicedMinimum) UnmarshalJSON(data []byte) error {
+	type unmarshaler InlineCommitInvoicedMinimum
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InlineCommitInvoicedMinimum(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InlineCommitInvoicedMinimum) String() string {
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// Reset each cycle or once across the term.
+type InlineCommitPeriod string
+
+const (
+	InlineCommitPeriodBillingPeriod InlineCommitPeriod = "billingPeriod"
+	InlineCommitPeriodTerm          InlineCommitPeriod = "term"
+)
+
+func NewInlineCommitPeriodFromString(s string) (InlineCommitPeriod, error) {
+	switch s {
+	case "billingPeriod":
+		return InlineCommitPeriodBillingPeriod, nil
+	case "term":
+		return InlineCommitPeriodTerm, nil
+	}
+	var t InlineCommitPeriod
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InlineCommitPeriod) Ptr() *InlineCommitPeriod {
+	return &i
+}
+
+// `invoicedMinimum`: Invoice the minimum shortfall. `prepaid`: Draw down prepaid money.
+type InlineCommitType string
+
+const (
+	InlineCommitTypeInvoicedMinimum InlineCommitType = "invoicedMinimum"
+	InlineCommitTypePrepaid         InlineCommitType = "prepaid"
+)
+
+func NewInlineCommitTypeFromString(s string) (InlineCommitType, error) {
+	switch s {
+	case "invoicedMinimum":
+		return InlineCommitTypeInvoicedMinimum, nil
+	case "prepaid":
+		return InlineCommitTypePrepaid, nil
+	}
+	var t InlineCommitType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (i InlineCommitType) Ptr() *InlineCommitType {
+	return &i
+}
+
+// One negotiated term added by an amendment, with a required `startsAt`. More types may be added.
+type NegotiatedPricingAmendmentEntryInput struct {
+	Type            string
+	ContractedPrice *NegotiatedPricingAmendmentEntryInputContractedPrice
+	Discount        *NegotiatedPricingAmendmentEntryInputDiscount
+	Surcharge       *NegotiatedPricingAmendmentEntryInputSurcharge
+}
+
+func (n *NegotiatedPricingAmendmentEntryInput) GetType() string {
+	if n == nil {
+		return ""
+	}
+	return n.Type
+}
+
+func (n *NegotiatedPricingAmendmentEntryInput) GetContractedPrice() *NegotiatedPricingAmendmentEntryInputContractedPrice {
+	if n == nil {
+		return nil
+	}
+	return n.ContractedPrice
+}
+
+func (n *NegotiatedPricingAmendmentEntryInput) GetDiscount() *NegotiatedPricingAmendmentEntryInputDiscount {
+	if n == nil {
+		return nil
+	}
+	return n.Discount
+}
+
+func (n *NegotiatedPricingAmendmentEntryInput) GetSurcharge() *NegotiatedPricingAmendmentEntryInputSurcharge {
+	if n == nil {
+		return nil
+	}
+	return n.Surcharge
+}
+
+func (n *NegotiatedPricingAmendmentEntryInput) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	n.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", n)
+	}
+	switch unmarshaler.Type {
+	case "contractedPrice":
+		value := new(NegotiatedPricingAmendmentEntryInputContractedPrice)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.ContractedPrice = value
+	case "discount":
+		value := new(NegotiatedPricingAmendmentEntryInputDiscount)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Discount = value
+	case "surcharge":
+		value := new(NegotiatedPricingAmendmentEntryInputSurcharge)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Surcharge = value
+	}
+	return nil
+}
+
+func (n NegotiatedPricingAmendmentEntryInput) MarshalJSON() ([]byte, error) {
+	if err := n.validate(); err != nil {
+		return nil, err
+	}
+	if n.ContractedPrice != nil {
+		return internal.MarshalJSONWithExtraProperty(n.ContractedPrice, "type", "contractedPrice")
+	}
+	if n.Discount != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Discount, "type", "discount")
+	}
+	if n.Surcharge != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Surcharge, "type", "surcharge")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+type NegotiatedPricingAmendmentEntryInputVisitor interface {
+	VisitContractedPrice(*NegotiatedPricingAmendmentEntryInputContractedPrice) error
+	VisitDiscount(*NegotiatedPricingAmendmentEntryInputDiscount) error
+	VisitSurcharge(*NegotiatedPricingAmendmentEntryInputSurcharge) error
+}
+
+func (n *NegotiatedPricingAmendmentEntryInput) Accept(visitor NegotiatedPricingAmendmentEntryInputVisitor) error {
+	if n.ContractedPrice != nil {
+		return visitor.VisitContractedPrice(n.ContractedPrice)
+	}
+	if n.Discount != nil {
+		return visitor.VisitDiscount(n.Discount)
+	}
+	if n.Surcharge != nil {
+		return visitor.VisitSurcharge(n.Surcharge)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+func (n *NegotiatedPricingAmendmentEntryInput) validate() error {
+	if n == nil {
+		return fmt.Errorf("type %T is nil", n)
+	}
+	var fields []string
+	if n.ContractedPrice != nil {
+		fields = append(fields, "contractedPrice")
+	}
+	if n.Discount != nil {
+		fields = append(fields, "discount")
+	}
+	if n.Surcharge != nil {
+		fields = append(fields, "surcharge")
+	}
+	if len(fields) == 0 {
+		if n.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", n, n.Type)
+		}
+		return fmt.Errorf("type %T is empty", n)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", n, fields)
+	}
+	if n.Type != "" {
+		field := fields[0]
+		if n.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				n,
+				n.Type,
+				n,
+			)
+		}
+	}
+	return nil
+}
+
+type NegotiatedPricingAmendmentEntryInputContractedPrice struct {
+	ContractedPrice *NegotiatedPricingContractedPrice `json:"contractedPrice" url:"contractedPrice"`
+	// Your key for this term, unique on the order. Every entry with the same key is the same term over time: to renegotiate, end the entry and add one with the same key from the same instant. Only one entry per key is in effect at a time.
+	Key string `json:"key" url:"key"`
+	// When the entry takes effect, inclusive. On `orders.create` it defaults to the order's `startsAt`; an amendment must send it.
+	StartsAt time.Time                `json:"startsAt" url:"startsAt"`
+	Target   *NegotiatedPricingTarget `json:"target" url:"target"`
+	// Text your customers see for this entry on invoices, credit notes, checkout and the customer portal, or null to use the target's own label. Up to 250 characters.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// When the entry stops, exclusive, or null to end with the order. Defaults to null.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+	ReportAs *NegotiatedPricingAmendmentEntryInputContractedPriceReportAs `json:"reportAs,omitempty" url:"reportAs,omitempty"`
+	Source   *NegotiatedPricingSource                                     `json:"source,omitempty" url:"source,omitempty"`
+	// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+	Stacking *NegotiatedPricingAmendmentEntryInputContractedPriceStacking `json:"stacking,omitempty" url:"stacking,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) GetContractedPrice() *NegotiatedPricingContractedPrice {
+	if n == nil {
+		return nil
+	}
+	return n.ContractedPrice
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) GetKey() string {
+	if n == nil {
+		return ""
+	}
+	return n.Key
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) GetStartsAt() time.Time {
+	if n == nil {
+		return time.Time{}
+	}
+	return n.StartsAt
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) GetTarget() *NegotiatedPricingTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Target
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) GetDisplayName() *string {
+	if n == nil {
+		return nil
+	}
+	return n.DisplayName
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) GetEndsAt() *time.Time {
+	if n == nil {
+		return nil
+	}
+	return n.EndsAt
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) GetReportAs() *NegotiatedPricingAmendmentEntryInputContractedPriceReportAs {
+	if n == nil {
+		return nil
+	}
+	return n.ReportAs
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) GetSource() *NegotiatedPricingSource {
+	if n == nil {
+		return nil
+	}
+	return n.Source
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) GetStacking() *NegotiatedPricingAmendmentEntryInputContractedPriceStacking {
+	if n == nil {
+		return nil
+	}
+	return n.Stacking
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) UnmarshalJSON(data []byte) error {
+	type embed NegotiatedPricingAmendmentEntryInputContractedPrice
+	var unmarshaler = struct {
+		embed
+		StartsAt *internal.DateTime `json:"startsAt"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+	}{
+		embed: embed(*n),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingAmendmentEntryInputContractedPrice(unmarshaler.embed)
+	n.StartsAt = unmarshaler.StartsAt.Time()
+	n.EndsAt = unmarshaler.EndsAt.TimePtr()
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) MarshalJSON() ([]byte, error) {
+	type embed NegotiatedPricingAmendmentEntryInputContractedPrice
+	var marshaler = struct {
+		embed
+		StartsAt *internal.DateTime `json:"startsAt"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+	}{
+		embed:    embed(*n),
+		StartsAt: internal.NewDateTime(n.StartsAt),
+		EndsAt:   internal.NewOptionalDateTime(n.EndsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputContractedPrice) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+type NegotiatedPricingAmendmentEntryInputContractedPriceReportAs string
+
+const (
+	NegotiatedPricingAmendmentEntryInputContractedPriceReportAsDiscount NegotiatedPricingAmendmentEntryInputContractedPriceReportAs = "discount"
+	NegotiatedPricingAmendmentEntryInputContractedPriceReportAsPrice    NegotiatedPricingAmendmentEntryInputContractedPriceReportAs = "price"
+)
+
+func NewNegotiatedPricingAmendmentEntryInputContractedPriceReportAsFromString(s string) (NegotiatedPricingAmendmentEntryInputContractedPriceReportAs, error) {
+	switch s {
+	case "discount":
+		return NegotiatedPricingAmendmentEntryInputContractedPriceReportAsDiscount, nil
+	case "price":
+		return NegotiatedPricingAmendmentEntryInputContractedPriceReportAsPrice, nil
+	}
+	var t NegotiatedPricingAmendmentEntryInputContractedPriceReportAs
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingAmendmentEntryInputContractedPriceReportAs) Ptr() *NegotiatedPricingAmendmentEntryInputContractedPriceReportAs {
+	return &n
+}
+
+// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+type NegotiatedPricingAmendmentEntryInputContractedPriceStacking string
+
+const (
+	NegotiatedPricingAmendmentEntryInputContractedPriceStackingMostSpecific NegotiatedPricingAmendmentEntryInputContractedPriceStacking = "mostSpecific"
+	NegotiatedPricingAmendmentEntryInputContractedPriceStackingStack        NegotiatedPricingAmendmentEntryInputContractedPriceStacking = "stack"
+)
+
+func NewNegotiatedPricingAmendmentEntryInputContractedPriceStackingFromString(s string) (NegotiatedPricingAmendmentEntryInputContractedPriceStacking, error) {
+	switch s {
+	case "mostSpecific":
+		return NegotiatedPricingAmendmentEntryInputContractedPriceStackingMostSpecific, nil
+	case "stack":
+		return NegotiatedPricingAmendmentEntryInputContractedPriceStackingStack, nil
+	}
+	var t NegotiatedPricingAmendmentEntryInputContractedPriceStacking
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingAmendmentEntryInputContractedPriceStacking) Ptr() *NegotiatedPricingAmendmentEntryInputContractedPriceStacking {
+	return &n
+}
+
+type NegotiatedPricingAmendmentEntryInputDiscount struct {
+	Discount *NegotiatedPricingDiscount `json:"discount" url:"discount"`
+	// Your key for this term, unique on the order. Every entry with the same key is the same term over time: to renegotiate, end the entry and add one with the same key from the same instant. Only one entry per key is in effect at a time.
+	Key string `json:"key" url:"key"`
+	// When the entry takes effect, inclusive. On `orders.create` it defaults to the order's `startsAt`; an amendment must send it.
+	StartsAt time.Time                `json:"startsAt" url:"startsAt"`
+	Target   *NegotiatedPricingTarget `json:"target" url:"target"`
+	// Text your customers see for this entry on invoices, credit notes, checkout and the customer portal, or null to use the target's own label. Up to 250 characters.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// When the entry stops, exclusive, or null to end with the order. Defaults to null.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+	ReportAs *NegotiatedPricingAmendmentEntryInputDiscountReportAs `json:"reportAs,omitempty" url:"reportAs,omitempty"`
+	Source   *NegotiatedPricingSource                              `json:"source,omitempty" url:"source,omitempty"`
+	// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+	Stacking *NegotiatedPricingAmendmentEntryInputDiscountStacking `json:"stacking,omitempty" url:"stacking,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) GetDiscount() *NegotiatedPricingDiscount {
+	if n == nil {
+		return nil
+	}
+	return n.Discount
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) GetKey() string {
+	if n == nil {
+		return ""
+	}
+	return n.Key
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) GetStartsAt() time.Time {
+	if n == nil {
+		return time.Time{}
+	}
+	return n.StartsAt
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) GetTarget() *NegotiatedPricingTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Target
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) GetDisplayName() *string {
+	if n == nil {
+		return nil
+	}
+	return n.DisplayName
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) GetEndsAt() *time.Time {
+	if n == nil {
+		return nil
+	}
+	return n.EndsAt
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) GetReportAs() *NegotiatedPricingAmendmentEntryInputDiscountReportAs {
+	if n == nil {
+		return nil
+	}
+	return n.ReportAs
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) GetSource() *NegotiatedPricingSource {
+	if n == nil {
+		return nil
+	}
+	return n.Source
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) GetStacking() *NegotiatedPricingAmendmentEntryInputDiscountStacking {
+	if n == nil {
+		return nil
+	}
+	return n.Stacking
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) UnmarshalJSON(data []byte) error {
+	type embed NegotiatedPricingAmendmentEntryInputDiscount
+	var unmarshaler = struct {
+		embed
+		StartsAt *internal.DateTime `json:"startsAt"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+	}{
+		embed: embed(*n),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingAmendmentEntryInputDiscount(unmarshaler.embed)
+	n.StartsAt = unmarshaler.StartsAt.Time()
+	n.EndsAt = unmarshaler.EndsAt.TimePtr()
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) MarshalJSON() ([]byte, error) {
+	type embed NegotiatedPricingAmendmentEntryInputDiscount
+	var marshaler = struct {
+		embed
+		StartsAt *internal.DateTime `json:"startsAt"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+	}{
+		embed:    embed(*n),
+		StartsAt: internal.NewDateTime(n.StartsAt),
+		EndsAt:   internal.NewOptionalDateTime(n.EndsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputDiscount) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+type NegotiatedPricingAmendmentEntryInputDiscountReportAs string
+
+const (
+	NegotiatedPricingAmendmentEntryInputDiscountReportAsDiscount NegotiatedPricingAmendmentEntryInputDiscountReportAs = "discount"
+	NegotiatedPricingAmendmentEntryInputDiscountReportAsPrice    NegotiatedPricingAmendmentEntryInputDiscountReportAs = "price"
+)
+
+func NewNegotiatedPricingAmendmentEntryInputDiscountReportAsFromString(s string) (NegotiatedPricingAmendmentEntryInputDiscountReportAs, error) {
+	switch s {
+	case "discount":
+		return NegotiatedPricingAmendmentEntryInputDiscountReportAsDiscount, nil
+	case "price":
+		return NegotiatedPricingAmendmentEntryInputDiscountReportAsPrice, nil
+	}
+	var t NegotiatedPricingAmendmentEntryInputDiscountReportAs
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingAmendmentEntryInputDiscountReportAs) Ptr() *NegotiatedPricingAmendmentEntryInputDiscountReportAs {
+	return &n
+}
+
+// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+type NegotiatedPricingAmendmentEntryInputDiscountStacking string
+
+const (
+	NegotiatedPricingAmendmentEntryInputDiscountStackingMostSpecific NegotiatedPricingAmendmentEntryInputDiscountStacking = "mostSpecific"
+	NegotiatedPricingAmendmentEntryInputDiscountStackingStack        NegotiatedPricingAmendmentEntryInputDiscountStacking = "stack"
+)
+
+func NewNegotiatedPricingAmendmentEntryInputDiscountStackingFromString(s string) (NegotiatedPricingAmendmentEntryInputDiscountStacking, error) {
+	switch s {
+	case "mostSpecific":
+		return NegotiatedPricingAmendmentEntryInputDiscountStackingMostSpecific, nil
+	case "stack":
+		return NegotiatedPricingAmendmentEntryInputDiscountStackingStack, nil
+	}
+	var t NegotiatedPricingAmendmentEntryInputDiscountStacking
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingAmendmentEntryInputDiscountStacking) Ptr() *NegotiatedPricingAmendmentEntryInputDiscountStacking {
+	return &n
+}
+
+type NegotiatedPricingAmendmentEntryInputSurcharge struct {
+	// Your key for this term, unique on the order. Every entry with the same key is the same term over time: to renegotiate, end the entry and add one with the same key from the same instant. Only one entry per key is in effect at a time.
+	Key string `json:"key" url:"key"`
+	// When the entry takes effect, inclusive. On `orders.create` it defaults to the order's `startsAt`; an amendment must send it.
+	StartsAt  time.Time                   `json:"startsAt" url:"startsAt"`
+	Surcharge *NegotiatedPricingSurcharge `json:"surcharge" url:"surcharge"`
+	Target    *NegotiatedPricingTarget    `json:"target" url:"target"`
+	// Text your customers see for this entry on invoices, credit notes, checkout and the customer portal, or null to use the target's own label. Up to 250 characters.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// When the entry stops, exclusive, or null to end with the order. Defaults to null.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+	ReportAs *NegotiatedPricingAmendmentEntryInputSurchargeReportAs `json:"reportAs,omitempty" url:"reportAs,omitempty"`
+	Source   *NegotiatedPricingSource                               `json:"source,omitempty" url:"source,omitempty"`
+	// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+	Stacking *NegotiatedPricingAmendmentEntryInputSurchargeStacking `json:"stacking,omitempty" url:"stacking,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) GetKey() string {
+	if n == nil {
+		return ""
+	}
+	return n.Key
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) GetStartsAt() time.Time {
+	if n == nil {
+		return time.Time{}
+	}
+	return n.StartsAt
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) GetSurcharge() *NegotiatedPricingSurcharge {
+	if n == nil {
+		return nil
+	}
+	return n.Surcharge
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) GetTarget() *NegotiatedPricingTarget {
+	if n == nil {
+		return nil
+	}
+	return n.Target
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) GetDisplayName() *string {
+	if n == nil {
+		return nil
+	}
+	return n.DisplayName
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) GetEndsAt() *time.Time {
+	if n == nil {
+		return nil
+	}
+	return n.EndsAt
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) GetReportAs() *NegotiatedPricingAmendmentEntryInputSurchargeReportAs {
+	if n == nil {
+		return nil
+	}
+	return n.ReportAs
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) GetSource() *NegotiatedPricingSource {
+	if n == nil {
+		return nil
+	}
+	return n.Source
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) GetStacking() *NegotiatedPricingAmendmentEntryInputSurchargeStacking {
+	if n == nil {
+		return nil
+	}
+	return n.Stacking
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) GetExtraProperties() map[string]interface{} {
+	return n.extraProperties
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) UnmarshalJSON(data []byte) error {
+	type embed NegotiatedPricingAmendmentEntryInputSurcharge
+	var unmarshaler = struct {
+		embed
+		StartsAt *internal.DateTime `json:"startsAt"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+	}{
+		embed: embed(*n),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*n = NegotiatedPricingAmendmentEntryInputSurcharge(unmarshaler.embed)
+	n.StartsAt = unmarshaler.StartsAt.Time()
+	n.EndsAt = unmarshaler.EndsAt.TimePtr()
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) MarshalJSON() ([]byte, error) {
+	type embed NegotiatedPricingAmendmentEntryInputSurcharge
+	var marshaler = struct {
+		embed
+		StartsAt *internal.DateTime `json:"startsAt"`
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+	}{
+		embed:    embed(*n),
+		StartsAt: internal.NewDateTime(n.StartsAt),
+		EndsAt:   internal.NewOptionalDateTime(n.EndsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (n *NegotiatedPricingAmendmentEntryInputSurcharge) String() string {
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
+// How the invoice shows this entry. `discount` (the default) shows its effect as its own line against the list amount, so a contracted price below list reads as a discount. `price` makes the result the line's price, with no discount line. It changes only how the invoice presents the entry, never the amounts. More values may be added.
+type NegotiatedPricingAmendmentEntryInputSurchargeReportAs string
+
+const (
+	NegotiatedPricingAmendmentEntryInputSurchargeReportAsDiscount NegotiatedPricingAmendmentEntryInputSurchargeReportAs = "discount"
+	NegotiatedPricingAmendmentEntryInputSurchargeReportAsPrice    NegotiatedPricingAmendmentEntryInputSurchargeReportAs = "price"
+)
+
+func NewNegotiatedPricingAmendmentEntryInputSurchargeReportAsFromString(s string) (NegotiatedPricingAmendmentEntryInputSurchargeReportAs, error) {
+	switch s {
+	case "discount":
+		return NegotiatedPricingAmendmentEntryInputSurchargeReportAsDiscount, nil
+	case "price":
+		return NegotiatedPricingAmendmentEntryInputSurchargeReportAsPrice, nil
+	}
+	var t NegotiatedPricingAmendmentEntryInputSurchargeReportAs
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingAmendmentEntryInputSurchargeReportAs) Ptr() *NegotiatedPricingAmendmentEntryInputSurchargeReportAs {
+	return &n
+}
+
+// How this entry combines with the others on one charge. `mostSpecific` (the default): among the `mostSpecific` percentage discounts in effect on a reading, only the most specific target applies, and two equally specific ones that would both decide a reading are refused. `stack`: the discount also applies, on top of the `mostSpecific` one and every other `stack` one, each on what the one before left. An entry without `stacking` is `mostSpecific`, and a response shows `stacking` only on an entry that stacks. More values may be added.
+type NegotiatedPricingAmendmentEntryInputSurchargeStacking string
+
+const (
+	NegotiatedPricingAmendmentEntryInputSurchargeStackingMostSpecific NegotiatedPricingAmendmentEntryInputSurchargeStacking = "mostSpecific"
+	NegotiatedPricingAmendmentEntryInputSurchargeStackingStack        NegotiatedPricingAmendmentEntryInputSurchargeStacking = "stack"
+)
+
+func NewNegotiatedPricingAmendmentEntryInputSurchargeStackingFromString(s string) (NegotiatedPricingAmendmentEntryInputSurchargeStacking, error) {
+	switch s {
+	case "mostSpecific":
+		return NegotiatedPricingAmendmentEntryInputSurchargeStackingMostSpecific, nil
+	case "stack":
+		return NegotiatedPricingAmendmentEntryInputSurchargeStackingStack, nil
+	}
+	var t NegotiatedPricingAmendmentEntryInputSurchargeStacking
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (n NegotiatedPricingAmendmentEntryInputSurchargeStacking) Ptr() *NegotiatedPricingAmendmentEntryInputSurchargeStacking {
+	return &n
+}
+
+// A new order line.
+type OrderLineInput struct {
+	Type     string
+	Price    *OrderLineInputPrice
+	RateCard *OrderLineInputRateCard
+}
+
+func (o *OrderLineInput) GetType() string {
+	if o == nil {
+		return ""
+	}
+	return o.Type
+}
+
+func (o *OrderLineInput) GetPrice() *OrderLineInputPrice {
+	if o == nil {
+		return nil
+	}
+	return o.Price
+}
+
+func (o *OrderLineInput) GetRateCard() *OrderLineInputRateCard {
+	if o == nil {
+		return nil
+	}
+	return o.RateCard
+}
+
+func (o *OrderLineInput) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	o.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", o)
+	}
+	switch unmarshaler.Type {
+	case "price":
+		value := new(OrderLineInputPrice)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		o.Price = value
+	case "rateCard":
+		value := new(OrderLineInputRateCard)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		o.RateCard = value
+	}
+	return nil
+}
+
+func (o OrderLineInput) MarshalJSON() ([]byte, error) {
+	if err := o.validate(); err != nil {
+		return nil, err
+	}
+	if o.Price != nil {
+		return internal.MarshalJSONWithExtraProperty(o.Price, "type", "price")
+	}
+	if o.RateCard != nil {
+		return internal.MarshalJSONWithExtraProperty(o.RateCard, "type", "rateCard")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", o)
+}
+
+type OrderLineInputVisitor interface {
+	VisitPrice(*OrderLineInputPrice) error
+	VisitRateCard(*OrderLineInputRateCard) error
+}
+
+func (o *OrderLineInput) Accept(visitor OrderLineInputVisitor) error {
+	if o.Price != nil {
+		return visitor.VisitPrice(o.Price)
+	}
+	if o.RateCard != nil {
+		return visitor.VisitRateCard(o.RateCard)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", o)
+}
+
+func (o *OrderLineInput) validate() error {
+	if o == nil {
+		return fmt.Errorf("type %T is nil", o)
+	}
+	var fields []string
+	if o.Price != nil {
+		fields = append(fields, "price")
+	}
+	if o.RateCard != nil {
+		fields = append(fields, "rateCard")
+	}
+	if len(fields) == 0 {
+		if o.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", o, o.Type)
+		}
+		return fmt.Errorf("type %T is empty", o)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", o, fields)
+	}
+	if o.Type != "" {
+		field := fields[0]
+		if o.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				o,
+				o.Type,
+				o,
+			)
+		}
+	}
+	return nil
+}
+
+type OrderLineInputPrice struct {
+	Price *OrderPriceLine `json:"price" url:"price"`
+	// What your customers see on invoices, credit notes, checkout and the portal; null uses the resource name.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// Exclusive line end.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// When a one-time charge is invoiced.
+	Invoice *OrderLineInputPriceInvoice `json:"invoice,omitempty" url:"invoice,omitempty"`
+	// The resource name.
+	Name *string `json:"name,omitempty" url:"name,omitempty"`
+	// Line start; defaults to the order.
+	StartsAt *time.Time `json:"startsAt,omitempty" url:"startsAt,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (o *OrderLineInputPrice) GetPrice() *OrderPriceLine {
+	if o == nil {
+		return nil
+	}
+	return o.Price
+}
+
+func (o *OrderLineInputPrice) GetDisplayName() *string {
+	if o == nil {
+		return nil
+	}
+	return o.DisplayName
+}
+
+func (o *OrderLineInputPrice) GetEndsAt() *time.Time {
+	if o == nil {
+		return nil
+	}
+	return o.EndsAt
+}
+
+func (o *OrderLineInputPrice) GetInvoice() *OrderLineInputPriceInvoice {
+	if o == nil {
+		return nil
+	}
+	return o.Invoice
+}
+
+func (o *OrderLineInputPrice) GetName() *string {
+	if o == nil {
+		return nil
+	}
+	return o.Name
+}
+
+func (o *OrderLineInputPrice) GetStartsAt() *time.Time {
+	if o == nil {
+		return nil
+	}
+	return o.StartsAt
+}
+
+func (o *OrderLineInputPrice) GetExtraProperties() map[string]interface{} {
+	return o.extraProperties
+}
+
+func (o *OrderLineInputPrice) UnmarshalJSON(data []byte) error {
+	type embed OrderLineInputPrice
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed: embed(*o),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*o = OrderLineInputPrice(unmarshaler.embed)
+	o.EndsAt = unmarshaler.EndsAt.TimePtr()
+	o.StartsAt = unmarshaler.StartsAt.TimePtr()
+	extraProperties, err := internal.ExtractExtraProperties(data, *o)
+	if err != nil {
+		return err
+	}
+	o.extraProperties = extraProperties
+	o.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (o *OrderLineInputPrice) MarshalJSON() ([]byte, error) {
+	type embed OrderLineInputPrice
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed:    embed(*o),
+		EndsAt:   internal.NewOptionalDateTime(o.EndsAt),
+		StartsAt: internal.NewOptionalDateTime(o.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (o *OrderLineInputPrice) String() string {
+	if len(o.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(o); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", o)
+}
+
+// When a one-time charge is invoiced.
+type OrderLineInputPriceInvoice string
+
+const (
+	OrderLineInputPriceInvoiceNow         OrderLineInputPriceInvoice = "now"
+	OrderLineInputPriceInvoiceNextInvoice OrderLineInputPriceInvoice = "nextInvoice"
+)
+
+func NewOrderLineInputPriceInvoiceFromString(s string) (OrderLineInputPriceInvoice, error) {
+	switch s {
+	case "now":
+		return OrderLineInputPriceInvoiceNow, nil
+	case "nextInvoice":
+		return OrderLineInputPriceInvoiceNextInvoice, nil
+	}
+	var t OrderLineInputPriceInvoice
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (o OrderLineInputPriceInvoice) Ptr() *OrderLineInputPriceInvoice {
+	return &o
+}
+
+type OrderLineInputRateCard struct {
+	// The card to bill.
+	RateCard *OrderLineInputRateCardRateCard `json:"rateCard" url:"rateCard"`
+	// What your customers see on invoices, credit notes, checkout and the portal; null uses the resource name.
+	DisplayName *string `json:"displayName,omitempty" url:"displayName,omitempty"`
+	// Exclusive line end.
+	EndsAt *time.Time `json:"endsAt,omitempty" url:"endsAt,omitempty"`
+	// When a one-time charge is invoiced.
+	Invoice *OrderLineInputRateCardInvoice `json:"invoice,omitempty" url:"invoice,omitempty"`
+	// The resource name.
+	Name *string `json:"name,omitempty" url:"name,omitempty"`
+	// Line start; defaults to the order.
+	StartsAt *time.Time `json:"startsAt,omitempty" url:"startsAt,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (o *OrderLineInputRateCard) GetRateCard() *OrderLineInputRateCardRateCard {
+	if o == nil {
+		return nil
+	}
+	return o.RateCard
+}
+
+func (o *OrderLineInputRateCard) GetDisplayName() *string {
+	if o == nil {
+		return nil
+	}
+	return o.DisplayName
+}
+
+func (o *OrderLineInputRateCard) GetEndsAt() *time.Time {
+	if o == nil {
+		return nil
+	}
+	return o.EndsAt
+}
+
+func (o *OrderLineInputRateCard) GetInvoice() *OrderLineInputRateCardInvoice {
+	if o == nil {
+		return nil
+	}
+	return o.Invoice
+}
+
+func (o *OrderLineInputRateCard) GetName() *string {
+	if o == nil {
+		return nil
+	}
+	return o.Name
+}
+
+func (o *OrderLineInputRateCard) GetStartsAt() *time.Time {
+	if o == nil {
+		return nil
+	}
+	return o.StartsAt
+}
+
+func (o *OrderLineInputRateCard) GetExtraProperties() map[string]interface{} {
+	return o.extraProperties
+}
+
+func (o *OrderLineInputRateCard) UnmarshalJSON(data []byte) error {
+	type embed OrderLineInputRateCard
+	var unmarshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed: embed(*o),
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	*o = OrderLineInputRateCard(unmarshaler.embed)
+	o.EndsAt = unmarshaler.EndsAt.TimePtr()
+	o.StartsAt = unmarshaler.StartsAt.TimePtr()
+	extraProperties, err := internal.ExtractExtraProperties(data, *o)
+	if err != nil {
+		return err
+	}
+	o.extraProperties = extraProperties
+	o.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (o *OrderLineInputRateCard) MarshalJSON() ([]byte, error) {
+	type embed OrderLineInputRateCard
+	var marshaler = struct {
+		embed
+		EndsAt   *internal.DateTime `json:"endsAt,omitempty"`
+		StartsAt *internal.DateTime `json:"startsAt,omitempty"`
+	}{
+		embed:    embed(*o),
+		EndsAt:   internal.NewOptionalDateTime(o.EndsAt),
+		StartsAt: internal.NewOptionalDateTime(o.StartsAt),
+	}
+	return json.Marshal(marshaler)
+}
+
+func (o *OrderLineInputRateCard) String() string {
+	if len(o.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(o); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", o)
+}
+
+// When a one-time charge is invoiced.
+type OrderLineInputRateCardInvoice string
+
+const (
+	OrderLineInputRateCardInvoiceNow         OrderLineInputRateCardInvoice = "now"
+	OrderLineInputRateCardInvoiceNextInvoice OrderLineInputRateCardInvoice = "nextInvoice"
+)
+
+func NewOrderLineInputRateCardInvoiceFromString(s string) (OrderLineInputRateCardInvoice, error) {
+	switch s {
+	case "now":
+		return OrderLineInputRateCardInvoiceNow, nil
+	case "nextInvoice":
+		return OrderLineInputRateCardInvoiceNextInvoice, nil
+	}
+	var t OrderLineInputRateCardInvoice
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (o OrderLineInputRateCardInvoice) Ptr() *OrderLineInputRateCardInvoice {
+	return &o
+}
+
+// The card to bill.
+type OrderLineInputRateCardRateCard struct {
+	// A Paid ID, external ID or resource key, as supported by the referenced resource.
+	RateCard string `json:"rateCard" url:"rateCard"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (o *OrderLineInputRateCardRateCard) GetRateCard() string {
+	if o == nil {
+		return ""
+	}
+	return o.RateCard
+}
+
+func (o *OrderLineInputRateCardRateCard) GetExtraProperties() map[string]interface{} {
+	return o.extraProperties
+}
+
+func (o *OrderLineInputRateCardRateCard) UnmarshalJSON(data []byte) error {
+	type unmarshaler OrderLineInputRateCardRateCard
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*o = OrderLineInputRateCardRateCard(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *o)
+	if err != nil {
+		return err
+	}
+	o.extraProperties = extraProperties
+	o.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (o *OrderLineInputRateCardRateCard) String() string {
+	if len(o.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(o.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(o); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", o)
+}
+
+// PrepaidCommitSettings.
+type PrepaidCommitSettings struct {
+	// Invoice at activation or record an externally paid commit.
+	InvoiceBehavior *PrepaidCommitSettingsInvoiceBehavior `json:"invoiceBehavior,omitempty" url:"invoiceBehavior,omitempty"`
+	// Behavior after exhaustion.
+	Overage *PrepaidCommitSettingsOverage `json:"overage,omitempty" url:"overage,omitempty"`
+	// When the prepaid amount is taxed: on the invoice that buys it, or as usage draws it down.
+	TaxBehavior *PrepaidCommitSettingsTaxBehavior `json:"taxBehavior,omitempty" url:"taxBehavior,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (p *PrepaidCommitSettings) GetInvoiceBehavior() *PrepaidCommitSettingsInvoiceBehavior {
+	if p == nil {
+		return nil
+	}
+	return p.InvoiceBehavior
+}
+
+func (p *PrepaidCommitSettings) GetOverage() *PrepaidCommitSettingsOverage {
+	if p == nil {
+		return nil
+	}
+	return p.Overage
+}
+
+func (p *PrepaidCommitSettings) GetTaxBehavior() *PrepaidCommitSettingsTaxBehavior {
+	if p == nil {
+		return nil
+	}
+	return p.TaxBehavior
+}
+
+func (p *PrepaidCommitSettings) GetExtraProperties() map[string]interface{} {
+	return p.extraProperties
+}
+
+func (p *PrepaidCommitSettings) UnmarshalJSON(data []byte) error {
+	type unmarshaler PrepaidCommitSettings
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*p = PrepaidCommitSettings(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	if err != nil {
+		return err
+	}
+	p.extraProperties = extraProperties
+	p.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (p *PrepaidCommitSettings) String() string {
+	if len(p.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(p); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", p)
+}
+
+// Invoice at activation or record an externally paid commit.
+type PrepaidCommitSettingsInvoiceBehavior string
+
+const (
+	PrepaidCommitSettingsInvoiceBehaviorStart PrepaidCommitSettingsInvoiceBehavior = "start"
+	PrepaidCommitSettingsInvoiceBehaviorNone  PrepaidCommitSettingsInvoiceBehavior = "none"
+)
+
+func NewPrepaidCommitSettingsInvoiceBehaviorFromString(s string) (PrepaidCommitSettingsInvoiceBehavior, error) {
+	switch s {
+	case "start":
+		return PrepaidCommitSettingsInvoiceBehaviorStart, nil
 	case "none":
-		return UnifiedAmendmentExecuteRequestDefaultTreatmentNone, nil
-	case "prorate":
-		return UnifiedAmendmentExecuteRequestDefaultTreatmentProrate, nil
-	case "signalsFromAmendment":
-		return UnifiedAmendmentExecuteRequestDefaultTreatmentSignalsFromAmendment, nil
-	case "allSignalsInPeriod":
-		return UnifiedAmendmentExecuteRequestDefaultTreatmentAllSignalsInPeriod, nil
+		return PrepaidCommitSettingsInvoiceBehaviorNone, nil
 	}
-	var t UnifiedAmendmentExecuteRequestDefaultTreatment
+	var t PrepaidCommitSettingsInvoiceBehavior
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (u UnifiedAmendmentExecuteRequestDefaultTreatment) Ptr() *UnifiedAmendmentExecuteRequestDefaultTreatment {
-	return &u
+func (p PrepaidCommitSettingsInvoiceBehavior) Ptr() *PrepaidCommitSettingsInvoiceBehavior {
+	return &p
 }
 
-// Recurring charges pick next-cycle vs settle-now. Usage price changes pick new usage only vs the whole current period.
-type UnifiedAmendmentPreviewRequestDefaultTreatment string
+// Behavior after exhaustion.
+type PrepaidCommitSettingsOverage string
 
 const (
-	UnifiedAmendmentPreviewRequestDefaultTreatmentNone                 UnifiedAmendmentPreviewRequestDefaultTreatment = "none"
-	UnifiedAmendmentPreviewRequestDefaultTreatmentProrate              UnifiedAmendmentPreviewRequestDefaultTreatment = "prorate"
-	UnifiedAmendmentPreviewRequestDefaultTreatmentSignalsFromAmendment UnifiedAmendmentPreviewRequestDefaultTreatment = "signalsFromAmendment"
-	UnifiedAmendmentPreviewRequestDefaultTreatmentAllSignalsInPeriod   UnifiedAmendmentPreviewRequestDefaultTreatment = "allSignalsInPeriod"
+	PrepaidCommitSettingsOverageBillAtRate PrepaidCommitSettingsOverage = "billAtRate"
+	PrepaidCommitSettingsOverageBlock      PrepaidCommitSettingsOverage = "block"
 )
 
-func NewUnifiedAmendmentPreviewRequestDefaultTreatmentFromString(s string) (UnifiedAmendmentPreviewRequestDefaultTreatment, error) {
+func NewPrepaidCommitSettingsOverageFromString(s string) (PrepaidCommitSettingsOverage, error) {
 	switch s {
-	case "none":
-		return UnifiedAmendmentPreviewRequestDefaultTreatmentNone, nil
-	case "prorate":
-		return UnifiedAmendmentPreviewRequestDefaultTreatmentProrate, nil
-	case "signalsFromAmendment":
-		return UnifiedAmendmentPreviewRequestDefaultTreatmentSignalsFromAmendment, nil
-	case "allSignalsInPeriod":
-		return UnifiedAmendmentPreviewRequestDefaultTreatmentAllSignalsInPeriod, nil
+	case "billAtRate":
+		return PrepaidCommitSettingsOverageBillAtRate, nil
+	case "block":
+		return PrepaidCommitSettingsOverageBlock, nil
 	}
-	var t UnifiedAmendmentPreviewRequestDefaultTreatment
+	var t PrepaidCommitSettingsOverage
 	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (u UnifiedAmendmentPreviewRequestDefaultTreatment) Ptr() *UnifiedAmendmentPreviewRequestDefaultTreatment {
-	return &u
+func (p PrepaidCommitSettingsOverage) Ptr() *PrepaidCommitSettingsOverage {
+	return &p
+}
+
+// When the prepaid amount is taxed: on the invoice that buys it, or as usage draws it down.
+type PrepaidCommitSettingsTaxBehavior string
+
+const (
+	PrepaidCommitSettingsTaxBehaviorPurchase    PrepaidCommitSettingsTaxBehavior = "purchase"
+	PrepaidCommitSettingsTaxBehaviorConsumption PrepaidCommitSettingsTaxBehavior = "consumption"
+)
+
+func NewPrepaidCommitSettingsTaxBehaviorFromString(s string) (PrepaidCommitSettingsTaxBehavior, error) {
+	switch s {
+	case "purchase":
+		return PrepaidCommitSettingsTaxBehaviorPurchase, nil
+	case "consumption":
+		return PrepaidCommitSettingsTaxBehaviorConsumption, nil
+	}
+	var t PrepaidCommitSettingsTaxBehavior
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PrepaidCommitSettingsTaxBehavior) Ptr() *PrepaidCommitSettingsTaxBehavior {
+	return &p
+}
+
+// Purchased quantity bounds, distinct from usage floors.
+type QuantityLimits struct {
+	// Maximum permitted purchased quantity or active seats.
+	Maximum *int `json:"maximum,omitempty" url:"maximum,omitempty"`
+	// Minimum permitted purchased quantity.
+	Minimum *int `json:"minimum,omitempty" url:"minimum,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (q *QuantityLimits) GetMaximum() *int {
+	if q == nil {
+		return nil
+	}
+	return q.Maximum
+}
+
+func (q *QuantityLimits) GetMinimum() *int {
+	if q == nil {
+		return nil
+	}
+	return q.Minimum
+}
+
+func (q *QuantityLimits) GetExtraProperties() map[string]interface{} {
+	return q.extraProperties
+}
+
+func (q *QuantityLimits) UnmarshalJSON(data []byte) error {
+	type unmarshaler QuantityLimits
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*q = QuantityLimits(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *q)
+	if err != nil {
+		return err
+	}
+	q.extraProperties = extraProperties
+	q.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (q *QuantityLimits) String() string {
+	if len(q.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(q.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(q); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", q)
+}
+
+// `prorate` credits and charges recurring fees billed in advance for the part of the period the change covers; `none` changes them from `effectiveAt` with no credit or charge.
+type CreateAmendmentRequestProration string
+
+const (
+	CreateAmendmentRequestProrationProrate CreateAmendmentRequestProration = "prorate"
+	CreateAmendmentRequestProrationNone    CreateAmendmentRequestProration = "none"
+)
+
+func NewCreateAmendmentRequestProrationFromString(s string) (CreateAmendmentRequestProration, error) {
+	switch s {
+	case "prorate":
+		return CreateAmendmentRequestProrationProrate, nil
+	case "none":
+		return CreateAmendmentRequestProrationNone, nil
+	}
+	var t CreateAmendmentRequestProration
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (c CreateAmendmentRequestProration) Ptr() *CreateAmendmentRequestProration {
+	return &c
+}
+
+// `prorate` credits and charges recurring fees billed in advance for the part of the period the change covers; `none` changes them from `effectiveAt` with no credit or charge.
+type PreviewAmendmentRequestProration string
+
+const (
+	PreviewAmendmentRequestProrationProrate PreviewAmendmentRequestProration = "prorate"
+	PreviewAmendmentRequestProrationNone    PreviewAmendmentRequestProration = "none"
+)
+
+func NewPreviewAmendmentRequestProrationFromString(s string) (PreviewAmendmentRequestProration, error) {
+	switch s {
+	case "prorate":
+		return PreviewAmendmentRequestProrationProrate, nil
+	case "none":
+		return PreviewAmendmentRequestProrationNone, nil
+	}
+	var t PreviewAmendmentRequestProration
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PreviewAmendmentRequestProration) Ptr() *PreviewAmendmentRequestProration {
+	return &p
 }

@@ -3,6 +3,7 @@
 package core
 
 import (
+	fmt "fmt"
 	http "net/http"
 	url "net/url"
 )
@@ -24,6 +25,8 @@ type RequestOptions struct {
 	QueryParameters url.Values
 	MaxAttempts     uint
 	Token           string
+	Beta            *string
+	Version         *string
 }
 
 // NewRequestOptions returns a new *RequestOptions value.
@@ -49,15 +52,21 @@ func (r *RequestOptions) ToHeader() http.Header {
 	if r.Token != "" {
 		header.Set("Authorization", "Bearer "+r.Token)
 	}
+	if r.Beta != nil {
+		header.Set("Paid-Beta", fmt.Sprintf("%v", *r.Beta))
+	}
+	if r.Version != nil {
+		header.Set("Paid-Version", fmt.Sprintf("%v", *r.Version))
+	}
 	return header
 }
 
 func (r *RequestOptions) cloneHeader() http.Header {
 	headers := r.HTTPHeader.Clone()
 	headers.Set("X-Fern-Language", "Go")
-	headers.Set("X-Fern-SDK-Name", "github.com/paid-ai/paid-go/v2")
-	headers.Set("X-Fern-SDK-Version", "v2.16.0")
-	headers.Set("User-Agent", "github.com/paid-ai/paid-go/v2.16.0")
+	headers.Set("X-Fern-SDK-Name", "github.com/paid-ai/paid-go/v3")
+	headers.Set("X-Fern-SDK-Version", "v3.0.0-beta.1")
+	headers.Set("User-Agent", "github.com/paid-ai/paid-go/v3.0.0-beta.1")
 	return headers
 }
 
@@ -70,12 +79,20 @@ func (b *BaseURLOption) applyRequestOptions(opts *RequestOptions) {
 	opts.BaseURL = b.BaseURL
 }
 
+func (b *BaseURLOption) applyIdempotentRequestOptions(opts *IdempotentRequestOptions) {
+	opts.BaseURL = b.BaseURL
+}
+
 // HTTPClientOption implements the RequestOption interface.
 type HTTPClientOption struct {
 	HTTPClient HTTPClient
 }
 
 func (h *HTTPClientOption) applyRequestOptions(opts *RequestOptions) {
+	opts.HTTPClient = h.HTTPClient
+}
+
+func (h *HTTPClientOption) applyIdempotentRequestOptions(opts *IdempotentRequestOptions) {
 	opts.HTTPClient = h.HTTPClient
 }
 
@@ -88,12 +105,20 @@ func (h *HTTPHeaderOption) applyRequestOptions(opts *RequestOptions) {
 	opts.HTTPHeader = h.HTTPHeader
 }
 
+func (h *HTTPHeaderOption) applyIdempotentRequestOptions(opts *IdempotentRequestOptions) {
+	opts.HTTPHeader = h.HTTPHeader
+}
+
 // BodyPropertiesOption implements the RequestOption interface.
 type BodyPropertiesOption struct {
 	BodyProperties map[string]interface{}
 }
 
 func (b *BodyPropertiesOption) applyRequestOptions(opts *RequestOptions) {
+	opts.BodyProperties = b.BodyProperties
+}
+
+func (b *BodyPropertiesOption) applyIdempotentRequestOptions(opts *IdempotentRequestOptions) {
 	opts.BodyProperties = b.BodyProperties
 }
 
@@ -106,12 +131,20 @@ func (q *QueryParametersOption) applyRequestOptions(opts *RequestOptions) {
 	opts.QueryParameters = q.QueryParameters
 }
 
+func (q *QueryParametersOption) applyIdempotentRequestOptions(opts *IdempotentRequestOptions) {
+	opts.QueryParameters = q.QueryParameters
+}
+
 // MaxAttemptsOption implements the RequestOption interface.
 type MaxAttemptsOption struct {
 	MaxAttempts uint
 }
 
 func (m *MaxAttemptsOption) applyRequestOptions(opts *RequestOptions) {
+	opts.MaxAttempts = m.MaxAttempts
+}
+
+func (m *MaxAttemptsOption) applyIdempotentRequestOptions(opts *IdempotentRequestOptions) {
 	opts.MaxAttempts = m.MaxAttempts
 }
 
@@ -122,4 +155,34 @@ type TokenOption struct {
 
 func (t *TokenOption) applyRequestOptions(opts *RequestOptions) {
 	opts.Token = t.Token
+}
+
+func (t *TokenOption) applyIdempotentRequestOptions(opts *IdempotentRequestOptions) {
+	opts.Token = t.Token
+}
+
+// BetaOption implements the RequestOption interface.
+type BetaOption struct {
+	Beta *string
+}
+
+func (b *BetaOption) applyRequestOptions(opts *RequestOptions) {
+	opts.Beta = b.Beta
+}
+
+func (b *BetaOption) applyIdempotentRequestOptions(opts *IdempotentRequestOptions) {
+	opts.Beta = b.Beta
+}
+
+// VersionOption implements the RequestOption interface.
+type VersionOption struct {
+	Version *string
+}
+
+func (v *VersionOption) applyRequestOptions(opts *RequestOptions) {
+	opts.Version = v.Version
+}
+
+func (v *VersionOption) applyIdempotentRequestOptions(opts *IdempotentRequestOptions) {
+	opts.Version = v.Version
 }

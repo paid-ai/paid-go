@@ -12,7 +12,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/paid-ai/paid-go/v2/core"
+	"github.com/paid-ai/paid-go/v3/core"
 )
 
 const (

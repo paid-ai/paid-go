@@ -5,265 +5,507 @@ package api
 import (
 	json "encoding/json"
 	fmt "fmt"
-	internal "github.com/paid-ai/paid-go/v2/internal"
-	time "time"
+	internal "github.com/paid-ai/paid-go/v3/internal"
 )
 
-type CreatePaymentMethodRequest struct {
-	// Paid customer ID to attach the payment method to.
-	CustomerID *string `json:"customerId,omitempty" url:"-"`
-	// Your external customer ID to attach the payment method to.
-	ExternalCustomerID *string `json:"externalCustomerId,omitempty" url:"-"`
-	// Confirmation token generated client-side by the payment processor's elements (e.g. a Stripe ConfirmationToken ID).
-	ConfirmationToken string `json:"confirmationToken" url:"-"`
-	// URL the customer is redirected to after completing any additional authentication step (e.g. 3-D Secure).
-	ReturnURL *string `json:"returnUrl,omitempty" url:"-"`
-	// Key-value metadata stored on the setup intent.
-	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
-}
-
-type DeletePaymentMethodRequest struct {
-	ID string `json:"-" url:"-"`
-}
-
-type GetPaymentMethodRequest struct {
-	ID string `json:"-" url:"-"`
+type ArchivePaymentMethodsRequest struct {
+	// The payment method's `pm_` ID.
+	PaymentMethod string `json:"-" url:"-"`
 }
 
 type ListPaymentMethodsRequest struct {
-	Limit  *int `json:"-" url:"limit,omitempty"`
-	Offset *int `json:"-" url:"offset,omitempty"`
-	// Filter by Paid customer ID.
-	CustomerID *string `json:"-" url:"customerId,omitempty"`
-	// Filter by your external customer ID.
-	ExternalCustomerID *string `json:"-" url:"externalCustomerId,omitempty"`
+	// The customer whose payment methods to list: its `cus_` ID, your `externalId`, or one of its aliases.
+	Customer string `json:"-" url:"customer"`
+	// The `nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// Pass `true` to include archived objects.
+	IncludeArchived *ListPaymentMethodsRequestIncludeArchived `json:"-" url:"includeArchived,omitempty"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"-" url:"limit,omitempty"`
+	// The kind of payment method, and the name of the sub-object that describes it. Expect new values.
+	Type *ListPaymentMethodsRequestType `json:"-" url:"type,omitempty"`
 }
 
-type PaymentMethod struct {
-	// Unique payment method identifier.
-	ID string `json:"id" url:"id"`
-	// The customer this payment method belongs to.
-	CustomerID string `json:"customerId" url:"customerId"`
-	// The payment processor's identifier for this payment method (e.g. a Stripe payment method ID).
-	ExternalPaymentMethodID string `json:"externalPaymentMethodId" url:"externalPaymentMethodId"`
-	// Payment method type, e.g. "card".
-	Type string `json:"type" url:"type"`
-	// Whether this is the customer's default payment method.
-	IsDefault bool               `json:"isDefault" url:"isDefault"`
-	Card      *PaymentMethodCard `json:"card,omitempty" url:"card,omitempty"`
-	CreatedAt time.Time          `json:"createdAt" url:"createdAt"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
+type RetrievePaymentMethodsRequest struct {
+	// The payment method's `pm_` ID.
+	PaymentMethod string `json:"-" url:"-"`
 }
 
-func (p *PaymentMethod) GetID() string {
-	if p == nil {
+// The payment method to add.
+type CreatePaymentMethodRequest struct {
+	Type         string
+	Card         *CreatePaymentMethodRequestCard
+	BankTransfer *CreatePaymentMethodRequestBankTransfer
+}
+
+func (c *CreatePaymentMethodRequest) GetType() string {
+	if c == nil {
 		return ""
 	}
-	return p.ID
+	return c.Type
 }
 
-func (p *PaymentMethod) GetCustomerID() string {
-	if p == nil {
-		return ""
-	}
-	return p.CustomerID
-}
-
-func (p *PaymentMethod) GetExternalPaymentMethodID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ExternalPaymentMethodID
-}
-
-func (p *PaymentMethod) GetType() string {
-	if p == nil {
-		return ""
-	}
-	return p.Type
-}
-
-func (p *PaymentMethod) GetIsDefault() bool {
-	if p == nil {
-		return false
-	}
-	return p.IsDefault
-}
-
-func (p *PaymentMethod) GetCard() *PaymentMethodCard {
-	if p == nil {
+func (c *CreatePaymentMethodRequest) GetCard() *CreatePaymentMethodRequestCard {
+	if c == nil {
 		return nil
 	}
-	return p.Card
+	return c.Card
 }
 
-func (p *PaymentMethod) GetCreatedAt() time.Time {
-	if p == nil {
-		return time.Time{}
+func (c *CreatePaymentMethodRequest) GetBankTransfer() *CreatePaymentMethodRequestBankTransfer {
+	if c == nil {
+		return nil
 	}
-	return p.CreatedAt
+	return c.BankTransfer
 }
 
-func (p *PaymentMethod) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *PaymentMethod) UnmarshalJSON(data []byte) error {
-	type embed PaymentMethod
-	var unmarshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed: embed(*p),
+func (c *CreatePaymentMethodRequest) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Type string `json:"type"`
 	}
 	if err := json.Unmarshal(data, &unmarshaler); err != nil {
 		return err
 	}
-	*p = PaymentMethod(unmarshaler.embed)
-	p.CreatedAt = unmarshaler.CreatedAt.Time()
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
+	c.Type = unmarshaler.Type
+	if unmarshaler.Type == "" {
+		return fmt.Errorf("%T did not include discriminant type", c)
 	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
+	switch unmarshaler.Type {
+	case "card":
+		value := new(CreatePaymentMethodRequestCard)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		c.Card = value
+	case "bankTransfer":
+		value := new(CreatePaymentMethodRequestBankTransfer)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		c.BankTransfer = value
+	}
 	return nil
 }
 
-func (p *PaymentMethod) MarshalJSON() ([]byte, error) {
-	type embed PaymentMethod
-	var marshaler = struct {
-		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-	}{
-		embed:     embed(*p),
-		CreatedAt: internal.NewDateTime(p.CreatedAt),
+func (c CreatePaymentMethodRequest) MarshalJSON() ([]byte, error) {
+	if err := c.validate(); err != nil {
+		return nil, err
 	}
-	return json.Marshal(marshaler)
+	if c.Card != nil {
+		return internal.MarshalJSONWithExtraProperty(c.Card, "type", "card")
+	}
+	if c.BankTransfer != nil {
+		return internal.MarshalJSONWithExtraProperty(c.BankTransfer, "type", "bankTransfer")
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", c)
 }
 
-func (p *PaymentMethod) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
+type CreatePaymentMethodRequestVisitor interface {
+	VisitCard(*CreatePaymentMethodRequestCard) error
+	VisitBankTransfer(*CreatePaymentMethodRequestBankTransfer) error
+}
+
+func (c *CreatePaymentMethodRequest) Accept(visitor CreatePaymentMethodRequestVisitor) error {
+	if c.Card != nil {
+		return visitor.VisitCard(c.Card)
+	}
+	if c.BankTransfer != nil {
+		return visitor.VisitBankTransfer(c.BankTransfer)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", c)
+}
+
+func (c *CreatePaymentMethodRequest) validate() error {
+	if c == nil {
+		return fmt.Errorf("type %T is nil", c)
+	}
+	var fields []string
+	if c.Card != nil {
+		fields = append(fields, "card")
+	}
+	if c.BankTransfer != nil {
+		fields = append(fields, "bankTransfer")
+	}
+	if len(fields) == 0 {
+		if c.Type != "" {
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", c, c.Type)
+		}
+		return fmt.Errorf("type %T is empty", c)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", c, fields)
+	}
+	if c.Type != "" {
+		field := fields[0]
+		if c.Type != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				c,
+				c.Type,
+				c,
+			)
 		}
 	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
+	return nil
 }
 
-// Card details when the payment method is a card. Null for other types or when details are unavailable.
-type PaymentMethodCard struct {
-	// Card brand, e.g. visa or mastercard.
-	Brand string `json:"brand" url:"brand"`
-	// Last four digits of the card number.
-	Last4 string `json:"last4" url:"last4"`
-	// Card expiration month (1-12).
-	ExpMonth int `json:"expMonth" url:"expMonth"`
-	// Four-digit card expiration year.
-	ExpYear int `json:"expYear" url:"expYear"`
+type CreatePaymentMethodRequestBankTransfer struct {
+	// The account to open.
+	BankTransfer *CreatePaymentMethodRequestBankTransferBankTransfer `json:"bankTransfer" url:"bankTransfer"`
+	// The customer who will pay into the account: its `cus_` ID, your `externalId`, or one of its aliases.
+	Customer string `json:"customer" url:"customer"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"metadata,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *PaymentMethodCard) GetBrand() string {
-	if p == nil {
+func (c *CreatePaymentMethodRequestBankTransfer) GetBankTransfer() *CreatePaymentMethodRequestBankTransferBankTransfer {
+	if c == nil {
+		return nil
+	}
+	return c.BankTransfer
+}
+
+func (c *CreatePaymentMethodRequestBankTransfer) GetCustomer() string {
+	if c == nil {
 		return ""
 	}
-	return p.Brand
+	return c.Customer
 }
 
-func (p *PaymentMethodCard) GetLast4() string {
-	if p == nil {
-		return ""
+func (c *CreatePaymentMethodRequestBankTransfer) GetMetadata() map[string]string {
+	if c == nil {
+		return nil
 	}
-	return p.Last4
+	return c.Metadata
 }
 
-func (p *PaymentMethodCard) GetExpMonth() int {
-	if p == nil {
-		return 0
-	}
-	return p.ExpMonth
+func (c *CreatePaymentMethodRequestBankTransfer) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
 }
 
-func (p *PaymentMethodCard) GetExpYear() int {
-	if p == nil {
-		return 0
-	}
-	return p.ExpYear
-}
-
-func (p *PaymentMethodCard) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *PaymentMethodCard) UnmarshalJSON(data []byte) error {
-	type unmarshaler PaymentMethodCard
+func (c *CreatePaymentMethodRequestBankTransfer) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreatePaymentMethodRequestBankTransfer
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = PaymentMethodCard(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
+	*c = CreatePaymentMethodRequestBankTransfer(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
 	if err != nil {
 		return err
 	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
 	return nil
 }
 
-func (p *PaymentMethodCard) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
+func (c *CreatePaymentMethodRequestBankTransfer) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
 			return value
 		}
 	}
-	if value, err := internal.StringifyJSON(p); err == nil {
+	if value, err := internal.StringifyJSON(c); err == nil {
 		return value
 	}
-	return fmt.Sprintf("%#v", p)
+	return fmt.Sprintf("%#v", c)
 }
 
-type PaymentMethodListResponse struct {
-	Data       []*PaymentMethod `json:"data" url:"data"`
-	Pagination *Pagination      `json:"pagination" url:"pagination"`
+// The account to open.
+type CreatePaymentMethodRequestBankTransferBankTransfer struct {
+	// Lowercase ISO 4217 currency code, e.g. `usd`. Must be enabled on your account.
+	Currency string `json:"currency" url:"currency"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *PaymentMethodListResponse) GetData() []*PaymentMethod {
+func (c *CreatePaymentMethodRequestBankTransferBankTransfer) GetCurrency() string {
+	if c == nil {
+		return ""
+	}
+	return c.Currency
+}
+
+func (c *CreatePaymentMethodRequestBankTransferBankTransfer) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *CreatePaymentMethodRequestBankTransferBankTransfer) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreatePaymentMethodRequestBankTransferBankTransfer
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CreatePaymentMethodRequestBankTransferBankTransfer(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CreatePaymentMethodRequestBankTransferBankTransfer) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+type CreatePaymentMethodRequestCard struct {
+	// The card to import.
+	Card *CreatePaymentMethodRequestCardCard `json:"card" url:"card"`
+	// The customer the card is attached to: its `cus_` ID, your `externalId`, or one of its aliases.
+	Customer string `json:"customer" url:"customer"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"metadata,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CreatePaymentMethodRequestCard) GetCard() *CreatePaymentMethodRequestCardCard {
+	if c == nil {
+		return nil
+	}
+	return c.Card
+}
+
+func (c *CreatePaymentMethodRequestCard) GetCustomer() string {
+	if c == nil {
+		return ""
+	}
+	return c.Customer
+}
+
+func (c *CreatePaymentMethodRequestCard) GetMetadata() map[string]string {
+	if c == nil {
+		return nil
+	}
+	return c.Metadata
+}
+
+func (c *CreatePaymentMethodRequestCard) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *CreatePaymentMethodRequestCard) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreatePaymentMethodRequestCard
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CreatePaymentMethodRequestCard(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CreatePaymentMethodRequestCard) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// The card to import.
+type CreatePaymentMethodRequestCardCard struct {
+	// The card at the processor.
+	Processor *CreatePaymentMethodRequestCardCardProcessor `json:"processor" url:"processor"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CreatePaymentMethodRequestCardCard) GetProcessor() *CreatePaymentMethodRequestCardCardProcessor {
+	if c == nil {
+		return nil
+	}
+	return c.Processor
+}
+
+func (c *CreatePaymentMethodRequestCardCard) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *CreatePaymentMethodRequestCardCard) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreatePaymentMethodRequestCardCard
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CreatePaymentMethodRequestCardCard(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CreatePaymentMethodRequestCardCard) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// The card at the processor.
+type CreatePaymentMethodRequestCardCardProcessor struct {
+	// The processor's ID for the card.
+	ID string `json:"id" url:"id"`
+	// The payment processor holding the payment method. Expect new values as processors are added.
+	Type CreatePaymentMethodRequestCardCardProcessorType `json:"type" url:"type"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CreatePaymentMethodRequestCardCardProcessor) GetID() string {
+	if c == nil {
+		return ""
+	}
+	return c.ID
+}
+
+func (c *CreatePaymentMethodRequestCardCardProcessor) GetType() CreatePaymentMethodRequestCardCardProcessorType {
+	if c == nil {
+		return ""
+	}
+	return c.Type
+}
+
+func (c *CreatePaymentMethodRequestCardCardProcessor) GetExtraProperties() map[string]interface{} {
+	return c.extraProperties
+}
+
+func (c *CreatePaymentMethodRequestCardCardProcessor) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreatePaymentMethodRequestCardCardProcessor
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CreatePaymentMethodRequestCardCardProcessor(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CreatePaymentMethodRequestCardCardProcessor) String() string {
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// The payment processor holding the payment method. Expect new values as processors are added.
+type CreatePaymentMethodRequestCardCardProcessorType string
+
+const (
+	CreatePaymentMethodRequestCardCardProcessorTypeStripe CreatePaymentMethodRequestCardCardProcessorType = "stripe"
+)
+
+func NewCreatePaymentMethodRequestCardCardProcessorTypeFromString(s string) (CreatePaymentMethodRequestCardCardProcessorType, error) {
+	switch s {
+	case "stripe":
+		return CreatePaymentMethodRequestCardCardProcessorTypeStripe, nil
+	}
+	var t CreatePaymentMethodRequestCardCardProcessorType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (c CreatePaymentMethodRequestCardCardProcessorType) Ptr() *CreatePaymentMethodRequestCardCardProcessorType {
+	return &c
+}
+
+// A page of a list, newest first.
+type PaymentMethodList struct {
+	// The type of object. Always `list`.
+	Object PaymentMethodListObject `json:"object" url:"object"`
+	// The payment methods on this page, newest first.
+	Data []*PaymentMethod `json:"data" url:"data"`
+	// Whether another page follows this one.
+	HasMore bool `json:"hasMore" url:"hasMore"`
+	// Send it as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"nextCursor,omitempty" url:"nextCursor,omitempty"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (p *PaymentMethodList) GetObject() PaymentMethodListObject {
+	if p == nil {
+		return ""
+	}
+	return p.Object
+}
+
+func (p *PaymentMethodList) GetData() []*PaymentMethod {
 	if p == nil {
 		return nil
 	}
 	return p.Data
 }
 
-func (p *PaymentMethodListResponse) GetPagination() *Pagination {
+func (p *PaymentMethodList) GetHasMore() bool {
+	if p == nil {
+		return false
+	}
+	return p.HasMore
+}
+
+func (p *PaymentMethodList) GetNextCursor() *string {
 	if p == nil {
 		return nil
 	}
-	return p.Pagination
+	return p.NextCursor
 }
 
-func (p *PaymentMethodListResponse) GetExtraProperties() map[string]interface{} {
+func (p *PaymentMethodList) GetExtraProperties() map[string]interface{} {
 	return p.extraProperties
 }
 
-func (p *PaymentMethodListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler PaymentMethodListResponse
+func (p *PaymentMethodList) UnmarshalJSON(data []byte) error {
+	type unmarshaler PaymentMethodList
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = PaymentMethodListResponse(value)
+	*p = PaymentMethodList(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -273,7 +515,7 @@ func (p *PaymentMethodListResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (p *PaymentMethodListResponse) String() string {
+func (p *PaymentMethodList) String() string {
 	if len(p.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
 			return value
@@ -285,137 +527,69 @@ func (p *PaymentMethodListResponse) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-type PaymentMethodSetup struct {
-	// The setup intent created with the payment processor.
-	SetupIntent *PaymentMethodSetupSetupIntent `json:"setupIntent" url:"setupIntent"`
-	// The payment processor's identifier for the attached payment method, when already available.
-	ExternalPaymentMethodID *string `json:"externalPaymentMethodId,omitempty" url:"externalPaymentMethodId,omitempty"`
-	// The customer the payment method is being attached to.
-	CustomerID string `json:"customerId" url:"customerId"`
+// The type of object. Always `list`.
+type PaymentMethodListObject string
 
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
+const (
+	PaymentMethodListObjectList PaymentMethodListObject = "list"
+)
+
+func NewPaymentMethodListObjectFromString(s string) (PaymentMethodListObject, error) {
+	switch s {
+	case "list":
+		return PaymentMethodListObjectList, nil
+	}
+	var t PaymentMethodListObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (p *PaymentMethodSetup) GetSetupIntent() *PaymentMethodSetupSetupIntent {
-	if p == nil {
-		return nil
-	}
-	return p.SetupIntent
+func (p PaymentMethodListObject) Ptr() *PaymentMethodListObject {
+	return &p
 }
 
-func (p *PaymentMethodSetup) GetExternalPaymentMethodID() *string {
-	if p == nil {
-		return nil
+type ListPaymentMethodsRequestIncludeArchived string
+
+const (
+	ListPaymentMethodsRequestIncludeArchivedTrue  ListPaymentMethodsRequestIncludeArchived = "true"
+	ListPaymentMethodsRequestIncludeArchivedFalse ListPaymentMethodsRequestIncludeArchived = "false"
+)
+
+func NewListPaymentMethodsRequestIncludeArchivedFromString(s string) (ListPaymentMethodsRequestIncludeArchived, error) {
+	switch s {
+	case "true":
+		return ListPaymentMethodsRequestIncludeArchivedTrue, nil
+	case "false":
+		return ListPaymentMethodsRequestIncludeArchivedFalse, nil
 	}
-	return p.ExternalPaymentMethodID
+	var t ListPaymentMethodsRequestIncludeArchived
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (p *PaymentMethodSetup) GetCustomerID() string {
-	if p == nil {
-		return ""
-	}
-	return p.CustomerID
+func (l ListPaymentMethodsRequestIncludeArchived) Ptr() *ListPaymentMethodsRequestIncludeArchived {
+	return &l
 }
 
-func (p *PaymentMethodSetup) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
+type ListPaymentMethodsRequestType string
+
+const (
+	ListPaymentMethodsRequestTypeCard          ListPaymentMethodsRequestType = "card"
+	ListPaymentMethodsRequestTypeBankTransfer  ListPaymentMethodsRequestType = "bankTransfer"
+	ListPaymentMethodsRequestTypeUsBankAccount ListPaymentMethodsRequestType = "usBankAccount"
+)
+
+func NewListPaymentMethodsRequestTypeFromString(s string) (ListPaymentMethodsRequestType, error) {
+	switch s {
+	case "card":
+		return ListPaymentMethodsRequestTypeCard, nil
+	case "bankTransfer":
+		return ListPaymentMethodsRequestTypeBankTransfer, nil
+	case "usBankAccount":
+		return ListPaymentMethodsRequestTypeUsBankAccount, nil
+	}
+	var t ListPaymentMethodsRequestType
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (p *PaymentMethodSetup) UnmarshalJSON(data []byte) error {
-	type unmarshaler PaymentMethodSetup
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = PaymentMethodSetup(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PaymentMethodSetup) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-// The setup intent created with the payment processor.
-type PaymentMethodSetupSetupIntent struct {
-	// Identifier of the created setup intent.
-	ID string `json:"id" url:"id"`
-	// Client secret to complete any additional authentication step client-side. Handle it like a credential.
-	ClientSecret *string `json:"clientSecret,omitempty" url:"clientSecret,omitempty"`
-	// Setup intent status, e.g. succeeded or requires_action.
-	Status string `json:"status" url:"status"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *PaymentMethodSetupSetupIntent) GetID() string {
-	if p == nil {
-		return ""
-	}
-	return p.ID
-}
-
-func (p *PaymentMethodSetupSetupIntent) GetClientSecret() *string {
-	if p == nil {
-		return nil
-	}
-	return p.ClientSecret
-}
-
-func (p *PaymentMethodSetupSetupIntent) GetStatus() string {
-	if p == nil {
-		return ""
-	}
-	return p.Status
-}
-
-func (p *PaymentMethodSetupSetupIntent) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *PaymentMethodSetupSetupIntent) UnmarshalJSON(data []byte) error {
-	type unmarshaler PaymentMethodSetupSetupIntent
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = PaymentMethodSetupSetupIntent(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PaymentMethodSetupSetupIntent) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type UpdateDefaultPaymentMethodRequest struct {
-	ID string `json:"-" url:"-"`
+func (l ListPaymentMethodsRequestType) Ptr() *ListPaymentMethodsRequestType {
+	return &l
 }

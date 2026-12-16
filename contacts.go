@@ -5,54 +5,86 @@ package api
 import (
 	json "encoding/json"
 	fmt "fmt"
-	internal "github.com/paid-ai/paid-go/v2/internal"
+	internal "github.com/paid-ai/paid-go/v3/internal"
 	time "time"
 )
 
+type ArchiveContactsRequest struct {
+	// The contact's `con_` ID or your `externalId`.
+	Contact string `json:"-" url:"-"`
+}
+
 type CreateContactRequest struct {
-	CustomerID     string                          `json:"customerId" url:"-"`
-	FirstName      *string                         `json:"firstName,omitempty" url:"-"`
-	LastName       *string                         `json:"lastName,omitempty" url:"-"`
-	Email          string                          `json:"email" url:"-"`
-	Phone          *string                         `json:"phone,omitempty" url:"-"`
-	BillingAddress *ContactBillingAddress          `json:"billingAddress,omitempty" url:"-"`
-	ExternalID     *string                         `json:"externalId,omitempty" url:"-"`
-	Roles          []CreateContactRequestRolesItem `json:"roles,omitempty" url:"-"`
-}
-
-type DeleteContactByExternalIDRequest struct {
-	ExternalID string `json:"-" url:"-"`
-}
-
-type DeleteContactByIDRequest struct {
-	ID string `json:"-" url:"-"`
-}
-
-type GetContactByExternalIDRequest struct {
-	ExternalID string `json:"-" url:"-"`
-}
-
-type GetContactByIDRequest struct {
-	ID string `json:"-" url:"-"`
+	// The customer the contact belongs to. Requests take the `cus_` ID, your `externalId` or an alias; responses return the `cus_` ID.
+	Customer string `json:"customer" url:"-"`
+	// Where Paid sends invoices and alerts for this contact.
+	Email   string        `json:"email" url:"-"`
+	Address *AddressInput `json:"address,omitempty" url:"-"`
+	// Your ID for the contact, 1 to 255 characters, e.g. a CRM contact ID. Unique among contacts on your account, ignoring letter case.
+	ExternalID *string `json:"externalId,omitempty" url:"-"`
+	// First name, used to greet the contact in emails.
+	FirstName *string `json:"firstName,omitempty" url:"-"`
+	// Last name.
+	LastName *string `json:"lastName,omitempty" url:"-"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// Phone number.
+	Phone *string `json:"phone,omitempty" url:"-"`
+	// What the contact handles. Empty when the contact receives only what an order or invoice names it for. Defaults to empty.
+	Roles []CreateContactRequestRolesItem `json:"roles,omitempty" url:"-"`
 }
 
 type ListContactsRequest struct {
-	Limit  *int `json:"-" url:"limit,omitempty"`
-	Offset *int `json:"-" url:"offset,omitempty"`
+	// The `nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// Only this customer's contacts, by `cus_` ID, `externalId` or alias.
+	Customer *string `json:"-" url:"customer,omitempty"`
+	// Only contacts with this email, ignoring case.
+	Email *string `json:"-" url:"email,omitempty"`
+	// Pass `true` to include archived objects.
+	IncludeArchived *ListContactsRequestIncludeArchived `json:"-" url:"includeArchived,omitempty"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"-" url:"limit,omitempty"`
+	// Only contacts with any of these roles. Repeat the parameter for more than one: `roles=billing&roles=accountsPayable`.
+	Roles []*ListContactsRequestRolesItem `json:"-" url:"roles,omitempty"`
 }
 
+type RetrieveContactsRequest struct {
+	// The contact's `con_` ID or your `externalId`.
+	Contact string `json:"-" url:"-"`
+}
+
+// A person at a customer who receives its invoices or billing alerts.
 type Contact struct {
-	ID             string                 `json:"id" url:"id"`
-	CustomerID     string                 `json:"customerId" url:"customerId"`
-	FirstName      string                 `json:"firstName" url:"firstName"`
-	LastName       string                 `json:"lastName" url:"lastName"`
-	Email          string                 `json:"email" url:"email"`
-	Phone          *string                `json:"phone,omitempty" url:"phone,omitempty"`
-	BillingAddress *ContactBillingAddress `json:"billingAddress,omitempty" url:"billingAddress,omitempty"`
-	ExternalID     *string                `json:"externalId,omitempty" url:"externalId,omitempty"`
-	Roles          []ContactRolesItem     `json:"roles" url:"roles"`
-	CreatedAt      time.Time              `json:"createdAt" url:"createdAt"`
-	UpdatedAt      time.Time              `json:"updatedAt" url:"updatedAt"`
+	// The contact's ID. Use it in an order's or invoice's `billingContacts`.
+	ID string `json:"id" url:"id"`
+	// The type of object. Always `contact`.
+	Object ContactObject `json:"object" url:"object"`
+	// When the object was created.
+	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
+	Address   *Address  `json:"address,omitempty" url:"address,omitempty"`
+	// When the contact was archived, or null. An archived contact stays on the orders and invoices that name it but receives nothing, and can't be added to new ones.
+	ArchivedAt *time.Time `json:"archivedAt,omitempty" url:"archivedAt,omitempty"`
+	// The `cus_` ID of the customer the contact belongs to.
+	Customer string `json:"customer" url:"customer"`
+	// Where Paid sends invoices and alerts for this contact.
+	Email string `json:"email" url:"email"`
+	// Your ID for the contact, 1 to 255 characters, e.g. a CRM contact ID. Unique among contacts on your account, ignoring letter case.
+	ExternalID *string `json:"externalId,omitempty" url:"externalId,omitempty"`
+	// First name, used to greet the contact in emails.
+	FirstName *string `json:"firstName,omitempty" url:"firstName,omitempty"`
+	// Last name.
+	LastName *string `json:"lastName,omitempty" url:"lastName,omitempty"`
+	// `true` for an object on a live account, `false` on a test account.
+	Livemode bool `json:"livemode" url:"livemode"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata" url:"metadata"`
+	// Phone number.
+	Phone *string `json:"phone,omitempty" url:"phone,omitempty"`
+	// What the contact handles. Empty when the contact receives only what an order or invoice names it for.
+	Roles []ContactRolesItem `json:"roles" url:"roles"`
+	// When the object was last changed.
+	UpdatedAt time.Time `json:"updatedAt" url:"updatedAt"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
@@ -65,25 +97,39 @@ func (c *Contact) GetID() string {
 	return c.ID
 }
 
-func (c *Contact) GetCustomerID() string {
+func (c *Contact) GetObject() ContactObject {
 	if c == nil {
 		return ""
 	}
-	return c.CustomerID
+	return c.Object
 }
 
-func (c *Contact) GetFirstName() string {
+func (c *Contact) GetCreatedAt() time.Time {
 	if c == nil {
-		return ""
+		return time.Time{}
 	}
-	return c.FirstName
+	return c.CreatedAt
 }
 
-func (c *Contact) GetLastName() string {
+func (c *Contact) GetAddress() *Address {
+	if c == nil {
+		return nil
+	}
+	return c.Address
+}
+
+func (c *Contact) GetArchivedAt() *time.Time {
+	if c == nil {
+		return nil
+	}
+	return c.ArchivedAt
+}
+
+func (c *Contact) GetCustomer() string {
 	if c == nil {
 		return ""
 	}
-	return c.LastName
+	return c.Customer
 }
 
 func (c *Contact) GetEmail() string {
@@ -93,20 +139,6 @@ func (c *Contact) GetEmail() string {
 	return c.Email
 }
 
-func (c *Contact) GetPhone() *string {
-	if c == nil {
-		return nil
-	}
-	return c.Phone
-}
-
-func (c *Contact) GetBillingAddress() *ContactBillingAddress {
-	if c == nil {
-		return nil
-	}
-	return c.BillingAddress
-}
-
 func (c *Contact) GetExternalID() *string {
 	if c == nil {
 		return nil
@@ -114,18 +146,46 @@ func (c *Contact) GetExternalID() *string {
 	return c.ExternalID
 }
 
+func (c *Contact) GetFirstName() *string {
+	if c == nil {
+		return nil
+	}
+	return c.FirstName
+}
+
+func (c *Contact) GetLastName() *string {
+	if c == nil {
+		return nil
+	}
+	return c.LastName
+}
+
+func (c *Contact) GetLivemode() bool {
+	if c == nil {
+		return false
+	}
+	return c.Livemode
+}
+
+func (c *Contact) GetMetadata() map[string]string {
+	if c == nil {
+		return nil
+	}
+	return c.Metadata
+}
+
+func (c *Contact) GetPhone() *string {
+	if c == nil {
+		return nil
+	}
+	return c.Phone
+}
+
 func (c *Contact) GetRoles() []ContactRolesItem {
 	if c == nil {
 		return nil
 	}
 	return c.Roles
-}
-
-func (c *Contact) GetCreatedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-	return c.CreatedAt
 }
 
 func (c *Contact) GetUpdatedAt() time.Time {
@@ -143,8 +203,9 @@ func (c *Contact) UnmarshalJSON(data []byte) error {
 	type embed Contact
 	var unmarshaler = struct {
 		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
 	}{
 		embed: embed(*c),
 	}
@@ -153,6 +214,7 @@ func (c *Contact) UnmarshalJSON(data []byte) error {
 	}
 	*c = Contact(unmarshaler.embed)
 	c.CreatedAt = unmarshaler.CreatedAt.Time()
+	c.ArchivedAt = unmarshaler.ArchivedAt.TimePtr()
 	c.UpdatedAt = unmarshaler.UpdatedAt.Time()
 	extraProperties, err := internal.ExtractExtraProperties(data, *c)
 	if err != nil {
@@ -167,12 +229,14 @@ func (c *Contact) MarshalJSON() ([]byte, error) {
 	type embed Contact
 	var marshaler = struct {
 		embed
-		CreatedAt *internal.DateTime `json:"createdAt"`
-		UpdatedAt *internal.DateTime `json:"updatedAt"`
+		CreatedAt  *internal.DateTime `json:"createdAt"`
+		ArchivedAt *internal.DateTime `json:"archivedAt,omitempty"`
+		UpdatedAt  *internal.DateTime `json:"updatedAt"`
 	}{
-		embed:     embed(*c),
-		CreatedAt: internal.NewDateTime(c.CreatedAt),
-		UpdatedAt: internal.NewDateTime(c.UpdatedAt),
+		embed:      embed(*c),
+		CreatedAt:  internal.NewDateTime(c.CreatedAt),
+		ArchivedAt: internal.NewOptionalDateTime(c.ArchivedAt),
+		UpdatedAt:  internal.NewDateTime(c.UpdatedAt),
 	}
 	return json.Marshal(marshaler)
 }
@@ -189,39 +253,60 @@ func (c *Contact) String() string {
 	return fmt.Sprintf("%#v", c)
 }
 
-type ContactListResponse struct {
-	Data       []*Contact  `json:"data" url:"data"`
-	Pagination *Pagination `json:"pagination" url:"pagination"`
+// A page of a list, newest first.
+type ContactList struct {
+	// The type of object. Always `list`.
+	Object ContactListObject `json:"object" url:"object"`
+	// The contacts on this page, newest first.
+	Data []*Contact `json:"data" url:"data"`
+	// Whether another page follows this one.
+	HasMore bool `json:"hasMore" url:"hasMore"`
+	// Send it as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"nextCursor,omitempty" url:"nextCursor,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (c *ContactListResponse) GetData() []*Contact {
+func (c *ContactList) GetObject() ContactListObject {
+	if c == nil {
+		return ""
+	}
+	return c.Object
+}
+
+func (c *ContactList) GetData() []*Contact {
 	if c == nil {
 		return nil
 	}
 	return c.Data
 }
 
-func (c *ContactListResponse) GetPagination() *Pagination {
+func (c *ContactList) GetHasMore() bool {
+	if c == nil {
+		return false
+	}
+	return c.HasMore
+}
+
+func (c *ContactList) GetNextCursor() *string {
 	if c == nil {
 		return nil
 	}
-	return c.Pagination
+	return c.NextCursor
 }
 
-func (c *ContactListResponse) GetExtraProperties() map[string]interface{} {
+func (c *ContactList) GetExtraProperties() map[string]interface{} {
 	return c.extraProperties
 }
 
-func (c *ContactListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler ContactListResponse
+func (c *ContactList) UnmarshalJSON(data []byte) error {
+	type unmarshaler ContactList
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*c = ContactListResponse(value)
+	*c = ContactList(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *c)
 	if err != nil {
 		return err
@@ -231,7 +316,7 @@ func (c *ContactListResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (c *ContactListResponse) String() string {
+func (c *ContactList) String() string {
 	if len(c.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
 			return value
@@ -243,18 +328,59 @@ func (c *ContactListResponse) String() string {
 	return fmt.Sprintf("%#v", c)
 }
 
+// The type of object. Always `list`.
+type ContactListObject string
+
+const (
+	ContactListObjectList ContactListObject = "list"
+)
+
+func NewContactListObjectFromString(s string) (ContactListObject, error) {
+	switch s {
+	case "list":
+		return ContactListObjectList, nil
+	}
+	var t ContactListObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (c ContactListObject) Ptr() *ContactListObject {
+	return &c
+}
+
+// The type of object. Always `contact`.
+type ContactObject string
+
+const (
+	ContactObjectContact ContactObject = "contact"
+)
+
+func NewContactObjectFromString(s string) (ContactObject, error) {
+	switch s {
+	case "contact":
+		return ContactObjectContact, nil
+	}
+	var t ContactObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (c ContactObject) Ptr() *ContactObject {
+	return &c
+}
+
+// What the contact handles. `billing` and `accountsPayable` contacts receive invoices when an order or invoice names no `billingContacts`; `billing` contacts also receive billing alerts. More values may be added.
 type ContactRolesItem string
 
 const (
-	ContactRolesItemBilling         ContactRolesItem = "BILLING"
-	ContactRolesItemAccountsPayable ContactRolesItem = "ACCOUNTS_PAYABLE"
+	ContactRolesItemBilling         ContactRolesItem = "billing"
+	ContactRolesItemAccountsPayable ContactRolesItem = "accountsPayable"
 )
 
 func NewContactRolesItemFromString(s string) (ContactRolesItem, error) {
 	switch s {
-	case "BILLING":
+	case "billing":
 		return ContactRolesItemBilling, nil
-	case "ACCOUNTS_PAYABLE":
+	case "accountsPayable":
 		return ContactRolesItemAccountsPayable, nil
 	}
 	var t ContactRolesItem
@@ -265,143 +391,19 @@ func (c ContactRolesItem) Ptr() *ContactRolesItem {
 	return &c
 }
 
-type UpdateContactRequest struct {
-	// Destination customer ID. A contact can move only if no orders or invoices reference it.
-	CustomerID     *string                         `json:"customerId,omitempty" url:"customerId,omitempty"`
-	FirstName      *string                         `json:"firstName,omitempty" url:"firstName,omitempty"`
-	LastName       *string                         `json:"lastName,omitempty" url:"lastName,omitempty"`
-	Email          *string                         `json:"email,omitempty" url:"email,omitempty"`
-	Phone          *string                         `json:"phone,omitempty" url:"phone,omitempty"`
-	BillingAddress *ContactBillingAddress          `json:"billingAddress,omitempty" url:"billingAddress,omitempty"`
-	ExternalID     *string                         `json:"externalId,omitempty" url:"externalId,omitempty"`
-	Roles          []UpdateContactRequestRolesItem `json:"roles,omitempty" url:"roles,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (u *UpdateContactRequest) GetCustomerID() *string {
-	if u == nil {
-		return nil
-	}
-	return u.CustomerID
-}
-
-func (u *UpdateContactRequest) GetFirstName() *string {
-	if u == nil {
-		return nil
-	}
-	return u.FirstName
-}
-
-func (u *UpdateContactRequest) GetLastName() *string {
-	if u == nil {
-		return nil
-	}
-	return u.LastName
-}
-
-func (u *UpdateContactRequest) GetEmail() *string {
-	if u == nil {
-		return nil
-	}
-	return u.Email
-}
-
-func (u *UpdateContactRequest) GetPhone() *string {
-	if u == nil {
-		return nil
-	}
-	return u.Phone
-}
-
-func (u *UpdateContactRequest) GetBillingAddress() *ContactBillingAddress {
-	if u == nil {
-		return nil
-	}
-	return u.BillingAddress
-}
-
-func (u *UpdateContactRequest) GetExternalID() *string {
-	if u == nil {
-		return nil
-	}
-	return u.ExternalID
-}
-
-func (u *UpdateContactRequest) GetRoles() []UpdateContactRequestRolesItem {
-	if u == nil {
-		return nil
-	}
-	return u.Roles
-}
-
-func (u *UpdateContactRequest) GetExtraProperties() map[string]interface{} {
-	return u.extraProperties
-}
-
-func (u *UpdateContactRequest) UnmarshalJSON(data []byte) error {
-	type unmarshaler UpdateContactRequest
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*u = UpdateContactRequest(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *u)
-	if err != nil {
-		return err
-	}
-	u.extraProperties = extraProperties
-	u.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (u *UpdateContactRequest) String() string {
-	if len(u.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(u.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(u); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", u)
-}
-
-type UpdateContactRequestRolesItem string
-
-const (
-	UpdateContactRequestRolesItemBilling         UpdateContactRequestRolesItem = "BILLING"
-	UpdateContactRequestRolesItemAccountsPayable UpdateContactRequestRolesItem = "ACCOUNTS_PAYABLE"
-)
-
-func NewUpdateContactRequestRolesItemFromString(s string) (UpdateContactRequestRolesItem, error) {
-	switch s {
-	case "BILLING":
-		return UpdateContactRequestRolesItemBilling, nil
-	case "ACCOUNTS_PAYABLE":
-		return UpdateContactRequestRolesItemAccountsPayable, nil
-	}
-	var t UpdateContactRequestRolesItem
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
-}
-
-func (u UpdateContactRequestRolesItem) Ptr() *UpdateContactRequestRolesItem {
-	return &u
-}
-
+// What the contact handles. `billing` and `accountsPayable` contacts receive invoices when an order or invoice names no `billingContacts`; `billing` contacts also receive billing alerts. More values may be added.
 type CreateContactRequestRolesItem string
 
 const (
-	CreateContactRequestRolesItemBilling         CreateContactRequestRolesItem = "BILLING"
-	CreateContactRequestRolesItemAccountsPayable CreateContactRequestRolesItem = "ACCOUNTS_PAYABLE"
+	CreateContactRequestRolesItemBilling         CreateContactRequestRolesItem = "billing"
+	CreateContactRequestRolesItemAccountsPayable CreateContactRequestRolesItem = "accountsPayable"
 )
 
 func NewCreateContactRequestRolesItemFromString(s string) (CreateContactRequestRolesItem, error) {
 	switch s {
-	case "BILLING":
+	case "billing":
 		return CreateContactRequestRolesItemBilling, nil
-	case "ACCOUNTS_PAYABLE":
+	case "accountsPayable":
 		return CreateContactRequestRolesItemAccountsPayable, nil
 	}
 	var t CreateContactRequestRolesItem
@@ -412,38 +414,92 @@ func (c CreateContactRequestRolesItem) Ptr() *CreateContactRequestRolesItem {
 	return &c
 }
 
-type UpdateContactByExternalIDRequest struct {
-	ExternalID string                `json:"-" url:"-"`
-	Body       *UpdateContactRequest `json:"-" url:"-"`
-}
+type ListContactsRequestIncludeArchived string
 
-func (u *UpdateContactByExternalIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(UpdateContactRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
+const (
+	ListContactsRequestIncludeArchivedTrue  ListContactsRequestIncludeArchived = "true"
+	ListContactsRequestIncludeArchivedFalse ListContactsRequestIncludeArchived = "false"
+)
+
+func NewListContactsRequestIncludeArchivedFromString(s string) (ListContactsRequestIncludeArchived, error) {
+	switch s {
+	case "true":
+		return ListContactsRequestIncludeArchivedTrue, nil
+	case "false":
+		return ListContactsRequestIncludeArchivedFalse, nil
 	}
-	u.Body = body
-	return nil
+	var t ListContactsRequestIncludeArchived
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (u *UpdateContactByExternalIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(u.Body)
+func (l ListContactsRequestIncludeArchived) Ptr() *ListContactsRequestIncludeArchived {
+	return &l
 }
 
-type UpdateContactByIDRequest struct {
-	ID   string                `json:"-" url:"-"`
-	Body *UpdateContactRequest `json:"-" url:"-"`
-}
+// What the contact handles. `billing` and `accountsPayable` contacts receive invoices when an order or invoice names no `billingContacts`; `billing` contacts also receive billing alerts. More values may be added.
+type ListContactsRequestRolesItem string
 
-func (u *UpdateContactByIDRequest) UnmarshalJSON(data []byte) error {
-	body := new(UpdateContactRequest)
-	if err := json.Unmarshal(data, &body); err != nil {
-		return err
+const (
+	ListContactsRequestRolesItemBilling         ListContactsRequestRolesItem = "billing"
+	ListContactsRequestRolesItemAccountsPayable ListContactsRequestRolesItem = "accountsPayable"
+)
+
+func NewListContactsRequestRolesItemFromString(s string) (ListContactsRequestRolesItem, error) {
+	switch s {
+	case "billing":
+		return ListContactsRequestRolesItemBilling, nil
+	case "accountsPayable":
+		return ListContactsRequestRolesItemAccountsPayable, nil
 	}
-	u.Body = body
-	return nil
+	var t ListContactsRequestRolesItem
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
 }
 
-func (u *UpdateContactByIDRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(u.Body)
+func (l ListContactsRequestRolesItem) Ptr() *ListContactsRequestRolesItem {
+	return &l
+}
+
+// What the contact handles. `billing` and `accountsPayable` contacts receive invoices when an order or invoice names no `billingContacts`; `billing` contacts also receive billing alerts. More values may be added.
+type UpdateContactRequestRolesItem string
+
+const (
+	UpdateContactRequestRolesItemBilling         UpdateContactRequestRolesItem = "billing"
+	UpdateContactRequestRolesItemAccountsPayable UpdateContactRequestRolesItem = "accountsPayable"
+)
+
+func NewUpdateContactRequestRolesItemFromString(s string) (UpdateContactRequestRolesItem, error) {
+	switch s {
+	case "billing":
+		return UpdateContactRequestRolesItemBilling, nil
+	case "accountsPayable":
+		return UpdateContactRequestRolesItemAccountsPayable, nil
+	}
+	var t UpdateContactRequestRolesItem
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (u UpdateContactRequestRolesItem) Ptr() *UpdateContactRequestRolesItem {
+	return &u
+}
+
+type UpdateContactRequest struct {
+	// The contact's `con_` ID or your `externalId`.
+	Contact string        `json:"-" url:"-"`
+	Address *AddressInput `json:"address,omitempty" url:"-"`
+	// Move the contact to another customer. Only while no order or invoice names it (`resource_in_use` otherwise).
+	Customer *string `json:"customer,omitempty" url:"-"`
+	// Where Paid sends invoices and alerts for this contact.
+	Email *string `json:"email,omitempty" url:"-"`
+	// A new ID of your own for the contact, or null to clear it.
+	ExternalID *string `json:"externalId,omitempty" url:"-"`
+	// First name, used to greet the contact in emails.
+	FirstName *string `json:"firstName,omitempty" url:"-"`
+	// Last name.
+	LastName *string `json:"lastName,omitempty" url:"-"`
+	// Replaces the contact's metadata.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	// Phone number.
+	Phone *string `json:"phone,omitempty" url:"-"`
+	// Replaces the contact's roles; `[]` removes them all.
+	Roles []UpdateContactRequestRolesItem `json:"roles,omitempty" url:"-"`
 }

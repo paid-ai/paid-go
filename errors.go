@@ -4,17 +4,17 @@ package api
 
 import (
 	json "encoding/json"
-	core "github.com/paid-ai/paid-go/v2/core"
+	core "github.com/paid-ai/paid-go/v3/core"
 )
 
 // 502
 type BadGatewayError struct {
 	*core.APIError
-	Body *ErrorResponse
+	Body *APIError
 }
 
 func (b *BadGatewayError) UnmarshalJSON(data []byte) error {
-	var body *ErrorResponse
+	var body *APIError
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
@@ -34,11 +34,11 @@ func (b *BadGatewayError) Unwrap() error {
 // 400
 type BadRequestError struct {
 	*core.APIError
-	Body interface{}
+	Body *APIError
 }
 
 func (b *BadRequestError) UnmarshalJSON(data []byte) error {
-	var body interface{}
+	var body *APIError
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
@@ -58,11 +58,11 @@ func (b *BadRequestError) Unwrap() error {
 // 409
 type ConflictError struct {
 	*core.APIError
-	Body interface{}
+	Body *APIError
 }
 
 func (c *ConflictError) UnmarshalJSON(data []byte) error {
-	var body interface{}
+	var body *APIError
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
@@ -79,14 +79,38 @@ func (c *ConflictError) Unwrap() error {
 	return c.APIError
 }
 
+// 413
+type ContentTooLargeError struct {
+	*core.APIError
+	Body *APIError
+}
+
+func (c *ContentTooLargeError) UnmarshalJSON(data []byte) error {
+	var body *APIError
+	if err := json.Unmarshal(data, &body); err != nil {
+		return err
+	}
+	c.StatusCode = 413
+	c.Body = body
+	return nil
+}
+
+func (c *ContentTooLargeError) MarshalJSON() ([]byte, error) {
+	return json.Marshal(c.Body)
+}
+
+func (c *ContentTooLargeError) Unwrap() error {
+	return c.APIError
+}
+
 // 403
 type ForbiddenError struct {
 	*core.APIError
-	Body interface{}
+	Body *APIError
 }
 
 func (f *ForbiddenError) UnmarshalJSON(data []byte) error {
-	var body interface{}
+	var body *APIError
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
@@ -106,11 +130,11 @@ func (f *ForbiddenError) Unwrap() error {
 // 500
 type InternalServerError struct {
 	*core.APIError
-	Body interface{}
+	Body *APIError
 }
 
 func (i *InternalServerError) UnmarshalJSON(data []byte) error {
-	var body interface{}
+	var body *APIError
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
@@ -130,11 +154,11 @@ func (i *InternalServerError) Unwrap() error {
 // 404
 type NotFoundError struct {
 	*core.APIError
-	Body interface{}
+	Body *APIError
 }
 
 func (n *NotFoundError) UnmarshalJSON(data []byte) error {
-	var body interface{}
+	var body *APIError
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
@@ -151,38 +175,62 @@ func (n *NotFoundError) Unwrap() error {
 	return n.APIError
 }
 
-// 408
-type RequestTimeoutError struct {
+// 501
+type NotImplementedError struct {
 	*core.APIError
-	Body *ErrorResponse
+	Body *APIError
 }
 
-func (r *RequestTimeoutError) UnmarshalJSON(data []byte) error {
-	var body *ErrorResponse
+func (n *NotImplementedError) UnmarshalJSON(data []byte) error {
+	var body *APIError
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
-	r.StatusCode = 408
-	r.Body = body
+	n.StatusCode = 501
+	n.Body = body
 	return nil
 }
 
-func (r *RequestTimeoutError) MarshalJSON() ([]byte, error) {
-	return json.Marshal(r.Body)
+func (n *NotImplementedError) MarshalJSON() ([]byte, error) {
+	return json.Marshal(n.Body)
 }
 
-func (r *RequestTimeoutError) Unwrap() error {
-	return r.APIError
+func (n *NotImplementedError) Unwrap() error {
+	return n.APIError
+}
+
+// 402
+type PaymentRequiredError struct {
+	*core.APIError
+	Body *APIError
+}
+
+func (p *PaymentRequiredError) UnmarshalJSON(data []byte) error {
+	var body *APIError
+	if err := json.Unmarshal(data, &body); err != nil {
+		return err
+	}
+	p.StatusCode = 402
+	p.Body = body
+	return nil
+}
+
+func (p *PaymentRequiredError) MarshalJSON() ([]byte, error) {
+	return json.Marshal(p.Body)
+}
+
+func (p *PaymentRequiredError) Unwrap() error {
+	return p.APIError
 }
 
 // 503
 type ServiceUnavailableError struct {
 	*core.APIError
-	Body *ErrorResponse
+	Body *APIError
 }
 
 func (s *ServiceUnavailableError) UnmarshalJSON(data []byte) error {
-	var body *ErrorResponse
+	var body *APIError
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
@@ -199,14 +247,14 @@ func (s *ServiceUnavailableError) Unwrap() error {
 	return s.APIError
 }
 
-// 429
+// Too many requests. Retry after the `Retry-After` seconds.
 type TooManyRequestsError struct {
 	*core.APIError
-	Body *ErrorResponse
+	Body *APIError
 }
 
 func (t *TooManyRequestsError) UnmarshalJSON(data []byte) error {
-	var body *ErrorResponse
+	var body *APIError
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
@@ -223,26 +271,26 @@ func (t *TooManyRequestsError) Unwrap() error {
 	return t.APIError
 }
 
-// 422
-type UnprocessableEntityError struct {
+// 401
+type UnauthorizedError struct {
 	*core.APIError
-	Body *ErrorResponse
+	Body *APIError
 }
 
-func (u *UnprocessableEntityError) UnmarshalJSON(data []byte) error {
-	var body *ErrorResponse
+func (u *UnauthorizedError) UnmarshalJSON(data []byte) error {
+	var body *APIError
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
-	u.StatusCode = 422
+	u.StatusCode = 401
 	u.Body = body
 	return nil
 }
 
-func (u *UnprocessableEntityError) MarshalJSON() ([]byte, error) {
+func (u *UnauthorizedError) MarshalJSON() ([]byte, error) {
 	return json.Marshal(u.Body)
 }
 
-func (u *UnprocessableEntityError) Unwrap() error {
+func (u *UnauthorizedError) Unwrap() error {
 	return u.APIError
 }

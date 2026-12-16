@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/paid-ai/paid-go/v2/core"
+	"github.com/paid-ai/paid-go/v3/core"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -4,10 +4,11 @@ package paymentmethods
 
 import (
 	context "context"
-	v2 "github.com/paid-ai/paid-go/v2"
-	core "github.com/paid-ai/paid-go/v2/core"
-	internal "github.com/paid-ai/paid-go/v2/internal"
-	option "github.com/paid-ai/paid-go/v2/option"
+	fmt "fmt"
+	v3 "github.com/paid-ai/paid-go/v3"
+	core "github.com/paid-ai/paid-go/v3/core"
+	internal "github.com/paid-ai/paid-go/v3/internal"
+	option "github.com/paid-ai/paid-go/v3/option"
 	http "net/http"
 )
 
@@ -31,86 +32,121 @@ func NewClient(opts ...option.RequestOption) *Client {
 	}
 }
 
-// Lists the payment methods saved for a customer
-func (c *Client) ListPaymentMethods(
+// Lists a customer's payment methods, newest first. Archived ones are left out unless `includeArchived` is `true`.
+func (c *Client) List(
 	ctx context.Context,
-	request *v2.ListPaymentMethodsRequest,
+	request *v3.ListPaymentMethodsRequest,
 	opts ...option.RequestOption,
-) (*v2.PaymentMethodListResponse, error) {
+) (*core.Page[*v3.PaymentMethod], error) {
 	options := core.NewRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
-	endpointURL := baseURL + "/payment-methods/"
+	endpointURL := baseURL + "/payment-methods"
 	queryParams, err := internal.QueryValues(request)
 	if err != nil {
 		return nil, err
 	}
-	if len(queryParams) > 0 {
-		endpointURL += "?" + queryParams.Encode()
-	}
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
 		options.ToHeader(),
 	)
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.PaymentMethodListResponse
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
+	prepareCall := func(pageRequest *internal.PageRequest[*string]) *internal.CallParams {
+		if pageRequest.Cursor != nil {
+			queryParams.Set("cursor", fmt.Sprintf("%v", *pageRequest.Cursor))
+		}
+		nextURL := endpointURL
+		if len(queryParams) > 0 {
+			nextURL += "?" + queryParams.Encode()
+		}
+		return &internal.CallParams{
+			URL:             nextURL,
 			Method:          http.MethodGet,
 			Headers:         headers,
 			MaxAttempts:     options.MaxAttempts,
 			BodyProperties:  options.BodyProperties,
 			QueryParameters: options.QueryParameters,
 			Client:          options.HTTPClient,
-			Response:        &response,
+			Response:        pageRequest.Response,
 			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
+		}
 	}
-	return response, nil
+	readPageResponse := func(response *v3.PaymentMethodList) *internal.PageResponse[*string, *v3.PaymentMethod] {
+		var zeroValue *string
+		next := response.NextCursor
+		results := response.Data
+		return &internal.PageResponse[*string, *v3.PaymentMethod]{
+			Next:    next,
+			Results: results,
+			Done:    next == zeroValue,
+		}
+	}
+	pager := internal.NewCursorPager(
+		c.caller,
+		prepareCall,
+		readPageResponse,
+	)
+	return pager.GetPage(ctx, request.Cursor)
 }
 
-// Starts attaching a payment method to a customer by exchanging a client-side confirmation token for a setup intent. Complete any additional authentication client-side using the returned client secret.
-func (c *Client) CreatePaymentMethod(
+// Adds a payment method that needs no buyer step: a card already attached to the customer at the processor (`type: card`), or a dedicated bank transfer account (`type: bankTransfer`), which returns the existing account for that currency with a 200 if there is one, un-archiving it if needed. Bank transfer accounts are in early access: an account without them gets 403 `feature_not_enabled` with `param: "type"` (500 `api_error` when Paid can't check), before the customer is looked up. To collect a new card, create a payment method setup.
+func (c *Client) Create(
 	ctx context.Context,
-	request *v2.CreatePaymentMethodRequest,
-	opts ...option.RequestOption,
-) (*v2.PaymentMethodSetup, error) {
-	options := core.NewRequestOptions(opts...)
+	request *v3.CreatePaymentMethodRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.PaymentMethod, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
-	endpointURL := baseURL + "/payment-methods/"
+	endpointURL := baseURL + "/payment-methods"
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
 		options.ToHeader(),
@@ -118,28 +154,48 @@ func (c *Client) CreatePaymentMethod(
 	headers.Set("Content-Type", "application/json")
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.PaymentMethodSetup
+	var response *v3.PaymentMethod
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -160,21 +216,21 @@ func (c *Client) CreatePaymentMethod(
 	return response, nil
 }
 
-// Get a payment method by its ID
-func (c *Client) GetPaymentMethod(
+// Returns one payment method, archived or not. `{paymentMethod}` takes the payment method's `pm_` ID.
+func (c *Client) Retrieve(
 	ctx context.Context,
-	request *v2.GetPaymentMethodRequest,
+	request *v3.RetrievePaymentMethodsRequest,
 	opts ...option.RequestOption,
-) (*v2.PaymentMethod, error) {
+) (*v3.PaymentMethod, error) {
 	options := core.NewRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
 		baseURL+"/payment-methods/%v",
-		request.ID,
+		request.PaymentMethod,
 	)
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
@@ -182,28 +238,48 @@ func (c *Client) GetPaymentMethod(
 	)
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.PaymentMethod
+	var response *v3.PaymentMethod
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -223,21 +299,21 @@ func (c *Client) GetPaymentMethod(
 	return response, nil
 }
 
-// Detaches a payment method from the customer and removes it from the payment processor
-func (c *Client) DeletePaymentMethod(
+// Withdraws the instruction: a card is detached at the processor so it can't be charged again, and a bank transfer account leaves new invoices but keeps receiving transfers. It stays readable, so past payments still resolve it. Archiving the default moves it to the newest remaining card, otherwise the newest bank transfer account. `{paymentMethod}` takes the payment method's `pm_` ID.
+func (c *Client) Archive(
 	ctx context.Context,
-	request *v2.DeletePaymentMethodRequest,
-	opts ...option.RequestOption,
-) (*v2.EmptyResponse, error) {
-	options := core.NewRequestOptions(opts...)
+	request *v3.ArchivePaymentMethodsRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.PaymentMethod, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
-		baseURL+"/payment-methods/%v",
-		request.ID,
+		baseURL+"/payment-methods/%v/archive",
+		request.PaymentMethod,
 	)
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
@@ -245,92 +321,48 @@ func (c *Client) DeletePaymentMethod(
 	)
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.EmptyResponse
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
-			Method:          http.MethodDelete,
-			Headers:         headers,
-			MaxAttempts:     options.MaxAttempts,
-			BodyProperties:  options.BodyProperties,
-			QueryParameters: options.QueryParameters,
-			Client:          options.HTTPClient,
-			Response:        &response,
-			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-// Makes this payment method the customer's default for future charges
-func (c *Client) UpdateDefaultPaymentMethod(
-	ctx context.Context,
-	request *v2.UpdateDefaultPaymentMethodRequest,
-	opts ...option.RequestOption,
-) (*v2.PaymentMethod, error) {
-	options := core.NewRequestOptions(opts...)
-	baseURL := internal.ResolveBaseURL(
-		options.BaseURL,
-		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
-	)
-	endpointURL := internal.EncodeURL(
-		baseURL+"/payment-methods/%v/set-default",
-		request.ID,
-	)
-	headers := internal.MergeHeaders(
-		c.header.Clone(),
-		options.ToHeader(),
-	)
-	headers.Set("Content-Type", "application/json")
-	errorCodes := internal.ErrorCodes{
-		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
-				APIError: apiError,
-			}
-		},
-		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
-				APIError: apiError,
-			}
-		},
-		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
-				APIError: apiError,
-			}
-		},
-		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
-				APIError: apiError,
-			}
-		},
-	}
-
-	var response *v2.PaymentMethod
+	var response *v3.PaymentMethod
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -341,7 +373,6 @@ func (c *Client) UpdateDefaultPaymentMethod(
 			BodyProperties:  options.BodyProperties,
 			QueryParameters: options.QueryParameters,
 			Client:          options.HTTPClient,
-			Request:         request,
 			Response:        &response,
 			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
 		},

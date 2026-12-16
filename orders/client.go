@@ -5,10 +5,10 @@ package orders
 import (
 	context "context"
 	fmt "fmt"
-	v2 "github.com/paid-ai/paid-go/v2"
-	core "github.com/paid-ai/paid-go/v2/core"
-	internal "github.com/paid-ai/paid-go/v2/internal"
-	option "github.com/paid-ai/paid-go/v2/option"
+	v3 "github.com/paid-ai/paid-go/v3"
+	core "github.com/paid-ai/paid-go/v3/core"
+	internal "github.com/paid-ai/paid-go/v3/internal"
+	option "github.com/paid-ai/paid-go/v3/option"
 	http "net/http"
 )
 
@@ -32,25 +32,22 @@ func NewClient(opts ...option.RequestOption) *Client {
 	}
 }
 
-// Get a list of orders for the organization
-func (c *Client) ListOrders(
+// Lists orders newest first, each with all its lines, ended ones included. Filter by `customer`, `status`, `externalId`, `startsAt[gte]` or `endsAt[lt]`. Ended orders are included unless `includeEnded` is `false`.
+func (c *Client) List(
 	ctx context.Context,
-	request *v2.ListOrdersRequest,
+	request *v3.ListOrdersRequest,
 	opts ...option.RequestOption,
-) (*v2.OrderListResponse, error) {
+) (*core.Page[*v3.Order], error) {
 	options := core.NewRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
-	endpointURL := baseURL + "/orders/"
+	endpointURL := baseURL + "/orders"
 	queryParams, err := internal.QueryValues(request)
 	if err != nil {
 		return nil, err
-	}
-	if len(queryParams) > 0 {
-		endpointURL += "?" + queryParams.Encode()
 	}
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
@@ -58,55 +55,88 @@ func (c *Client) ListOrders(
 	)
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.OrderListResponse
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
+	prepareCall := func(pageRequest *internal.PageRequest[*string]) *internal.CallParams {
+		if pageRequest.Cursor != nil {
+			queryParams.Set("cursor", fmt.Sprintf("%v", *pageRequest.Cursor))
+		}
+		nextURL := endpointURL
+		if len(queryParams) > 0 {
+			nextURL += "?" + queryParams.Encode()
+		}
+		return &internal.CallParams{
+			URL:             nextURL,
 			Method:          http.MethodGet,
 			Headers:         headers,
 			MaxAttempts:     options.MaxAttempts,
 			BodyProperties:  options.BodyProperties,
 			QueryParameters: options.QueryParameters,
 			Client:          options.HTTPClient,
-			Response:        &response,
+			Response:        pageRequest.Response,
 			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
+		}
 	}
-	return response, nil
+	readPageResponse := func(response *v3.OrderList) *internal.PageResponse[*string, *v3.Order] {
+		var zeroValue *string
+		next := response.NextCursor
+		results := response.Data
+		return &internal.PageResponse[*string, *v3.Order]{
+			Next:    next,
+			Results: results,
+			Done:    next == zeroValue,
+		}
+	}
+	pager := internal.NewCursorPager(
+		c.caller,
+		prepareCall,
+		readPageResponse,
+	)
+	return pager.GetPage(ctx, request.Cursor)
 }
 
-// Creates a new order for the organization
-func (c *Client) CreateOrder(
+// Creates a draft order and attaches the version in effect at each line's start. An `invoiceSettings` setting left out takes the account's; `includeVirtualBankAccount` needs virtual bank accounts enabled for the account (403 `feature_not_enabled` otherwise, 500 `api_error` when Paid can't check), and the order returned shows it only when they are. The order is returned as a `draft`, with `activatedAt` null, and bills nothing until `activate` is called. The customer who pays (the customer's `parent`, else the customer) needs a complete billing address, which its `addressComplete` tells; without one the order is refused with `billing_address_missing`. Send an Idempotency-Key to create the order and retry if billing cannot confirm the result.
+func (c *Client) Create(
 	ctx context.Context,
-	request *v2.CreateOrderRequest,
-	opts ...option.RequestOption,
-) (*v2.Order, error) {
-	options := core.NewRequestOptions(opts...)
+	request *v3.CreateRateCardOrderRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.Order, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
-	endpointURL := baseURL + "/orders/"
+	endpointURL := baseURL + "/orders"
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
 		options.ToHeader(),
@@ -114,23 +144,53 @@ func (c *Client) CreateOrder(
 	headers.Set("Content-Type", "application/json")
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		404: func(apiError *core.APIError) error {
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		501: func(apiError *core.APIError) error {
+			return &v3.NotImplementedError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.Order
+	var response *v3.Order
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -151,45 +211,137 @@ func (c *Client) CreateOrder(
 	return response, nil
 }
 
-// Get an order by ID
-func (c *Client) GetOrderByID(
+// Finds orders by conditions on their fields, such as `status`, part of the customer's name or email, a date range or a metadata value, with `or` groups, and returns them as the list does: a page, newest first, each with all its lines. Every entry of `filters` must hold. A read, sent as a POST because the conditions are a structured body: it creates nothing and is safe to retry. Use `orders.list` when a list filter is all you need.
+func (c *Client) Search(
 	ctx context.Context,
-	request *v2.GetOrderByIDRequest,
+	request *v3.SearchOrdersRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.OrderList, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
+	baseURL := internal.ResolveBaseURL(
+		options.BaseURL,
+		c.baseURL,
+		"https://api.paid.ai/v1",
+	)
+	endpointURL := baseURL + "/orders/search"
+	headers := internal.MergeHeaders(
+		c.header.Clone(),
+		options.ToHeader(),
+	)
+	headers.Set("Content-Type", "application/json")
+	errorCodes := internal.ErrorCodes{
+		400: func(apiError *core.APIError) error {
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
+				APIError: apiError,
+			}
+		},
+		403: func(apiError *core.APIError) error {
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
+				APIError: apiError,
+			}
+		},
+		500: func(apiError *core.APIError) error {
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
+				APIError: apiError,
+			}
+		},
+	}
+
+	var response *v3.OrderList
+	if err := c.caller.Call(
+		ctx,
+		&internal.CallParams{
+			URL:             endpointURL,
+			Method:          http.MethodPost,
+			Headers:         headers,
+			MaxAttempts:     options.MaxAttempts,
+			BodyProperties:  options.BodyProperties,
+			QueryParameters: options.QueryParameters,
+			Client:          options.HTTPClient,
+			Request:         request,
+			Response:        &response,
+			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
+		},
+	); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+// Returns one order in any status, with all its lines, ended ones included. `{order}` takes the order's `ord_` ID.
+func (c *Client) Retrieve(
+	ctx context.Context,
+	request *v3.RetrieveOrdersRequest,
 	opts ...option.RequestOption,
-) (*v2.Order, error) {
+) (*v3.Order, error) {
 	options := core.NewRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
 		baseURL+"/orders/%v",
-		request.ID,
+		request.Order,
 	)
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
 		options.ToHeader(),
 	)
 	errorCodes := internal.ErrorCodes{
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
+				APIError: apiError,
+			}
+		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.Order
+	var response *v3.Order
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -209,110 +361,70 @@ func (c *Client) GetOrderByID(
 	return response, nil
 }
 
-// Update an order by ID. creationState must equal the order's current state; activate a draft order with POST /orders/{id}/activate.
-func (c *Client) UpdateOrderByID(
+// Permanently deletes a draft order and its lines, with or without a rate card line. A rate card line's link to its card's version is removed; the rate card and its versions are kept. Deleting an order that isn't a `draft` is `status_conflict`, and a draft that an invoice of any status names, or an invoice line names through one of its lines, is `resource_in_use`, so an invoice never loses its order. So is a draft with a rate card line whose version changes after its first, which a failed delete couldn't restore. A rate card draft on an account without rate cards is `invalid_request`. When billing doesn't confirm it released the draft's credits and rate card lines, nothing is deleted and the answer is `billing_unavailable`; retry the delete. While another change to the order is in progress it is `order_locked`. `{order}` takes the order's `ord_` ID.
+func (c *Client) Delete(
 	ctx context.Context,
-	request *v2.UpdateOrderRequest,
+	request *v3.DeleteOrdersRequest,
 	opts ...option.RequestOption,
-) (*v2.Order, error) {
+) (*v3.DeletedResource, error) {
 	options := core.NewRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
 		baseURL+"/orders/%v",
-		request.ID,
+		request.Order,
 	)
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
 		options.ToHeader(),
 	)
-	headers.Set("Content-Type", "application/json")
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.Order
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
-			Method:          http.MethodPut,
-			Headers:         headers,
-			MaxAttempts:     options.MaxAttempts,
-			BodyProperties:  options.BodyProperties,
-			QueryParameters: options.QueryParameters,
-			Client:          options.HTTPClient,
-			Request:         request,
-			Response:        &response,
-			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-// Delete an order by ID
-func (c *Client) DeleteOrderByID(
-	ctx context.Context,
-	request *v2.DeleteOrderByIDRequest,
-	opts ...option.RequestOption,
-) (*v2.EmptyResponse, error) {
-	options := core.NewRequestOptions(opts...)
-	baseURL := internal.ResolveBaseURL(
-		options.BaseURL,
-		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
-	)
-	endpointURL := internal.EncodeURL(
-		baseURL+"/orders/%v",
-		request.ID,
-	)
-	headers := internal.MergeHeaders(
-		c.header.Clone(),
-		options.ToHeader(),
-	)
-	errorCodes := internal.ErrorCodes{
-		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
-				APIError: apiError,
-			}
-		},
-		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
-				APIError: apiError,
-			}
-		},
-		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
-				APIError: apiError,
-			}
-		},
-	}
-
-	var response *v2.EmptyResponse
+	var response *v3.DeletedResource
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -332,21 +444,274 @@ func (c *Client) DeleteOrderByID(
 	return response, nil
 }
 
-// Activate a draft order by ID. Activation starts billing for the order using the same validation and side effects as the dashboard activation flow.
-func (c *Client) ActivateOrderByID(
+// Changes an order's `name`, `externalId`, `metadata`, `purchaseOrderNumber`, `paymentTerms`, `billTo`, `billingContacts` or `invoiceSettings`, in any status; a field left out keeps its value, and `null` clears a nullable one; for `invoiceSettings.autoFinalize` and `autoSend` it follows the account's setting again, and `invoiceSettings.includePaymentInstructions`, `includePaymentLink` and `includeVirtualBankAccount` take no `null`; `includeVirtualBankAccount` needs virtual bank accounts enabled for the account (403 `feature_not_enabled` otherwise, 500 `api_error` when Paid can't check, before anything is written), and an order shows it only when they are. `metadata` and `billingContacts` replace the whole map or list. Any other field is `invalid_request` naming it: change lines, dates, currency or the billing cycle with an amendment; for a fee priced by a rate card, delete and recreate a draft order, or move an active order to another version with a migration. An `externalId` another order of the account holds for overlapping dates is `resource_exists`. An update that changes nothing writes nothing. While another change to the order is in progress it is `order_locked`, retried with the same Idempotency-Key. Returns the order. `{order}` takes the order's `ord_` ID.
+func (c *Client) Update(
 	ctx context.Context,
-	request *v2.ActivateOrderByIDRequest,
-	opts ...option.RequestOption,
-) (*v2.Order, error) {
-	options := core.NewRequestOptions(opts...)
+	request *v3.UpdateOrderRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.Order, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
+	)
+	endpointURL := internal.EncodeURL(
+		baseURL+"/orders/%v",
+		request.Order,
+	)
+	headers := internal.MergeHeaders(
+		c.header.Clone(),
+		options.ToHeader(),
+	)
+	headers.Set("Content-Type", "application/json")
+	errorCodes := internal.ErrorCodes{
+		400: func(apiError *core.APIError) error {
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
+				APIError: apiError,
+			}
+		},
+		403: func(apiError *core.APIError) error {
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		404: func(apiError *core.APIError) error {
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
+				APIError: apiError,
+			}
+		},
+		500: func(apiError *core.APIError) error {
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
+				APIError: apiError,
+			}
+		},
+	}
+
+	var response *v3.Order
+	if err := c.caller.Call(
+		ctx,
+		&internal.CallParams{
+			URL:             endpointURL,
+			Method:          http.MethodPatch,
+			Headers:         headers,
+			MaxAttempts:     options.MaxAttempts,
+			BodyProperties:  options.BodyProperties,
+			QueryParameters: options.QueryParameters,
+			Client:          options.HTTPClient,
+			Request:         request,
+			Response:        &response,
+			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
+		},
+	); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+// Stops invoicing an active order without ending it. Usage is still recorded while it is paused. Pausing an order that isn't `active` is `status_conflict`; pausing one with a fee priced by a rate card is `beta_not_enabled` unless the account is in the `rate_cards` beta; while another change to it is in progress it is `order_locked`, retried with the same Idempotency-Key. Returns the order, now `paused`; if it is paused but can't be read back, it is `order_read_back_failed`, which the same key replays: retrieve the order rather than retry. If billing's answer doesn't arrive (it times out, or the connection fails after the request may have been sent), it is `order_change_unconfirmed`, also replayed: retrieve the order to see whether the change was made, and use a new key to try again. `{order}` takes the order's `ord_` ID.
+func (c *Client) Pause(
+	ctx context.Context,
+	request *v3.PauseOrderRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.Order, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
+	baseURL := internal.ResolveBaseURL(
+		options.BaseURL,
+		c.baseURL,
+		"https://api.paid.ai/v1",
+	)
+	endpointURL := internal.EncodeURL(
+		baseURL+"/orders/%v/pause",
+		request.Order,
+	)
+	headers := internal.MergeHeaders(
+		c.header.Clone(),
+		options.ToHeader(),
+	)
+	headers.Set("Content-Type", "application/json")
+	errorCodes := internal.ErrorCodes{
+		400: func(apiError *core.APIError) error {
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
+				APIError: apiError,
+			}
+		},
+		403: func(apiError *core.APIError) error {
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		404: func(apiError *core.APIError) error {
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
+				APIError: apiError,
+			}
+		},
+		500: func(apiError *core.APIError) error {
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
+				APIError: apiError,
+			}
+		},
+	}
+
+	var response *v3.Order
+	if err := c.caller.Call(
+		ctx,
+		&internal.CallParams{
+			URL:             endpointURL,
+			Method:          http.MethodPost,
+			Headers:         headers,
+			MaxAttempts:     options.MaxAttempts,
+			BodyProperties:  options.BodyProperties,
+			QueryParameters: options.QueryParameters,
+			Client:          options.HTTPClient,
+			Request:         request,
+			Response:        &response,
+			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
+		},
+	); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+// Restarts invoicing a paused order, including one still `activating`. Resuming an order whose invoicing isn't paused is `status_conflict`; while another change to it is in progress it is `order_locked`, retried with the same Idempotency-Key. Returns the order as it now stands; if it is resumed but can't be read back, it is `order_read_back_failed`, which the same key replays: retrieve the order rather than retry. If billing's answer doesn't arrive (it times out, or the connection fails after the request may have been sent), it is `order_change_unconfirmed`, also replayed: retrieve the order to see whether the change was made, and use a new key to try again. `{order}` takes the order's `ord_` ID.
+func (c *Client) Resume(
+	ctx context.Context,
+	request *v3.ResumeOrdersRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.Order, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
+	baseURL := internal.ResolveBaseURL(
+		options.BaseURL,
+		c.baseURL,
+		"https://api.paid.ai/v1",
+	)
+	endpointURL := internal.EncodeURL(
+		baseURL+"/orders/%v/resume",
+		request.Order,
+	)
+	headers := internal.MergeHeaders(
+		c.header.Clone(),
+		options.ToHeader(),
+	)
+	errorCodes := internal.ErrorCodes{
+		400: func(apiError *core.APIError) error {
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
+				APIError: apiError,
+			}
+		},
+		403: func(apiError *core.APIError) error {
+			return &v3.ForbiddenError{
+				APIError: apiError,
+			}
+		},
+		404: func(apiError *core.APIError) error {
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
+				APIError: apiError,
+			}
+		},
+		500: func(apiError *core.APIError) error {
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
+				APIError: apiError,
+			}
+		},
+	}
+
+	var response *v3.Order
+	if err := c.caller.Call(
+		ctx,
+		&internal.CallParams{
+			URL:             endpointURL,
+			Method:          http.MethodPost,
+			Headers:         headers,
+			MaxAttempts:     options.MaxAttempts,
+			BodyProperties:  options.BodyProperties,
+			QueryParameters: options.QueryParameters,
+			Client:          options.HTTPClient,
+			Response:        &response,
+			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
+		},
+	); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+// Starts billing a draft order. Returns `200` with the order `active`, or `202` with it `activating` while billing finishes setting up a rate card order. A rate card order billing set up but whose credits due at activation it hasn't confirmed (a `503` `rate_card_order_unconfirmed`) gets them when activate is retried. Activating any other order that isn't a `draft` is `status_conflict`; while another change to it is in progress it is `order_locked`, retried with the same Idempotency-Key. A churned, archived or missing customer, or an order with no lines, is `invalid_request`; a `draft` customer's order can be activated. An order whose payer (`billTo`, else its customer) has no complete billing address is `billing_address_missing`. When billing refuses, the order stays a draft and the refusal is returned. If billing can't be reached, the order stays a draft and it is `billing_unavailable`, retried with the same key. If billing fails, or its answer doesn't arrive, while setting up an order without rate card lines, the order stays `active` and it is `order_change_unconfirmed`, which the same key replays: retrieve the order rather than activate it again. Gated with create, by `rate_cards=v1`. `{order}` takes the order's `ord_` ID.
+func (c *Client) Activate(
+	ctx context.Context,
+	request *v3.ActivateOrdersRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.Order, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
+	baseURL := internal.ResolveBaseURL(
+		options.BaseURL,
+		c.baseURL,
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
 		baseURL+"/orders/%v/activate",
-		request.ID,
+		request.Order,
 	)
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
@@ -354,28 +719,48 @@ func (c *Client) ActivateOrderByID(
 	)
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.Order
+	var response *v3.Order
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -395,262 +780,70 @@ func (c *Client) ActivateOrderByID(
 	return response, nil
 }
 
-// Get the order lines for an order by ID
-func (c *Client) GetOrderLines(
+// Returns an active order to `draft` and voids its credit grants. An order with a fee priced by a rate card can't return to draft and returns `order_has_rate_card_fee` — use pre-start amendments, End, or Cancel instead. For other orders, deactivate is only allowed before anything is billed: an order that has started, or has an invoice of any status, is `order_already_billed`; change it with an amendment instead. Deactivating an order that isn't `active` is `status_conflict`; while another change to it is in progress it is `order_locked`, retried with the same Idempotency-Key. Returns the order, now a `draft` with `activatedAt` null. If billing's answer doesn't arrive (it times out, or the connection fails after the request may have been sent), it is `order_change_unconfirmed`, which the same key replays: retrieve the order to see whether the change was made, and use a new key to try again. `{order}` takes the order's `ord_` ID.
+func (c *Client) Deactivate(
 	ctx context.Context,
-	request *v2.GetOrderLinesRequest,
-	opts ...option.RequestOption,
-) (*v2.OrderLinesResponse, error) {
-	options := core.NewRequestOptions(opts...)
+	request *v3.DeactivateOrdersRequest,
+	opts ...option.IdempotentRequestOption,
+) (*v3.Order, error) {
+	options := core.NewIdempotentRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
 		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
+		"https://api.paid.ai/v1",
 	)
 	endpointURL := internal.EncodeURL(
-		baseURL+"/orders/%v/lines",
-		request.ID,
+		baseURL+"/orders/%v/deactivate",
+		request.Order,
 	)
-	queryParams, err := internal.QueryValues(request)
-	if err != nil {
-		return nil, err
-	}
-	if len(queryParams) > 0 {
-		endpointURL += "?" + queryParams.Encode()
-	}
-	headers := internal.MergeHeaders(
-		c.header.Clone(),
-		options.ToHeader(),
-	)
-	errorCodes := internal.ErrorCodes{
-		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
-				APIError: apiError,
-			}
-		},
-		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
-				APIError: apiError,
-			}
-		},
-		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
-				APIError: apiError,
-			}
-		},
-	}
-
-	var response *v2.OrderLinesResponse
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
-			Method:          http.MethodGet,
-			Headers:         headers,
-			MaxAttempts:     options.MaxAttempts,
-			BodyProperties:  options.BodyProperties,
-			QueryParameters: options.QueryParameters,
-			Client:          options.HTTPClient,
-			Response:        &response,
-			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-// List seats for an order
-func (c *Client) ListOrderSeats(
-	ctx context.Context,
-	request *v2.ListOrderSeatsRequest,
-	opts ...option.RequestOption,
-) (*v2.OrderSeatListResponse, error) {
-	options := core.NewRequestOptions(opts...)
-	baseURL := internal.ResolveBaseURL(
-		options.BaseURL,
-		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
-	)
-	endpointURL := internal.EncodeURL(
-		baseURL+"/orders/%v/seats",
-		request.ID,
-	)
-	queryParams, err := internal.QueryValues(request)
-	if err != nil {
-		return nil, err
-	}
-	if len(queryParams) > 0 {
-		endpointURL += "?" + queryParams.Encode()
-	}
 	headers := internal.MergeHeaders(
 		c.header.Clone(),
 		options.ToHeader(),
 	)
 	errorCodes := internal.ErrorCodes{
 		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
+			return &v3.BadRequestError{
+				APIError: apiError,
+			}
+		},
+		401: func(apiError *core.APIError) error {
+			return &v3.UnauthorizedError{
 				APIError: apiError,
 			}
 		},
 		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
+			return &v3.ForbiddenError{
 				APIError: apiError,
 			}
 		},
 		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
-				APIError: apiError,
-			}
-		},
-		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
-				APIError: apiError,
-			}
-		},
-	}
-
-	var response *v2.OrderSeatListResponse
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
-			Method:          http.MethodGet,
-			Headers:         headers,
-			MaxAttempts:     options.MaxAttempts,
-			BodyProperties:  options.BodyProperties,
-			QueryParameters: options.QueryParameters,
-			Client:          options.HTTPClient,
-			Response:        &response,
-			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-// Assign or unassign a single seat on an order
-func (c *Client) UpdateOrderSeatAssignment(
-	ctx context.Context,
-	request *v2.UpdateSeatAssignmentRequest,
-	opts ...option.RequestOption,
-) (*v2.OrderSeat, error) {
-	options := core.NewRequestOptions(opts...)
-	baseURL := internal.ResolveBaseURL(
-		options.BaseURL,
-		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
-	)
-	endpointURL := internal.EncodeURL(
-		baseURL+"/orders/%v/seats/%v",
-		request.ID,
-		request.SeatID,
-	)
-	headers := internal.MergeHeaders(
-		c.header.Clone(),
-		options.ToHeader(),
-	)
-	headers.Set("Content-Type", "application/json")
-	errorCodes := internal.ErrorCodes{
-		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
-				APIError: apiError,
-			}
-		},
-		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
-				APIError: apiError,
-			}
-		},
-		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
+			return &v3.NotFoundError{
 				APIError: apiError,
 			}
 		},
 		409: func(apiError *core.APIError) error {
-			return &v2.ConflictError{
+			return &v3.ConflictError{
+				APIError: apiError,
+			}
+		},
+		429: func(apiError *core.APIError) error {
+			return &v3.TooManyRequestsError{
 				APIError: apiError,
 			}
 		},
 		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
+			return &v3.InternalServerError{
+				APIError: apiError,
+			}
+		},
+		503: func(apiError *core.APIError) error {
+			return &v3.ServiceUnavailableError{
 				APIError: apiError,
 			}
 		},
 	}
 
-	var response *v2.OrderSeat
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
-			Method:          http.MethodPut,
-			Headers:         headers,
-			MaxAttempts:     options.MaxAttempts,
-			BodyProperties:  options.BodyProperties,
-			QueryParameters: options.QueryParameters,
-			Client:          options.HTTPClient,
-			Request:         request,
-			Response:        &response,
-			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-// Assign or unassign seats in batch for an order
-func (c *Client) BatchOrderSeatAssignments(
-	ctx context.Context,
-	request *v2.BatchSeatAssignmentsRequest,
-	opts ...option.RequestOption,
-) (*v2.BatchSeatAssignmentsResponse, error) {
-	options := core.NewRequestOptions(opts...)
-	baseURL := internal.ResolveBaseURL(
-		options.BaseURL,
-		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
-	)
-	endpointURL := internal.EncodeURL(
-		baseURL+"/orders/%v/seat-assignments",
-		request.ID,
-	)
-	headers := internal.MergeHeaders(
-		c.header.Clone(),
-		options.ToHeader(),
-	)
-	headers.Set("Content-Type", "application/json")
-	errorCodes := internal.ErrorCodes{
-		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
-				APIError: apiError,
-			}
-		},
-		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
-				APIError: apiError,
-			}
-		},
-		404: func(apiError *core.APIError) error {
-			return &v2.NotFoundError{
-				APIError: apiError,
-			}
-		},
-		409: func(apiError *core.APIError) error {
-			return &v2.ConflictError{
-				APIError: apiError,
-			}
-		},
-		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
-				APIError: apiError,
-			}
-		},
-	}
-
-	var response *v2.BatchSeatAssignmentsResponse
+	var response *v3.Order
 	if err := c.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -661,70 +854,6 @@ func (c *Client) BatchOrderSeatAssignments(
 			BodyProperties:  options.BodyProperties,
 			QueryParameters: options.QueryParameters,
 			Client:          options.HTTPClient,
-			Request:         request,
-			Response:        &response,
-			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
-		},
-	); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-// Creates or updates a customer, an optional contact, the products on the order, and the order with its lines, in one call. Each record is matched by its `externalId`, so you can send the same deal again after it changes in your CRM. Returns 201 Created when the order is new, and 200 OK when an existing draft order with the same `externalId` was updated. Treat both as success. Re-provisioning an order that is already active returns 409 `ORDER_ALREADY_ACTIVE`; change an active order through the amendments API instead. Amounts are whole numbers in minor currency units (cents).
-func (c *Client) UpsertOrderByExternalID(
-	ctx context.Context,
-	request *v2.ProvisionRequest,
-	opts ...option.RequestOption,
-) (*v2.ProvisionResponse, error) {
-	options := core.NewRequestOptions(opts...)
-	baseURL := internal.ResolveBaseURL(
-		options.BaseURL,
-		c.baseURL,
-		"https://api.agentpaid.io/api/v2",
-	)
-	endpointURL := baseURL + "/provision/"
-	headers := internal.MergeHeaders(
-		c.header.Clone(),
-		options.ToHeader(),
-	)
-	headers.Add("idempotency-key", fmt.Sprintf("%v", request.IdempotencyKey))
-	headers.Set("Content-Type", "application/json")
-	errorCodes := internal.ErrorCodes{
-		400: func(apiError *core.APIError) error {
-			return &v2.BadRequestError{
-				APIError: apiError,
-			}
-		},
-		403: func(apiError *core.APIError) error {
-			return &v2.ForbiddenError{
-				APIError: apiError,
-			}
-		},
-		409: func(apiError *core.APIError) error {
-			return &v2.ConflictError{
-				APIError: apiError,
-			}
-		},
-		500: func(apiError *core.APIError) error {
-			return &v2.InternalServerError{
-				APIError: apiError,
-			}
-		},
-	}
-
-	var response *v2.ProvisionResponse
-	if err := c.caller.Call(
-		ctx,
-		&internal.CallParams{
-			URL:             endpointURL,
-			Method:          http.MethodPost,
-			Headers:         headers,
-			MaxAttempts:     options.MaxAttempts,
-			BodyProperties:  options.BodyProperties,
-			QueryParameters: options.QueryParameters,
-			Client:          options.HTTPClient,
-			Request:         request,
 			Response:        &response,
 			ErrorDecoder:    internal.NewErrorDecoder(errorCodes),
 		},

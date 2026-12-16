@@ -5,46 +5,69 @@ package api
 import (
 	json "encoding/json"
 	fmt "fmt"
-	internal "github.com/paid-ai/paid-go/v2/internal"
+	internal "github.com/paid-ai/paid-go/v3/internal"
 	time "time"
 )
 
 type CreatePaymentAllocationRequest struct {
-	// The payment to allocate from.
-	PaymentID string `json:"paymentId" url:"-"`
-	// Invoice lines to allocate the payment to.
-	Allocations []*PaymentAllocationInput `json:"allocations,omitempty" url:"-"`
+	// The `inv_` to pay. It must be finalized or written off (`uncollectible`).
+	Invoice string `json:"invoice" url:"-"`
+	// The `pay_` to apply. It must have succeeded.
+	Payment string `json:"payment" url:"-"`
+	// Minor units of the payment's currency. Leave it out to pay what the invoice still owes, up to what's left of the payment.
+	Amount *int `json:"amount,omitempty" url:"-"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
 }
 
 type ListPaymentAllocationsRequest struct {
-	Limit  *int `json:"-" url:"limit,omitempty"`
-	Offset *int `json:"-" url:"offset,omitempty"`
-	// Filter by the payment the amounts were allocated from.
-	PaymentID *string `json:"-" url:"paymentId,omitempty"`
-	// Filter by the invoice the allocated lines belong to.
-	InvoiceID *string `json:"-" url:"invoiceId,omitempty"`
+	// The `nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// References to return as full objects instead of IDs. Repeat it for several, up to 4. A reference that cannot be read with this key stays an ID.
+	Expand []*ListPaymentAllocationsRequestExpandItem `json:"-" url:"expand,omitempty"`
+	// What paid this `inv_`. Send exactly one of `payment` and `invoice`.
+	Invoice *string `json:"-" url:"invoice,omitempty"`
+	// How many objects to return, 1 to 100. Defaults to 10.
+	Limit *int `json:"-" url:"limit,omitempty"`
+	// Where this `pay_` went. Send exactly one of `payment` and `invoice`.
+	Payment *string `json:"-" url:"payment,omitempty"`
+	// `active` while the money is applied to the invoice, `voided` once `void` reverses it, which is final. Expect new values.
+	Status *ListPaymentAllocationsRequestStatus `json:"-" url:"status,omitempty"`
 }
 
+type RetrievePaymentAllocationsRequest struct {
+	// The payment allocation's `palloc_` ID.
+	PaymentAllocation string `json:"-" url:"-"`
+	// References to return as full objects instead of IDs. Repeat it for several, up to 4. A reference that cannot be read with this key stays an ID.
+	Expand []*RetrievePaymentAllocationsRequestExpandItem `json:"-" url:"expand,omitempty"`
+}
+
+// A payment's money applied to one invoice. Paid spreads it across the invoice's open lines.
 type PaymentAllocation struct {
-	// Unique payment allocation identifier.
+	// The payment allocation's ID.
 	ID string `json:"id" url:"id"`
-	// The payment the amount was allocated from.
-	PaymentID string `json:"paymentId" url:"paymentId"`
-	// The invoice the allocated line belongs to.
-	InvoiceID string `json:"invoiceId" url:"invoiceId"`
-	// The invoice line the amount was allocated to, as returned by the invoice lines endpoint.
-	InvoiceLineID string `json:"invoiceLineId" url:"invoiceLineId"`
-	// Allocated amount in cents (minor currency units).
+	// The type of object. Always `paymentAllocation`.
+	Object PaymentAllocationObject `json:"object" url:"object"`
+	// When the object was created.
+	CreatedAt time.Time `json:"createdAt" url:"createdAt"`
+	// Minor units of `currency`.
 	Amount int `json:"amount" url:"amount"`
-	// Three-letter ISO currency code.
+	// Lowercase ISO 4217 currency code, e.g. `usd`.
 	Currency string `json:"currency" url:"currency"`
-	// Allocation type: allocated or unallocated.
-	Type string `json:"type" url:"type"`
-	// Allocation status: posted, applied, or cancelled.
-	Status string `json:"status" url:"status"`
-	// When the allocation was made.
-	AllocationDate time.Time `json:"allocationDate" url:"allocationDate"`
-	CreatedAt      time.Time `json:"createdAt" url:"createdAt"`
+	// The `inv_` it pays.
+	Invoice string `json:"invoice" url:"invoice"`
+	// `true` for an object on a live account, `false` on a test account.
+	Livemode bool `json:"livemode" url:"livemode"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata" url:"metadata"`
+	// The `pay_` whose money it applies. Expandable: `expand=payment` returns the payment. The full payment object when the request expands `payment`.
+	Payment *PaymentAllocationPayment `json:"payment" url:"payment"`
+	// `active` while the money is applied to the invoice, `voided` once `void` reverses it, which is final. Expect new values.
+	Status PaymentAllocationStatus `json:"status" url:"status"`
+	// When the object was last changed.
+	UpdatedAt time.Time `json:"updatedAt" url:"updatedAt"`
+	// When the allocation was voided, or `null`.
+	VoidedAt *time.Time `json:"voidedAt,omitempty" url:"voidedAt,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
@@ -57,25 +80,18 @@ func (p *PaymentAllocation) GetID() string {
 	return p.ID
 }
 
-func (p *PaymentAllocation) GetPaymentID() string {
+func (p *PaymentAllocation) GetObject() PaymentAllocationObject {
 	if p == nil {
 		return ""
 	}
-	return p.PaymentID
+	return p.Object
 }
 
-func (p *PaymentAllocation) GetInvoiceID() string {
+func (p *PaymentAllocation) GetCreatedAt() time.Time {
 	if p == nil {
-		return ""
+		return time.Time{}
 	}
-	return p.InvoiceID
-}
-
-func (p *PaymentAllocation) GetInvoiceLineID() string {
-	if p == nil {
-		return ""
-	}
-	return p.InvoiceLineID
+	return p.CreatedAt
 }
 
 func (p *PaymentAllocation) GetAmount() int {
@@ -92,32 +108,53 @@ func (p *PaymentAllocation) GetCurrency() string {
 	return p.Currency
 }
 
-func (p *PaymentAllocation) GetType() string {
+func (p *PaymentAllocation) GetInvoice() string {
 	if p == nil {
 		return ""
 	}
-	return p.Type
+	return p.Invoice
 }
 
-func (p *PaymentAllocation) GetStatus() string {
+func (p *PaymentAllocation) GetLivemode() bool {
+	if p == nil {
+		return false
+	}
+	return p.Livemode
+}
+
+func (p *PaymentAllocation) GetMetadata() map[string]string {
+	if p == nil {
+		return nil
+	}
+	return p.Metadata
+}
+
+func (p *PaymentAllocation) GetPayment() *PaymentAllocationPayment {
+	if p == nil {
+		return nil
+	}
+	return p.Payment
+}
+
+func (p *PaymentAllocation) GetStatus() PaymentAllocationStatus {
 	if p == nil {
 		return ""
 	}
 	return p.Status
 }
 
-func (p *PaymentAllocation) GetAllocationDate() time.Time {
+func (p *PaymentAllocation) GetUpdatedAt() time.Time {
 	if p == nil {
 		return time.Time{}
 	}
-	return p.AllocationDate
+	return p.UpdatedAt
 }
 
-func (p *PaymentAllocation) GetCreatedAt() time.Time {
+func (p *PaymentAllocation) GetVoidedAt() *time.Time {
 	if p == nil {
-		return time.Time{}
+		return nil
 	}
-	return p.CreatedAt
+	return p.VoidedAt
 }
 
 func (p *PaymentAllocation) GetExtraProperties() map[string]interface{} {
@@ -128,8 +165,9 @@ func (p *PaymentAllocation) UnmarshalJSON(data []byte) error {
 	type embed PaymentAllocation
 	var unmarshaler = struct {
 		embed
-		AllocationDate *internal.DateTime `json:"allocationDate"`
-		CreatedAt      *internal.DateTime `json:"createdAt"`
+		CreatedAt *internal.DateTime `json:"createdAt"`
+		UpdatedAt *internal.DateTime `json:"updatedAt"`
+		VoidedAt  *internal.DateTime `json:"voidedAt,omitempty"`
 	}{
 		embed: embed(*p),
 	}
@@ -137,8 +175,9 @@ func (p *PaymentAllocation) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*p = PaymentAllocation(unmarshaler.embed)
-	p.AllocationDate = unmarshaler.AllocationDate.Time()
 	p.CreatedAt = unmarshaler.CreatedAt.Time()
+	p.UpdatedAt = unmarshaler.UpdatedAt.Time()
+	p.VoidedAt = unmarshaler.VoidedAt.TimePtr()
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -152,12 +191,14 @@ func (p *PaymentAllocation) MarshalJSON() ([]byte, error) {
 	type embed PaymentAllocation
 	var marshaler = struct {
 		embed
-		AllocationDate *internal.DateTime `json:"allocationDate"`
-		CreatedAt      *internal.DateTime `json:"createdAt"`
+		CreatedAt *internal.DateTime `json:"createdAt"`
+		UpdatedAt *internal.DateTime `json:"updatedAt"`
+		VoidedAt  *internal.DateTime `json:"voidedAt,omitempty"`
 	}{
-		embed:          embed(*p),
-		AllocationDate: internal.NewDateTime(p.AllocationDate),
-		CreatedAt:      internal.NewDateTime(p.CreatedAt),
+		embed:     embed(*p),
+		CreatedAt: internal.NewDateTime(p.CreatedAt),
+		UpdatedAt: internal.NewDateTime(p.UpdatedAt),
+		VoidedAt:  internal.NewOptionalDateTime(p.VoidedAt),
 	}
 	return json.Marshal(marshaler)
 }
@@ -174,150 +215,60 @@ func (p *PaymentAllocation) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-type PaymentAllocationCreateResponse struct {
+// A page of a list, newest first.
+type PaymentAllocationList struct {
+	// The type of object. Always `list`.
+	Object PaymentAllocationListObject `json:"object" url:"object"`
+	// The allocations on this page, newest first.
 	Data []*PaymentAllocation `json:"data" url:"data"`
+	// Whether another page follows this one.
+	HasMore bool `json:"hasMore" url:"hasMore"`
+	// Send it as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"nextCursor,omitempty" url:"nextCursor,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
 }
 
-func (p *PaymentAllocationCreateResponse) GetData() []*PaymentAllocation {
-	if p == nil {
-		return nil
-	}
-	return p.Data
-}
-
-func (p *PaymentAllocationCreateResponse) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *PaymentAllocationCreateResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler PaymentAllocationCreateResponse
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = PaymentAllocationCreateResponse(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PaymentAllocationCreateResponse) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type PaymentAllocationInput struct {
-	// Invoice line to allocate to, as returned by the invoice lines endpoint.
-	InvoiceLineID string `json:"invoiceLineId" url:"invoiceLineId"`
-	// Amount to allocate in cents (minor currency units).
-	Amount int `json:"amount" url:"amount"`
-	// Three-letter ISO currency code. Defaults to the payment's currency.
-	Currency *string `json:"currency,omitempty" url:"currency,omitempty"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *PaymentAllocationInput) GetInvoiceLineID() string {
+func (p *PaymentAllocationList) GetObject() PaymentAllocationListObject {
 	if p == nil {
 		return ""
 	}
-	return p.InvoiceLineID
+	return p.Object
 }
 
-func (p *PaymentAllocationInput) GetAmount() int {
-	if p == nil {
-		return 0
-	}
-	return p.Amount
-}
-
-func (p *PaymentAllocationInput) GetCurrency() *string {
-	if p == nil {
-		return nil
-	}
-	return p.Currency
-}
-
-func (p *PaymentAllocationInput) GetExtraProperties() map[string]interface{} {
-	return p.extraProperties
-}
-
-func (p *PaymentAllocationInput) UnmarshalJSON(data []byte) error {
-	type unmarshaler PaymentAllocationInput
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*p = PaymentAllocationInput(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *p)
-	if err != nil {
-		return err
-	}
-	p.extraProperties = extraProperties
-	p.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (p *PaymentAllocationInput) String() string {
-	if len(p.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(p); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", p)
-}
-
-type PaymentAllocationListResponse struct {
-	Data       []*PaymentAllocation `json:"data" url:"data"`
-	Pagination *Pagination          `json:"pagination" url:"pagination"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (p *PaymentAllocationListResponse) GetData() []*PaymentAllocation {
+func (p *PaymentAllocationList) GetData() []*PaymentAllocation {
 	if p == nil {
 		return nil
 	}
 	return p.Data
 }
 
-func (p *PaymentAllocationListResponse) GetPagination() *Pagination {
+func (p *PaymentAllocationList) GetHasMore() bool {
+	if p == nil {
+		return false
+	}
+	return p.HasMore
+}
+
+func (p *PaymentAllocationList) GetNextCursor() *string {
 	if p == nil {
 		return nil
 	}
-	return p.Pagination
+	return p.NextCursor
 }
 
-func (p *PaymentAllocationListResponse) GetExtraProperties() map[string]interface{} {
+func (p *PaymentAllocationList) GetExtraProperties() map[string]interface{} {
 	return p.extraProperties
 }
 
-func (p *PaymentAllocationListResponse) UnmarshalJSON(data []byte) error {
-	type unmarshaler PaymentAllocationListResponse
+func (p *PaymentAllocationList) UnmarshalJSON(data []byte) error {
+	type unmarshaler PaymentAllocationList
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*p = PaymentAllocationListResponse(value)
+	*p = PaymentAllocationList(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *p)
 	if err != nil {
 		return err
@@ -327,7 +278,7 @@ func (p *PaymentAllocationListResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (p *PaymentAllocationListResponse) String() string {
+func (p *PaymentAllocationList) String() string {
 	if len(p.rawJSON) > 0 {
 		if value, err := internal.StringifyJSON(p.rawJSON); err == nil {
 			return value
@@ -337,4 +288,202 @@ func (p *PaymentAllocationListResponse) String() string {
 		return value
 	}
 	return fmt.Sprintf("%#v", p)
+}
+
+// The type of object. Always `list`.
+type PaymentAllocationListObject string
+
+const (
+	PaymentAllocationListObjectList PaymentAllocationListObject = "list"
+)
+
+func NewPaymentAllocationListObjectFromString(s string) (PaymentAllocationListObject, error) {
+	switch s {
+	case "list":
+		return PaymentAllocationListObjectList, nil
+	}
+	var t PaymentAllocationListObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentAllocationListObject) Ptr() *PaymentAllocationListObject {
+	return &p
+}
+
+// The type of object. Always `paymentAllocation`.
+type PaymentAllocationObject string
+
+const (
+	PaymentAllocationObjectPaymentAllocation PaymentAllocationObject = "paymentAllocation"
+)
+
+func NewPaymentAllocationObjectFromString(s string) (PaymentAllocationObject, error) {
+	switch s {
+	case "paymentAllocation":
+		return PaymentAllocationObjectPaymentAllocation, nil
+	}
+	var t PaymentAllocationObject
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentAllocationObject) Ptr() *PaymentAllocationObject {
+	return &p
+}
+
+// The `pay_` whose money it applies. Expandable: `expand=payment` returns the payment. The full payment object when the request expands `payment`.
+type PaymentAllocationPayment struct {
+	String  string
+	Payment *Payment
+
+	typ string
+}
+
+func (p *PaymentAllocationPayment) GetString() string {
+	if p == nil {
+		return ""
+	}
+	return p.String
+}
+
+func (p *PaymentAllocationPayment) GetPayment() *Payment {
+	if p == nil {
+		return nil
+	}
+	return p.Payment
+}
+
+func (p *PaymentAllocationPayment) UnmarshalJSON(data []byte) error {
+	var valueString string
+	if err := json.Unmarshal(data, &valueString); err == nil {
+		p.typ = "String"
+		p.String = valueString
+		return nil
+	}
+	valuePayment := new(Payment)
+	if err := json.Unmarshal(data, &valuePayment); err == nil {
+		p.typ = "Payment"
+		p.Payment = valuePayment
+		return nil
+	}
+	return fmt.Errorf("%s cannot be deserialized as a %T", data, p)
+}
+
+func (p PaymentAllocationPayment) MarshalJSON() ([]byte, error) {
+	if p.typ == "String" || p.String != "" {
+		return json.Marshal(p.String)
+	}
+	if p.typ == "Payment" || p.Payment != nil {
+		return json.Marshal(p.Payment)
+	}
+	return nil, fmt.Errorf("type %T does not include a non-empty union type", p)
+}
+
+type PaymentAllocationPaymentVisitor interface {
+	VisitString(string) error
+	VisitPayment(*Payment) error
+}
+
+func (p *PaymentAllocationPayment) Accept(visitor PaymentAllocationPaymentVisitor) error {
+	if p.typ == "String" || p.String != "" {
+		return visitor.VisitString(p.String)
+	}
+	if p.typ == "Payment" || p.Payment != nil {
+		return visitor.VisitPayment(p.Payment)
+	}
+	return fmt.Errorf("type %T does not include a non-empty union type", p)
+}
+
+// `active` while the money is applied to the invoice, `voided` once `void` reverses it, which is final. Expect new values.
+type PaymentAllocationStatus string
+
+const (
+	PaymentAllocationStatusActive PaymentAllocationStatus = "active"
+	PaymentAllocationStatusVoided PaymentAllocationStatus = "voided"
+)
+
+func NewPaymentAllocationStatusFromString(s string) (PaymentAllocationStatus, error) {
+	switch s {
+	case "active":
+		return PaymentAllocationStatusActive, nil
+	case "voided":
+		return PaymentAllocationStatusVoided, nil
+	}
+	var t PaymentAllocationStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (p PaymentAllocationStatus) Ptr() *PaymentAllocationStatus {
+	return &p
+}
+
+type ListPaymentAllocationsRequestExpandItem string
+
+const (
+	ListPaymentAllocationsRequestExpandItemPayment ListPaymentAllocationsRequestExpandItem = "payment"
+)
+
+func NewListPaymentAllocationsRequestExpandItemFromString(s string) (ListPaymentAllocationsRequestExpandItem, error) {
+	switch s {
+	case "payment":
+		return ListPaymentAllocationsRequestExpandItemPayment, nil
+	}
+	var t ListPaymentAllocationsRequestExpandItem
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (l ListPaymentAllocationsRequestExpandItem) Ptr() *ListPaymentAllocationsRequestExpandItem {
+	return &l
+}
+
+type ListPaymentAllocationsRequestStatus string
+
+const (
+	ListPaymentAllocationsRequestStatusActive ListPaymentAllocationsRequestStatus = "active"
+	ListPaymentAllocationsRequestStatusVoided ListPaymentAllocationsRequestStatus = "voided"
+)
+
+func NewListPaymentAllocationsRequestStatusFromString(s string) (ListPaymentAllocationsRequestStatus, error) {
+	switch s {
+	case "active":
+		return ListPaymentAllocationsRequestStatusActive, nil
+	case "voided":
+		return ListPaymentAllocationsRequestStatusVoided, nil
+	}
+	var t ListPaymentAllocationsRequestStatus
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (l ListPaymentAllocationsRequestStatus) Ptr() *ListPaymentAllocationsRequestStatus {
+	return &l
+}
+
+type RetrievePaymentAllocationsRequestExpandItem string
+
+const (
+	RetrievePaymentAllocationsRequestExpandItemPayment RetrievePaymentAllocationsRequestExpandItem = "payment"
+)
+
+func NewRetrievePaymentAllocationsRequestExpandItemFromString(s string) (RetrievePaymentAllocationsRequestExpandItem, error) {
+	switch s {
+	case "payment":
+		return RetrievePaymentAllocationsRequestExpandItemPayment, nil
+	}
+	var t RetrievePaymentAllocationsRequestExpandItem
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (r RetrievePaymentAllocationsRequestExpandItem) Ptr() *RetrievePaymentAllocationsRequestExpandItem {
+	return &r
+}
+
+type UpdatePaymentAllocationRequest struct {
+	// The payment allocation's `palloc_` ID.
+	PaymentAllocation string `json:"-" url:"-"`
+	// String key-value pairs of your own, up to 500 characters per value. Always updatable.
+	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+}
+
+type VoidPaymentAllocationsRequest struct {
+	// The payment allocation's `palloc_` ID.
+	PaymentAllocation string `json:"-" url:"-"`
 }
