@@ -482,7 +482,7 @@ func (c *Client) UpdateCustomerByID(
 	return response, nil
 }
 
-// Delete a customer by Paid display ID. Use the value returned as `customer.id`, for example `cus_abc123`. If you have your own customer ID, use `DELETE /api/v2/customers/external/{externalId}`. A customer that still has orders, invoices, payments, contacts, child customers or other linked records is not deleted: the request returns 409 `CUSTOMER_HAS_ASSOCIATIONS` and `details` lists what is linked.
+// Delete a customer by Paid display ID. Use the value returned as `customer.id`, for example `cus_abc123`. If you have your own customer ID, use `DELETE /api/v2/customers/external/{externalId}`. A customer that still has orders, invoices, payments, contacts, child customers or other linked records is not deleted: the request returns 409 `CUSTOMER_HAS_ASSOCIATIONS` and `details` lists what is linked. While the organization's billing rules are being switched, the request returns 409 `BILLING_RULES_UPDATING`; retry it later.
 func (c *Client) DeleteCustomerByID(
 	ctx context.Context,
 	request *v2.DeleteCustomerByIDRequest,
@@ -935,7 +935,7 @@ func (c *Client) UpdateCustomerByExternalID(
 	return response, nil
 }
 
-// Delete a customer by external ID. A customer that still has orders, invoices, payments, contacts, child customers or other linked records is not deleted: the request returns 409 `CUSTOMER_HAS_ASSOCIATIONS` and `details` lists what is linked.
+// Delete a customer by external ID. A customer that still has orders, invoices, payments, contacts, child customers or other linked records is not deleted: the request returns 409 `CUSTOMER_HAS_ASSOCIATIONS` and `details` lists what is linked. While the organization's billing rules are being switched, the request returns 409 `BILLING_RULES_UPDATING`; retry it later.
 func (c *Client) DeleteCustomerByExternalID(
 	ctx context.Context,
 	request *v2.DeleteCustomerByExternalIDRequest,
@@ -1119,7 +1119,7 @@ func (c *Client) GetCustomerCreditBalances(
 	return response, nil
 }
 
-// Immediately grant credits to a customer using an active credit currency key.
+// Grant credits to a customer using an active credit currency key. Credits are spendable immediately unless `startsAt` is in the future.
 func (c *Client) GrantCustomerCredits(
 	ctx context.Context,
 	request *v2.GrantCustomerCreditsRequest,
@@ -1247,7 +1247,7 @@ func (c *Client) GetCustomerCreditBalancesByExternalID(
 	return response, nil
 }
 
-// List credit consumption that was recorded before a matching credit pool existed — for example usage that arrived before an invoice was paid or before a new period's credits were granted. Entries leave this list once they are applied to a pool or settled. Use the value returned as `customer.id`, for example `cus_abc123`. If you have your own customer ID, use `/api/v2/customers/external/{externalId}/credits/pending-consumption`.
+// Deprecated. This list is always empty. There is no replacement, and the route will be removed after notice. Use the value returned as `customer.id`, for example `cus_abc123`. If you have your own customer ID, use `/api/v2/customers/external/{externalId}/credits/pending-consumption`.
 func (c *Client) ListCustomerPendingCreditConsumption(
 	ctx context.Context,
 	request *v2.ListCustomerPendingCreditConsumptionRequest,
@@ -1317,7 +1317,7 @@ func (c *Client) ListCustomerPendingCreditConsumption(
 	return response, nil
 }
 
-// List credit consumption recorded before a matching credit pool existed, for a customer looked up by external ID.
+// Deprecated. This list is always empty. There is no replacement, and the route will be removed after notice. Looks up the customer by your own external ID.
 func (c *Client) ListCustomerPendingCreditConsumptionByExternalID(
 	ctx context.Context,
 	request *v2.ListCustomerPendingCreditConsumptionByExternalIDRequest,
@@ -1387,7 +1387,7 @@ func (c *Client) ListCustomerPendingCreditConsumptionByExternalID(
 	return response, nil
 }
 
-// Immediately grant credits to a customer looked up by external ID using an active credit currency key.
+// Grant credits to a customer looked up by external ID using an active credit currency key. Credits are spendable immediately unless `startsAt` is in the future.
 func (c *Client) GrantCustomerCreditsByExternalID(
 	ctx context.Context,
 	request *v2.GrantCustomerCreditsByExternalIDRequest,
@@ -1523,7 +1523,7 @@ func (c *Client) UpsertCustomerUserByExternalID(
 	return response, nil
 }
 
-// Returns the virtual bank account (Stripe funding instructions) a customer can pay by bank transfer into, by Paid display ID.
+// Returns the virtual bank account (Stripe funding instructions) a customer can pay by bank transfer into, by Paid display ID. Needs virtual bank accounts enabled for your organization (`403 FEATURE_NOT_ENABLED` otherwise).
 func (c *Client) GetCustomerFundingInstructions(
 	ctx context.Context,
 	request *v2.GetCustomerFundingInstructionsRequest,
@@ -1593,7 +1593,7 @@ func (c *Client) GetCustomerFundingInstructions(
 	return response, nil
 }
 
-// Creates a dedicated virtual bank account for the customer to pay invoices by bank transfer, by Paid display ID. Returns the existing account if one already exists for the currency. Requires a live-mode organization with Stripe connected and Bank Transfers enabled on the Stripe account.
+// Creates a dedicated virtual bank account for the customer to pay invoices by bank transfer, by Paid display ID. Returns the existing account if one already exists for the currency. Requires a live-mode organization with Stripe connected and Bank Transfers enabled on the Stripe account. Needs virtual bank accounts enabled for your organization (`403 FEATURE_NOT_ENABLED` otherwise).
 func (c *Client) CreateCustomerFundingInstructions(
 	ctx context.Context,
 	request *v2.CreateCustomerFundingInstructionsRequest,
@@ -1663,7 +1663,7 @@ func (c *Client) CreateCustomerFundingInstructions(
 	return response, nil
 }
 
-// Returns the virtual bank account (Stripe funding instructions) a customer can pay by bank transfer into, by your external ID.
+// Returns the virtual bank account (Stripe funding instructions) a customer can pay by bank transfer into, by your external ID. Needs virtual bank accounts enabled for your organization (`403 FEATURE_NOT_ENABLED` otherwise).
 func (c *Client) GetCustomerFundingInstructionsByExternalID(
 	ctx context.Context,
 	request *v2.GetCustomerFundingInstructionsByExternalIDRequest,
@@ -1733,7 +1733,7 @@ func (c *Client) GetCustomerFundingInstructionsByExternalID(
 	return response, nil
 }
 
-// Creates a dedicated virtual bank account for the customer to pay invoices by bank transfer, by your external ID. Returns the existing account if one already exists for the currency. Requires a live-mode organization with Stripe connected and Bank Transfers enabled on the Stripe account.
+// Creates a dedicated virtual bank account for the customer to pay invoices by bank transfer, by your external ID. Returns the existing account if one already exists for the currency. Requires a live-mode organization with Stripe connected and Bank Transfers enabled on the Stripe account. Needs virtual bank accounts enabled for your organization (`403 FEATURE_NOT_ENABLED` otherwise).
 func (c *Client) CreateCustomerFundingInstructionsByExternalID(
 	ctx context.Context,
 	request *v2.CreateCustomerFundingInstructionsByExternalIDRequest,
