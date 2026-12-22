@@ -15,7 +15,7 @@ type CreateSignalSummaryExportRequest struct {
 	CopyFrom *string `json:"copyFrom,omitempty" url:"-"`
 	// Start of the window, inclusive, snapped down to a period start. Cannot be earlier than 2025-09-01.
 	From string `json:"from" url:"-"`
-	// End of the window, exclusive, snapped down to a period start.
+	// End of the window, exclusive, snapped down to a period start. At most 250 months after from.
 	To string `json:"to" url:"-"`
 	// Restrict the file to these customers. Accepts Paid IDs, UUIDs, or your external IDs. Omit for every customer.
 	CustomerIDs []string `json:"customerIds,omitempty" url:"-"`
@@ -292,7 +292,7 @@ type Signal struct {
 	Attribution  *Attribution             `json:"attribution,omitempty" url:"attribution,omitempty"`
 	// True event timestamp in RFC3339 format with timezone (e.g. 2026-01-31T23:00:00Z). Omit it to use the time Paid receives the signal.
 	Timestamp *time.Time `json:"timestamp,omitempty" url:"timestamp,omitempty"`
-	// Your event data. The top-level keys `_derived`, `_dims` and `_billing`, and any top-level key starting with `_derived.`, `_dims.` or `_billing.`, are reserved for Paid: a batch in which any signal's `data` carries one is refused with `400 RESERVED_SIGNAL_DATA_FIELD`.
+	// Your event data. The top-level keys `_derived`, `_dims` and `_billing`, and any top-level key starting with `_derived.`, `_dims.` or `_billing.`, are reserved for Paid: a batch in which any signal's `data` carries one is refused with `400 RESERVED_SIGNAL_DATA_FIELD`. A dot in a key reads as nesting, so a batch in which any signal's `data` gives one path two values, such as `{"usage.input": 7, "usage": {"input": 12}}`, is refused with `400 CLASHING_SIGNAL_DATA_KEYS`.
 	Data map[string]interface{} `json:"data,omitempty" url:"data,omitempty"`
 	// Your unique key for this event. A signal whose key was already sent, earlier or in the same batch, is skipped and counted in `duplicates` instead of `ingested`. A resend of a key whose signal you voided is counted in `voided`, not in `duplicates`.
 	IdempotencyKey *string `json:"idempotencyKey,omitempty" url:"idempotencyKey,omitempty"`
@@ -1542,7 +1542,7 @@ type SignalSummaryPoint struct {
 	GroupKey *string `json:"groupKey,omitempty" url:"groupKey,omitempty"`
 	// Signals recorded in this period, counted one per signal.
 	SignalCount float64 `json:"signalCount" url:"signalCount"`
-	// Quantity reported by those signals — one signal reporting a batch of 100 adds 100. Equals signalCount when every signal reported a single occurrence.
+	// Quantity reported by those signals — one signal reporting a batch of 100 adds 100. A decimal quantity counts as sent, so it can have a fractional part: two signals of 2.5 add 5. A signal with no quantity adds 1, and one whose quantity is not a number or is below zero adds 0. Equals signalCount when every signal reported a single occurrence.
 	QuantityTotal float64 `json:"quantityTotal" url:"quantityTotal"`
 
 	extraProperties map[string]interface{}
@@ -2304,6 +2304,8 @@ type SignalVoidCellEffect struct {
 	NextBillingDate time.Time `json:"nextBillingDate" url:"nextBillingDate"`
 	// How much usage was taken back from this billing period, in the attribute's own usage units: the signal's net quantity there.
 	Quantity float64 `json:"quantity" url:"quantity"`
+	// The exact net usage taken back, as a decimal string. Use this field when every fractional digit matters; quantity is the numeric approximation for clients using floating-point numbers.
+	QuantityDecimal *string `json:"quantityDecimal,omitempty" url:"quantityDecimal,omitempty"`
 	// True when the usage taken back was tracked but never billed, because the signal's customer unit is not billable; false for billable usage.
 	NonBillable bool `json:"nonBillable" url:"nonBillable"`
 
@@ -2330,6 +2332,13 @@ func (s *SignalVoidCellEffect) GetQuantity() float64 {
 		return 0
 	}
 	return s.Quantity
+}
+
+func (s *SignalVoidCellEffect) GetQuantityDecimal() *string {
+	if s == nil {
+		return nil
+	}
+	return s.QuantityDecimal
 }
 
 func (s *SignalVoidCellEffect) GetNonBillable() bool {
