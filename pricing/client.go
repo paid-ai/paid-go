@@ -173,6 +173,11 @@ func (c *Client) UpdatePricing(
 				APIError: apiError,
 			}
 		},
+		409: func(apiError *core.APIError) error {
+			return &v2.ConflictError{
+				APIError: apiError,
+			}
+		},
 		500: func(apiError *core.APIError) error {
 			return &v2.InternalServerError{
 				APIError: apiError,

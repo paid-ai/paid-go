@@ -245,6 +245,11 @@ func (c *Client) UpdateProductByID(
 				APIError: apiError,
 			}
 		},
+		409: func(apiError *core.APIError) error {
+			return &v2.ConflictError{
+				APIError: apiError,
+			}
+		},
 		500: func(apiError *core.APIError) error {
 			return &v2.InternalServerError{
 				APIError: apiError,
@@ -365,6 +370,11 @@ func (c *Client) UpdateProductByExternalID(
 		},
 		404: func(apiError *core.APIError) error {
 			return &v2.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v2.ConflictError{
 				APIError: apiError,
 			}
 		},

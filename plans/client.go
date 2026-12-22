@@ -132,6 +132,11 @@ func (c *Client) CreatePlan(
 				APIError: apiError,
 			}
 		},
+		409: func(apiError *core.APIError) error {
+			return &v2.ConflictError{
+				APIError: apiError,
+			}
+		},
 		500: func(apiError *core.APIError) error {
 			return &v2.InternalServerError{
 				APIError: apiError,
@@ -317,6 +322,11 @@ func (c *Client) UpdatePlanByID(
 				APIError: apiError,
 			}
 		},
+		409: func(apiError *core.APIError) error {
+			return &v2.ConflictError{
+				APIError: apiError,
+			}
+		},
 		500: func(apiError *core.APIError) error {
 			return &v2.InternalServerError{
 				APIError: apiError,
@@ -437,6 +447,11 @@ func (c *Client) UpdatePlanByExternalID(
 		},
 		404: func(apiError *core.APIError) error {
 			return &v2.NotFoundError{
+				APIError: apiError,
+			}
+		},
+		409: func(apiError *core.APIError) error {
+			return &v2.ConflictError{
 				APIError: apiError,
 			}
 		},

@@ -193,11 +193,12 @@ func (p *Product) String() string {
 }
 
 type ProductAttributeOutput struct {
-	ProductAttributeID string                        `json:"productAttributeId" url:"productAttributeId"`
-	Name               string                        `json:"name" url:"name"`
-	Active             bool                          `json:"active" url:"active"`
-	Pricing            *ProductPricingOutput         `json:"pricing,omitempty" url:"pricing,omitempty"`
-	CreditBenefits     []*ProductCreditBenefitOutput `json:"creditBenefits" url:"creditBenefits"`
+	ProductAttributeID string `json:"productAttributeId" url:"productAttributeId"`
+	Name               string `json:"name" url:"name"`
+	// False when the attribute is no longer sold: orders that already have it keep it, and new orders cannot add it.
+	Active         bool                          `json:"active" url:"active"`
+	Pricing        *ProductPricingOutput         `json:"pricing,omitempty" url:"pricing,omitempty"`
+	CreditBenefits []*ProductCreditBenefitOutput `json:"creditBenefits" url:"creditBenefits"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
@@ -271,12 +272,13 @@ func (p *ProductAttributeOutput) String() string {
 }
 
 type ProductAttributeUpsert struct {
-	ProductAttributeID *string                      `json:"productAttributeId,omitempty" url:"productAttributeId,omitempty"`
-	Name               string                       `json:"name" url:"name"`
-	Active             *bool                        `json:"active,omitempty" url:"active,omitempty"`
-	Pricing            *ProductPricingInput         `json:"pricing" url:"pricing"`
-	CreditBenefits     []*ProductCreditBenefitInput `json:"creditBenefits,omitempty" url:"creditBenefits,omitempty"`
-	TaxCode            *string                      `json:"taxCode,omitempty" url:"taxCode,omitempty"`
+	ProductAttributeID *string `json:"productAttributeId,omitempty" url:"productAttributeId,omitempty"`
+	Name               string  `json:"name" url:"name"`
+	// Whether the attribute can be sold. A new attribute is active unless this is false. Set false to stop selling an attribute: orders that already have it keep it, but new orders, checkouts and plan links refuse it with CATALOG_ATTRIBUTE_INACTIVE.
+	Active         *bool                        `json:"active,omitempty" url:"active,omitempty"`
+	Pricing        *ProductPricingInput         `json:"pricing" url:"pricing"`
+	CreditBenefits []*ProductCreditBenefitInput `json:"creditBenefits,omitempty" url:"creditBenefits,omitempty"`
+	TaxCode        *string                      `json:"taxCode,omitempty" url:"taxCode,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
@@ -365,6 +367,8 @@ type ProductCreditBenefitOutput struct {
 	AllocationCadence string   `json:"allocationCadence" url:"allocationCadence"`
 	CreditGrantTiming *string  `json:"creditGrantTiming,omitempty" url:"creditGrantTiming,omitempty"`
 	OverageUnitPrice  *float64 `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
+	// Exact overage price per credit, keyed by currency, as decimal text in the currency's smallest unit (cents for USD): `"0.4"` is $0.004 per credit. Use it for an overage price below a cent; when present, it is used instead of overageUnitPrices. Requires sub-cent pricing to be on for your organization. Only on prepaid credit pricing and credit grants. See [Sub-cent pricing](https://docs.paid.ai/documentation/billing/sub-cent-pricing).
+	OverageUnitPricesDecimal map[string]*string `json:"overageUnitPricesDecimal,omitempty" url:"overageUnitPricesDecimal,omitempty"`
 	// Overage price per credit in the currency's minor units (40 is $0.40 for USD, ¥40 for JPY, 0.040 KWD for KWD), keyed by uppercase ISO 4217 currency code. On an invoice, an entry for the invoice currency on any of the order's pricing or credit benefits beats every overageUnitPrice; overageUnitPrice applies only when no holder has an entry for that currency. Writes keep the two consistent for the primary currency (the organization's default when the product is priced in it, else the product's only pricing currency; an order line's own currency): a map entry for it sets overageUnitPrice, winning when a write sends both, and an overageUnitPrice sent without the map updates an existing entry for it. A write that sends only overageUnitPrice never creates a map.
 	OverageUnitPrices    map[string]*float64 `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
 	RolloverAmount       *float64            `json:"rolloverAmount,omitempty" url:"rolloverAmount,omitempty"`
@@ -429,6 +433,13 @@ func (p *ProductCreditBenefitOutput) GetOverageUnitPrice() *float64 {
 		return nil
 	}
 	return p.OverageUnitPrice
+}
+
+func (p *ProductCreditBenefitOutput) GetOverageUnitPricesDecimal() map[string]*string {
+	if p == nil {
+		return nil
+	}
+	return p.OverageUnitPricesDecimal
 }
 
 func (p *ProductCreditBenefitOutput) GetOverageUnitPrices() map[string]*float64 {
@@ -707,12 +718,16 @@ func (p *ProductListResponse) String() string {
 }
 
 type ProductPricePointOutput struct {
-	Currency         string                      `json:"currency" url:"currency"`
-	UnitPrice        float64                     `json:"unitPrice" url:"unitPrice"`
+	Currency  string  `json:"currency" url:"currency"`
+	UnitPrice float64 `json:"unitPrice" url:"unitPrice"`
+	// The price per unit when it has a fraction of a cent, as exact decimal text in the currency's smallest unit (cents for USD): `"0.04"` is $0.0004 per unit. When present, it is the price: read it instead of `unitPrice`. See [Sub-cent pricing](https://docs.paid.ai/documentation/billing/sub-cent-pricing).
+	UnitPriceDecimal *string                     `json:"unitPriceDecimal,omitempty" url:"unitPriceDecimal,omitempty"`
 	Tiers            []*ProductPricingTierOutput `json:"tiers,omitempty" url:"tiers,omitempty"`
 	MinQuantity      *float64                    `json:"minQuantity,omitempty" url:"minQuantity,omitempty"`
 	MaxQuantity      *float64                    `json:"maxQuantity,omitempty" url:"maxQuantity,omitempty"`
 	IncludedQuantity *float64                    `json:"includedQuantity,omitempty" url:"includedQuantity,omitempty"`
+	// The least this usage price bills each billing period in this currency, before discounts, even with no usage: whole minor currency units as text ("50000" is $500.00). Only for per-unit, graduated or volume usage prices priced in money, not credits.
+	MinimumChargeDecimal *string `json:"minimumChargeDecimal,omitempty" url:"minimumChargeDecimal,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
@@ -730,6 +745,13 @@ func (p *ProductPricePointOutput) GetUnitPrice() float64 {
 		return 0
 	}
 	return p.UnitPrice
+}
+
+func (p *ProductPricePointOutput) GetUnitPriceDecimal() *string {
+	if p == nil {
+		return nil
+	}
+	return p.UnitPriceDecimal
 }
 
 func (p *ProductPricePointOutput) GetTiers() []*ProductPricingTierOutput {
@@ -758,6 +780,13 @@ func (p *ProductPricePointOutput) GetIncludedQuantity() *float64 {
 		return nil
 	}
 	return p.IncludedQuantity
+}
+
+func (p *ProductPricePointOutput) GetMinimumChargeDecimal() *string {
+	if p == nil {
+		return nil
+	}
+	return p.MinimumChargeDecimal
 }
 
 func (p *ProductPricePointOutput) GetExtraProperties() map[string]interface{} {
@@ -802,8 +831,12 @@ type ProductPricingOutput struct {
 	BillingType       *string                         `json:"billingType,omitempty" url:"billingType,omitempty"`
 	CreditsCurrencyID *string                         `json:"creditsCurrencyId,omitempty" url:"creditsCurrencyId,omitempty"`
 	CreditCost        *float64                        `json:"creditCost,omitempty" url:"creditCost,omitempty"`
+	UnitSize          *float64                        `json:"unitSize,omitempty" url:"unitSize,omitempty"`
+	UnitName          *string                         `json:"unitName,omitempty" url:"unitName,omitempty"`
 	UnitValue         *float64                        `json:"unitValue,omitempty" url:"unitValue,omitempty"`
 	OverageUnitPrice  *float64                        `json:"overageUnitPrice,omitempty" url:"overageUnitPrice,omitempty"`
+	// Exact overage price per credit, keyed by currency, as decimal text in the currency's smallest unit (cents for USD): `"0.4"` is $0.004 per credit. Use it for an overage price below a cent; when present, it is used instead of overageUnitPrices. Requires sub-cent pricing to be on for your organization. Only on prepaid credit pricing and credit grants. See [Sub-cent pricing](https://docs.paid.ai/documentation/billing/sub-cent-pricing).
+	OverageUnitPricesDecimal map[string]*string `json:"overageUnitPricesDecimal,omitempty" url:"overageUnitPricesDecimal,omitempty"`
 	// Overage price per credit in the currency's minor units (40 is $0.40 for USD, ¥40 for JPY, 0.040 KWD for KWD), keyed by uppercase ISO 4217 currency code. On an invoice, an entry for the invoice currency on any of the order's pricing or credit benefits beats every overageUnitPrice; overageUnitPrice applies only when no holder has an entry for that currency. Writes keep the two consistent for the primary currency (the organization's default when the product is priced in it, else the product's only pricing currency; an order line's own currency): a map entry for it sets overageUnitPrice, winning when a write sends both, and an overageUnitPrice sent without the map updates an existing entry for it. A write that sends only overageUnitPrice never creates a map.
 	OverageUnitPrices  map[string]*float64        `json:"overageUnitPrices,omitempty" url:"overageUnitPrices,omitempty"`
 	PercentageValue    *float64                   `json:"percentageValue,omitempty" url:"percentageValue,omitempty"`
@@ -878,6 +911,20 @@ func (p *ProductPricingOutput) GetCreditCost() *float64 {
 	return p.CreditCost
 }
 
+func (p *ProductPricingOutput) GetUnitSize() *float64 {
+	if p == nil {
+		return nil
+	}
+	return p.UnitSize
+}
+
+func (p *ProductPricingOutput) GetUnitName() *string {
+	if p == nil {
+		return nil
+	}
+	return p.UnitName
+}
+
 func (p *ProductPricingOutput) GetUnitValue() *float64 {
 	if p == nil {
 		return nil
@@ -890,6 +937,13 @@ func (p *ProductPricingOutput) GetOverageUnitPrice() *float64 {
 		return nil
 	}
 	return p.OverageUnitPrice
+}
+
+func (p *ProductPricingOutput) GetOverageUnitPricesDecimal() map[string]*string {
+	if p == nil {
+		return nil
+	}
+	return p.OverageUnitPricesDecimal
 }
 
 func (p *ProductPricingOutput) GetOverageUnitPrices() map[string]*float64 {
@@ -1050,16 +1104,34 @@ func (p ProductPricingOutputSignalType) Ptr() *ProductPricingOutputSignalType {
 }
 
 type ProductPricingTierOutput struct {
-	FlatAmount      *float64                                 `json:"flatAmount,omitempty" url:"flatAmount,omitempty"`
-	Index           *float64                                 `json:"index,omitempty" url:"index,omitempty"`
-	LowerBound      float64                                  `json:"lowerBound" url:"lowerBound"`
-	Number          *float64                                 `json:"number,omitempty" url:"number,omitempty"`
-	TierBillingType *ProductPricingTierOutputTierBillingType `json:"tierBillingType,omitempty" url:"tierBillingType,omitempty"`
-	UnitAmount      *float64                                 `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
-	UpperBound      *float64                                 `json:"upperBound,omitempty" url:"upperBound,omitempty"`
+	// The tier's exact flat amount in the currency's smallest unit (cents for USD), when it has a fraction of a cent: `"0.04"` is $0.0004. When present, read it instead of `flatAmount`. See [Sub-cent pricing](https://docs.paid.ai/documentation/billing/sub-cent-pricing).
+	FlatAmountDecimal *string `json:"flatAmountDecimal,omitempty" url:"flatAmountDecimal,omitempty"`
+	// The tier's exact price per unit in the currency's smallest unit (cents for USD), when it has a fraction of a cent: `"0.04"` is $0.0004. When present, read it instead of `unitAmount`. See [Sub-cent pricing](https://docs.paid.ai/documentation/billing/sub-cent-pricing).
+	UnitAmountDecimal *string                                  `json:"unitAmountDecimal,omitempty" url:"unitAmountDecimal,omitempty"`
+	FlatAmount        *float64                                 `json:"flatAmount,omitempty" url:"flatAmount,omitempty"`
+	Index             *float64                                 `json:"index,omitempty" url:"index,omitempty"`
+	LowerBound        float64                                  `json:"lowerBound" url:"lowerBound"`
+	Number            *float64                                 `json:"number,omitempty" url:"number,omitempty"`
+	TierBillingType   *ProductPricingTierOutputTierBillingType `json:"tierBillingType,omitempty" url:"tierBillingType,omitempty"`
+	UnitAmount        *float64                                 `json:"unitAmount,omitempty" url:"unitAmount,omitempty"`
+	UpperBound        *float64                                 `json:"upperBound,omitempty" url:"upperBound,omitempty"`
 
 	extraProperties map[string]interface{}
 	rawJSON         json.RawMessage
+}
+
+func (p *ProductPricingTierOutput) GetFlatAmountDecimal() *string {
+	if p == nil {
+		return nil
+	}
+	return p.FlatAmountDecimal
+}
+
+func (p *ProductPricingTierOutput) GetUnitAmountDecimal() *string {
+	if p == nil {
+		return nil
+	}
+	return p.UnitAmountDecimal
 }
 
 func (p *ProductPricingTierOutput) GetFlatAmount() *float64 {
